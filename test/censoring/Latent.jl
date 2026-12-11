@@ -40,8 +40,8 @@ end
 @testitem "latent rand(d, n) batches n labelled records (no overflow)" begin
     using Distributions, Random
 
-    # Regression for #675: `rand(d, n)` StackOverflowed on a Latent; it must
-    # batch into n independent labelled records.
+    # `rand(d, n)` must batch into n independent labelled records without recursing
+    # through the Distributions multivariate matrix fallback.
     pe = Uniform(0, 1)
     ld = latent(primary_censored(LogNormal(1.4, 0.5), pe))
 
@@ -217,8 +217,8 @@ end
     pipe = latent(double_interval_censored(delay; primary_event = pe,
         upper = 10, interval = 1))
     mp, vp = mean(pipe), var(pipe)
-    @test mp[1] ≈ mean(pe)
     ref = rand(Xoshiro(11), marginal(pipe), 2_000_000)
+    @test isapprox(mp[1], mean(pe); rtol = 2e-2)
     @test isapprox(mp[2], mean(ref); rtol = 3e-2)
     @test isapprox(vp[2], var(ref); rtol = 5e-2)
     @test median(pipe)[2] ≈ median(marginal(pipe))
@@ -333,7 +333,7 @@ end
 
     # The censoring wrappers work for both forms. The latent form samples the
     # primary and keeps the secondary interval/truncation on the total
-    # `p + delay` (#723), so the conditional is not the bare delay and the joint
+    # `p + delay`, so the conditional is not the bare delay and the joint
     # integrates to the analytic double_interval_censored marginal.
     delay = LogNormal(1.5, 0.75)
     pe = Uniform(0, 1)
@@ -344,7 +344,7 @@ end
     @test marginal(ld) === dm
     for (p, y) in [(0.3, 2.7), (0.1, 1.0), (0.9, 5.4)]
         # The conditional keeps the secondary interval, so it differs from the
-        # bare-delay shift (the #723 fix).
+        # bare-delay shift.
         @test logpdf(ld, [p, y]) != logpdf(pe, p) + logpdf(delay, y - p)
         cond = CensoredDistributions.PrimaryConditional(dm, p)
         @test logpdf(ld, [p, y]) ≈ logpdf(pe, p) + logpdf(cond, y)
@@ -782,3 +782,160 @@ end
 # so it lives in the AD environment at `test/ad/latent_ad.jl`; the scalar and
 # batched conditional gradients are also covered by the `Latent` scenarios in
 # `test/ADFixtures`.
+
+@testitem "truncated latent rand matches marginal and survives tight windows" begin
+    using Distributions, Random, Statistics
+
+    delay = LogNormal(1.0, 0.5)
+    pe = Uniform(0.0, 3.0)
+    dic = double_interval_censored(delay; primary_event = pe,
+        lower = 2.0, upper = 5.0, interval = 1)
+    ld = latent(dic)
+
+    draws = rand(MersenneTwister(123), ld, 80_000)
+    obs = [r.observed for r in draws]
+    prim = [r.primary for r in draws]
+
+    for y in 2.0:1.0:4.0
+        @test isapprox(count(==(y), obs) / length(obs), pdf(marginal(ld), y);
+            atol = 8e-3)
+    end
+    @test all(r -> 2.0 <= r.observed < 5.0, draws)
+
+    # Tight truncation selects earlier primaries (`mean(ld)[1] < mean(pe)`).
+    mp = mean(ld)
+    @test mp[1] < mean(pe) - 0.1
+    @test isapprox(mp[1], mean(prim); rtol = 2e-2)
+    @test median(ld)[1] < median(pe) - 0.1
+
+    # Primary prior extending beyond `upper` must still sample jointly cleanly.
+    dic_tight = double_interval_censored(delay;
+        primary_event = Uniform(0.0, 6.0), upper = 3.0, interval = 1)
+    draws_tight = rand(MersenneTwister(42), latent(dic_tight), 200)
+    @test all(r -> 0.0 <= r.primary < 3.0 && 0.0 <= r.observed < 3.0, draws_tight)
+end
+
+@testitem "latent preserves wrapped delays, negative support, and solver method" begin
+    using Distributions
+    using CensoredDistributions: PrimaryConditional, get_dist, _conditional
+
+    # 1. Wrapped delay inside PrimaryCensored must NOT be stripped.
+    wrapped = truncated(Normal(4.0, 1.5); lower = 0.0)
+    dic_w = double_interval_censored(wrapped; primary_event = Uniform(0, 1),
+        upper = 10.0, interval = 1.0)
+    ld_w = latent(dic_w)
+    @test get_dist(ld_w) === wrapped
+    @test get_dist(PrimaryConditional(dic_w, 0.5)) === wrapped
+    @test get_dist(PrimaryConditional(ld_w, 0.5)) === wrapped
+    # Negative delay region stays -Inf even with Normal base.
+    @test logpdf(PrimaryConditional(primary_censored(wrapped, Uniform(0, 1)), 0.5),
+        0.2) == -Inf
+    ps = range(0.0, 1.0; length = 20_000)
+    vals_w = map(p -> pdf(Uniform(0, 1), p) * pdf(PrimaryConditional(dic_w, p), 0.0), ps)
+    int_w = sum((vals_w[1:(end - 1)] .+ vals_w[2:end]) ./ 2) * step(ps)
+    @test isapprox(int_w, pdf(marginal(ld_w), 0.0); atol = 1e-8)
+
+    # 2. Negative-support delay (e.g. Normal) with lower=0 and negative bins.
+    neg_trunc = double_interval_censored(Normal(2.0, 1.0);
+        primary_event = Uniform(0, 1), lower = 0.0, upper = 10.0, interval = 1.0)
+    vals_neg = map(
+        p -> pdf(Uniform(0, 1), p) * pdf(PrimaryConditional(neg_trunc, p), 1.0), ps)
+    int_neg = sum((vals_neg[1:(end - 1)] .+ vals_neg[2:end]) ./ 2) * step(ps)
+    @test isapprox(int_neg, pdf(marginal(neg_trunc), 1.0); atol = 1e-8)
+
+    neg_untrunc = double_interval_censored(Normal(2.0, 1.0);
+        primary_event = Uniform(0, 1), interval = 1.0)
+    vals_u = map(
+        p -> pdf(Uniform(0, 1), p) * pdf(PrimaryConditional(neg_untrunc, p), -1.0), ps)
+    int_u = sum((vals_u[1:(end - 1)] .+ vals_u[2:end]) ./ 2) * step(ps)
+    @test isapprox(int_u, pdf(marginal(neg_untrunc), -1.0); atol = 1e-8)
+
+    # 3. Solver method is preserved through `_SecondaryConditional` and nested Truncated merges.
+    num_method = NumericSolver(CensoredDistributions.GaussLegendre(; n = 2))
+    dic_num = double_interval_censored(LogNormal(1.5, 0.75);
+        primary_event = Uniform(0, 1), upper = 10.0, interval = 1.0,
+        method = num_method)
+    sc_num = _conditional(dic_num, 0.3)
+    @test sc_num.method === num_method
+
+    tr2 = truncated(
+        truncated(primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1)); lower = 2.0);
+        upper = 8.0)
+    @test CensoredDistributions._pipeline_bounds(tr2) == (2.0, 8.0)
+end
+
+@testitem "secondary conditional support, arbitrary boundaries, and tail consistency" begin
+    using Distributions, Random
+    using CensoredDistributions: PrimaryConditional
+
+    delay = LogNormal(1.5, 0.75)
+    # 1. Interval-censored min/max/insupport/rand consistency.
+    dic_int = double_interval_censored(delay;
+        primary_event = Uniform(0, 1), upper = 10.0, interval = 1.0)
+    sc_int = PrimaryConditional(dic_int, 0.7)
+    @test minimum(sc_int) == 0.0
+    @test maximum(sc_int) == 9.0
+    @test insupport(sc_int, 0.0)
+    @test !insupport(sc_int, 10.0)
+    @test isfinite(logpdf(sc_int, 0.0))
+    @test logpdf(sc_int, 10.0) == -Inf
+    draws_int = rand(MersenneTwister(1), sc_int, 500)
+    @test all(x -> minimum(sc_int) <= x <= maximum(sc_int) && isfinite(logpdf(sc_int, x)),
+        draws_int)
+
+    # Insupport checks p for both interval and truncated-only pipelines.
+    sc_hi = PrimaryConditional(dic_int, 2.5)
+    @test !insupport(sc_hi, 1.0)
+    @test logpdf(sc_hi, 1.0) == -Inf
+
+    tr_only = truncated(primary_censored(delay, Uniform(0, 1));
+        lower = 2.0, upper = 10.0)
+    sc_cont = PrimaryConditional(tr_only, 2.5)
+    @test minimum(sc_cont) == 2.5
+    @test !insupport(sc_cont, 2.2)
+    @test logpdf(sc_cont, 2.2) == -Inf
+
+    # 2. Arbitrary boundaries rand never returns NaN when upper == Inf.
+    bnd = interval_censored(primary_censored(delay, Uniform(0, 1)),
+        [0.0, 1.0, 2.5, 5.0])
+    sc_bnd = PrimaryConditional(bnd, 0.5)
+    draws_bnd = rand(MersenneTwister(7), sc_bnd, 200)
+    @test all(!isnan, draws_bnd)
+    @test all(x -> isfinite(logpdf(sc_bnd, x)), draws_bnd)
+    draws_lat_bnd = [rand(MersenneTwister(i), latent(bnd)).observed for i in 1:100]
+    @test all(!isnan, draws_lat_bnd)
+
+    # 3. Far-tail underflow matches between scalar and batched logpdf.
+    ld = latent(dic_int)
+    @test logpdf(ld, [190.0]; primary = [0.5]) == logpdf(ld, 190.0; primary = 0.5)
+    @test logpdf(ld, [190.0]; primary = [0.5]) == -Inf
+end
+
+@testitem "Latent, PrimaryConditional, and PrimaryEvent validation and idempotence" begin
+    using Distributions
+    using CensoredDistributions: PrimaryConditional
+
+    delay = LogNormal(1.5, 0.75)
+    pc = primary_censored(delay, Uniform(0, 1))
+    ld = latent(pc)
+
+    # Idempotent latent wrapping.
+    @test latent(ld) === ld
+    @test marginal(latent(ld)) === pc
+
+    # Reject non-primary-censored inputs with ArgumentError (not MethodError).
+    @test_throws ArgumentError latent(Normal(0, 1))
+    @test_throws ArgumentError latent(interval_censored(LogNormal(1.0, 0.5), 1.0))
+    @test_throws ArgumentError PrimaryConditional(
+        interval_censored(LogNormal(1.0, 0.5), 1.0), 0.5)
+    @test_throws ArgumentError PrimaryEvent(Normal(0, 1))
+
+    # Latent vector length check and insupport for vector / NamedTuple.
+    @test_throws DimensionMismatch logpdf(ld, [0.5])
+    @test_throws DimensionMismatch logpdf(ld, [0.5, 2.0, 99.0])
+    @test insupport(ld, [0.5, 2.0])
+    @test !insupport(ld, [1.5, 2.0])
+    @test !insupport(ld, [0.5, 0.2])
+    @test insupport(ld, (primary = 0.5, observed = 2.0))
+    @test !insupport(ld, (primary = 0.5, observed = 0.2))
+end

@@ -49,3 +49,25 @@ end
     g = gradient(zero_delay_logpdf, θ)
     @test all(isfinite, g)
 end
+
+@testitem "Gamma latent and PrimaryConditional gradients are ForwardDiff-safe" tags=[
+    :ad, :forwarddiff] begin
+    using CensoredDistributions, Distributions
+    using ForwardDiff: gradient
+
+    # Bare PrimaryConditional CDF / logcdf route through cdf_ad_safe / logcdf_ad_safe.
+    g_bare = gradient([2.0, 1.5]) do θ
+        sc = PrimaryConditional(
+            primary_censored(Gamma(θ[1], θ[2]), Uniform(0, 1)), 0.3)
+        return cdf(sc, 3.0) + logcdf(sc, 3.0)
+    end
+    @test all(isfinite, g_bare)
+
+    # Interval-of-latent Gamma gradient wrt (shape, scale, primaries).
+    g_batch = gradient([2.0, 1.5, 0.2, 0.4, 0.6]) do θ
+        ld = latent(double_interval_censored(Gamma(θ[1], θ[2]);
+            primary_event = Uniform(0.0, 3.0), upper = 10.0, interval = 1.0))
+        return logpdf(ld, [0.0, 2.0, 3.0]; primary = θ[3:5])
+    end
+    @test all(isfinite, g_batch)
+end

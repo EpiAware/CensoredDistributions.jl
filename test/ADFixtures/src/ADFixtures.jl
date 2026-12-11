@@ -599,6 +599,18 @@ function scenarios(; with_reference::Bool = false)
                         interval = 3.0)]),
                 θ),
             [0.4, 1.7], ())
+
+        # Gamma delay through batched latent double_interval_censored (exercises
+        # `cdf_ad_safe` inside `_delay_cdf` alongside `_secondary_logZ`).
+        _push!("Latent double_interval_censored Gamma batched logpdf",
+            (θ,
+                obs) -> logpdf(
+                latent(double_interval_censored(Gamma(θ[1], θ[2]);
+                    primary_event = Uniform(0.0, 3.0),
+                    upper = 10.0, interval = 1.0)),
+                obs; primary = θ[3:end]),
+            vcat(2.0, 1.5, [0.2, 0.4, 0.6, 0.9, 0.5, 0.3]),
+            (Constant(batch_obs),))
     end
 
     # High-dimensional scenarios. Each observation carries its own delay
