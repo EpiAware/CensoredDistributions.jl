@@ -464,6 +464,7 @@ end
 
 @testitem "PrimaryCensored moments match sum and quadrature" begin
     using Distributions
+    using Integrals
     using Random
     using Statistics
 
@@ -479,14 +480,20 @@ end
         @test std(d) ≈ sqrt(var(d))
     end
 
-    # Check exact analytical sum moments against CDF quadrature for finite support
-    d_fin = primary_censored(Uniform(0.0, 1.0), Uniform(2.0, 5.0))
+    # Check exact analytical sum moments against piecewise CDF quadrature for finite support
+    d_fin = primary_censored(
+        Uniform(0.0, 1.0), Uniform(2.0, 5.0); method = NumericSolver(QuadGKJL()))
     gl = CensoredDistributions.GaussLegendre(; n = 64)
-    lo, hi = minimum(d_fin), maximum(d_fin)
-    q_ex = lo + CensoredDistributions.integrate(
-        gl, x -> 1.0 - cdf(d_fin, x), lo, hi)
-    q_ex2 = lo^2 + CensoredDistributions.integrate(
-        gl, x -> 2.0 * x * (1.0 - cdf(d_fin, x)), lo, hi)
+    lo = minimum(d_fin)
+    knots = (2.0, 3.0, 5.0, 6.0)
+    q_ex = lo + sum(
+        CensoredDistributions.integrate(
+            gl, x -> 1.0 - cdf(d_fin, x), knots[i], knots[i + 1])
+    for i in 1:3)
+    q_ex2 = lo^2 + sum(
+        CensoredDistributions.integrate(
+            gl, x -> 2.0 * x * (1.0 - cdf(d_fin, x)), knots[i], knots[i + 1])
+    for i in 1:3)
     @test mean(d_fin) ≈ q_ex atol=1e-6
     @test var(d_fin) ≈ q_ex2 - q_ex^2 atol=1e-6
 
