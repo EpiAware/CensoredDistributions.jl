@@ -425,3 +425,87 @@ end
     @test 1.0 ≤ q50 ≤ 10.0
     @test cdf(truncated_dist, q50) ≈ 0.5 rtol=1e-4
 end
+
+@testitem "PrimaryCensored support includes primary_event bounds (#911)" begin
+    using Distributions
+
+    d = primary_censored(Uniform(0.0, 1.0), Uniform(2.0, 5.0))
+    @test minimum(d) == 2.0
+    @test maximum(d) == 6.0
+    @test !insupport(d, 0.5)
+    @test insupport(d, 2.0)
+    @test insupport(d, 5.5)
+    @test insupport(d, 6.0)
+    @test !insupport(d, 6.5)
+    @test cdf(d, minimum(d)) == 0.0
+    @test cdf(d, maximum(d)) ≈ 1.0
+    @test isfinite(logpdf(d, 5.5))
+    @test logpdf(d, 0.5) == -Inf
+
+    ic = interval_censored(d, 1.0)
+    @test minimum(ic) == 2.0
+    @test maximum(ic) == 6.0
+    @test insupport(ic, 5.5)
+    @test !insupport(ic, 0.5)
+
+    for solver in (AnalyticalSolver(), NumericSolver())
+        d_neg = primary_censored(
+            Gamma(2.0, 1.0), Uniform(-2.0, 0.0); method = solver)
+        @test minimum(d_neg) == -2.0
+        @test maximum(d_neg) == Inf
+        @test !insupport(d_neg, -2.5)
+        @test insupport(d_neg, -1.0)
+        @test cdf(d_neg, -2.0) == 0.0
+        @test cdf(d_neg, -1.0) > 0.0
+        @test logcdf(d_neg, -2.0) == -Inf
+        @test isfinite(logcdf(d_neg, -1.0))
+    end
+end
+
+@testitem "PrimaryCensored moments match sum and quadrature" begin
+    using Distributions
+    using Random
+    using Statistics
+
+    dists = [
+        primary_censored(Gamma(2.0, 1.5), Uniform(0.0, 1.0)),
+        primary_censored(LogNormal(1.0, 0.5), Uniform(2.0, 5.0)),
+        primary_censored(Weibull(2.0, 1.5), Uniform(-2.0, 0.0)),
+        primary_censored(Uniform(0.0, 1.0), Uniform(2.0, 5.0))
+    ]
+    for d in dists
+        @test mean(d) ≈ mean(d.dist) + mean(d.primary_event)
+        @test var(d) ≈ var(d.dist) + var(d.primary_event)
+        @test std(d) ≈ sqrt(var(d))
+    end
+
+    # Check exact analytical sum moments against CDF quadrature for finite support
+    d_fin = primary_censored(Uniform(0.0, 1.0), Uniform(2.0, 5.0))
+    gl = CensoredDistributions.GaussLegendre(; n = 64)
+    lo, hi = minimum(d_fin), maximum(d_fin)
+    q_ex = lo + CensoredDistributions.integrate(
+        gl, x -> 1.0 - cdf(d_fin, x), lo, hi)
+    q_ex2 = lo^2 + CensoredDistributions.integrate(
+        gl, x -> 2.0 * x * (1.0 - cdf(d_fin, x)), lo, hi)
+    @test mean(d_fin) ≈ q_ex atol=1e-6
+    @test var(d_fin) ≈ q_ex2 - q_ex^2 atol=1e-6
+
+    # Check empirical mean/var parity for unbounded shifted Gamma
+    rng = MersenneTwister(42)
+    samples = rand(rng, dists[3], 50_000)
+    @test mean(dists[3]) ≈ mean(samples) atol=0.05
+    @test var(dists[3]) ≈ var(samples) atol=0.1
+
+    # Boundary returns must match interior return type (no Union{Float64, Dual} or Inf->NaN)
+    d_f32 = primary_censored(Gamma(2.0f0, 1.5f0), Uniform(1.0f0, 2.0f0))
+    d_num_f32 = primary_censored(
+        Gamma(2.0f0, 1.5f0), Uniform(1.0f0, 2.0f0); method = NumericSolver())
+    for dist_i in (d_f32, d_num_f32)
+        T_cdf = typeof(cdf(dist_i, 2.5f0))
+        T_logcdf = typeof(logcdf(dist_i, 2.5f0))
+        @test @inferred(cdf(dist_i, 0.5f0)) === zero(T_cdf)
+        @test @inferred(logcdf(dist_i, 0.5f0)) === convert(T_logcdf, -Inf)
+        @test @inferred(cdf(dist_i, Inf32)) === one(T_cdf)
+        @test @inferred(logcdf(dist_i, Inf32)) === zero(T_logcdf)
+    end
+end
