@@ -18,11 +18,8 @@ Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
 
 [weakdeps]
 ChainRulesCore = "d360d2e6-b24c-11e9-a2a3-2a2ae2dbcce4"
-DynamicPPL = "366bfd00-2699-11ea-058f-f148b4cae6d8"
 Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
-FlexiChains = "4a37a8b9-6e57-4b92-8664-298d46e639f7"
 Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
-Turing = "fce5fe82-541a-59a6-adf8-730c64b5f9a0"
 
 [extensions]
 CensoredDistributionsChainRulesCoreExt = "ChainRulesCore"
@@ -38,14 +35,12 @@ ChainRulesCore = "1"
 # package's floor moved too.
 ConvolvedDistributions = "0.4.2"
 Distributions = "0.25"
-DocStringExtensions = "0.9"
-DynamicPPL = "0.39, 0.40, 0.41, 0.42"
+DocStringExtensions = "0.9, 0.10"
 Enzyme = "0.13"
-# 0.2 ships the Truncated/Censored primal_distribution fix
-# (EpiAwareADTools#60) and is required by ConvolvedDistributions 0.4.2; it
-# also raised EpiAwareADTools' own julia floor to 1.11.
-EpiAwareADTools = "0.2"
-FlexiChains = "0.4, 0.5, 0.6"
+# 0.2.4 ships the Truncated/Censored primal_distribution fix
+# (EpiAwareADTools#60) required by ConvolvedDistributions 0.4.2 and avoids the
+# 0.2.0-0.2.3 Mooncake xlogy rule clash; 0.2 raised the julia floor to 1.11.
+EpiAwareADTools = "0.2.4"
 LogExpFunctions = "0.3, 1.0"
 Mooncake = "0.5"
 Optimization = "4, 5"
@@ -53,7 +48,6 @@ OptimizationOptimJL = "0.4.3"
 PrecompileTools = "1"
 Random = "1"
 Statistics = "1"
-Turing = "0.42, 0.43, 0.44, 0.45, 0.46"
 julia = "1.11, 1.12"
 
 [workspace]
