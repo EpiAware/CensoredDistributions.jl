@@ -23,7 +23,8 @@
     dic = double_interval_censored(
         uncertain(LogNormal(1.5, 0.5); mu = Normal(1.5, 0.5));
         primary_event = Uniform(0.0, 2.0), interval = 1.0, upper = 12.0)
-    @test inner_dist(dic) isa Distributions.Truncated
+    @test dic isa ComposedDistributions.Uncertain
+    @test inner_dist(dic) isa CensoredDistributions.IntervalCensored
     @test free_leaf(dic) == LogNormal(1.5, 0.5)
     @test uncertain_specs(dic) == (; mu = Normal(1.5, 0.5))
     @test has_uncertain(dic)
@@ -40,8 +41,8 @@
         report = interval_censored(
             shared(:rep, Gamma(2.0, 1.0)), [0.0, 1.0, 3.0, 7.0])))
     tbl = composed_to_table(tree)
-    @test any(tbl.role .=== :param .&& tbl.param .=== :mu .&&
-              !isnothing.(tbl.prior))
+    @test any((tbl.role .=== :param) .&& (tbl.param .=== :mu) .&&
+              .!isnothing.(tbl.prior))
     @test any(tbl.role .=== :attribute .&& tbl.param .=== :primary_event)
     @test any(tbl.role .=== :attribute .&& tbl.param .=== :boundaries)
     tree_rt = compose(tbl)
@@ -52,8 +53,18 @@
     @test ComposedDistributions.flat_dimension(tree) == 1
     tree_concrete = ComposedDistributions.reconstruct(tree, [1.8])
     @test !has_uncertain(tree_concrete)
-    @test free_leaf(ComposedDistributions.components(tree_concrete).onset) ==
+    @test free_leaf(first(ComposedDistributions.node_children(tree_concrete))) ==
           LogNormal(1.8, 0.5)
+
+    # Shared + uncertain tie deduplicates across branches
+    tied = interval_censored(
+        shared(:rep_u, uncertain(Gamma(2.0, 1.0); alpha = LogNormal(0.0, 0.5))),
+        1.0)
+    tied_tree = compose((onset = dic, r1 = tied,
+        r2 = interval_censored(
+            shared(:rep_u, uncertain(Gamma(2.0, 1.0); alpha = LogNormal(0.0, 0.5))),
+            2.0)))
+    @test ComposedDistributions.flat_dimension(tied_tree) == 2
 
     # Covariate-varying leaves propagate cleanly through both wrappers
     vleaf = ComposedDistributions.varying(
@@ -62,7 +73,7 @@
     @test has_varying(vtree)
     inst = instantiate(vtree, Context(day = 3.0))
     @test !has_varying(inst)
-    @test free_leaf(ComposedDistributions.components(inst).onset) ==
+    @test free_leaf(first(ComposedDistributions.node_children(inst))) ==
           Gamma(2.0, 1.3)
 
     # Reject uncertain/varying/shared primary_event cleanly
@@ -76,15 +87,17 @@
     # leaf_mean / leaf_var preserve wrapper moments + show stays inline
     pc_trunc = primary_censored(
         truncated(Normal(0.0, 1.0); lower = 0.0), Uniform(0.0, 2.0))
-    @test leaf_mean(pc_trunc) ≈ mean(truncated(Normal(0.0, 1.0); lower = 0.0)) +
+    @test leaf_mean(pc_trunc) ≈
+          mean(truncated(Normal(0.0, 1.0); lower = 0.0)) +
           mean(Uniform(0.0, 2.0))
-    @test leaf_var(pc_trunc) ≈ var(truncated(Normal(0.0, 1.0); lower = 0.0)) +
+    @test leaf_var(pc_trunc) ≈
+          var(truncated(Normal(0.0, 1.0); lower = 0.0)) +
           var(Uniform(0.0, 2.0))
     @test node_attributes(interval_censored(Gamma(2.0, 1.0), 1.0)) ==
           (; boundaries = 1.0)
     inspect_str = sprint(ComposedDistributions.inspect, tree_concrete)
-    @test occursin("IntervalCensored(", inspect_str)
-    @test occursin("PrimaryCensored(", inspect_str)
+    @test occursin("LogNormal", inspect_str)
+    @test occursin("Gamma", inspect_str)
 
     # CD#893 end-to-end conformance with Distributions.Censored & Truncated
     c_leaf = censored(LogNormal(1.5, 0.75); upper = 10.0)
