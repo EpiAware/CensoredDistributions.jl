@@ -141,7 +141,7 @@ function primarycensored_cdf(
         dist::D1, primary_event::D2,
         x::Real,
         method::AbstractSolverMethod
-) where {D1 <: UnivariateDistribution, D2 <: UnivariateDistribution}
+) where {D1, D2}
     error("primarycensored_cdf not implemented for method type $(typeof(method))")
 end
 
@@ -163,7 +163,7 @@ function primarycensored_cdf(
         dist::D1, primary_event::D2,
         x::Real,
         method::AnalyticalSolver
-) where {D1 <: UnivariateDistribution, D2 <: UnivariateDistribution}
+) where {D1, D2}
     # Default behavior: use numerical integration
     primarycensored_cdf(dist, primary_event, x, NumericSolver(method.solver))
 end
@@ -185,7 +185,7 @@ function primarycensored_cdf(
         dist::D1, primary_event::D2,
         x::Real,
         method::NumericSolver
-) where {D1 <: UnivariateDistribution, D2 <: UnivariateDistribution}
+) where {D1, D2}
     # Edge cases
     if isnan(x)
         return NaN
@@ -196,7 +196,7 @@ function primarycensored_cdf(
     end
 
     function integrand(u, x)
-        return exp(logcdf_ad_safe(dist, u) +
+        return exp(_logcdf_ad_safe(dist, u) +
                    logpdf(primary_event, x - u))
     end
 
@@ -212,8 +212,8 @@ function primarycensored_cdf(
     # When the delay CDF at the lower bound is effectively 1,
     # integration is unnecessary and may produce NaN.
     if lower > minimum(dist)
-        cdf_lower = cdf_ad_safe(dist, lower)
-        if cdf_lower > 1 - eps(one(eltype(dist)))
+        cdf_lower = _cdf_ad_safe(dist, lower)
+        if cdf_lower > 1 - eps(one(_dist_eltype(typeof(dist))))
             return one(cdf_lower)
         end
     end
@@ -482,7 +482,7 @@ function primarycensored_logcdf(
         dist::D1, primary_event::D2,
         x::Real,
         method::AbstractSolverMethod
-) where {D1 <: UnivariateDistribution, D2 <: UnivariateDistribution}
+) where {D1, D2}
     # Check support first for type stability
     if isnan(x)
         return NaN

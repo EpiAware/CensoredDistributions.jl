@@ -190,13 +190,13 @@ end
 
     # Reject Number and AbstractArray inputs cleanly
     for bad in (7, 1.5, [1.0, 2.0])
-        @test_throws ArgumentError PrimaryCensored(
+        @test_throws ArgumentError CensoredDistributions.PrimaryCensored(
             bad, Uniform(0, 1),
             CensoredDistributions.NumericSolver(
                 CensoredDistributions.GaussLegendre()
             )
         )
-        @test_throws ArgumentError PrimaryCensored(
+        @test_throws ArgumentError CensoredDistributions.PrimaryCensored(
             DuckFixedExp(), bad,
             CensoredDistributions.NumericSolver(
                 CensoredDistributions.GaussLegendre()
@@ -204,7 +204,7 @@ end
         )
         @test_throws ArgumentError primary_censored(bad, Uniform(0, 1))
         @test_throws ArgumentError primary_censored(DuckFixedExp(), bad)
-        @test_throws ArgumentError IntervalCensored(bad, 1.0)
+        @test_throws ArgumentError CensoredDistributions.IntervalCensored(bad, 1.0)
         @test_throws ArgumentError interval_censored(bad, 1.0)
         @test_throws ArgumentError interval_censored(bad, [0.0, 1.0, 2.0])
         @test_throws ArgumentError double_interval_censored(bad; interval = 1.0)

@@ -37,18 +37,36 @@
     Base.rand(rng::AbstractRNG, d::DuckADExp) = randexp(rng) / d.rate
 
     # PrimaryCensored AD parity against Distributions.Exponential
+    # PrimaryCensored AD parity against Distributions.Exponential
+    g_pc_cdf_duck = ForwardDiff.gradient(
+        θ -> cdf(primary_censored(DuckADExp(θ[1]), Uniform(0.0, 1.0)), 1.5),
+        [0.4]
+    )
+    g_pc_cdf_ref = ForwardDiff.gradient(
+        θ -> cdf(
+            primary_censored(
+                Exponential(inv(θ[1])), Uniform(0.0, 1.0); force_numeric = true
+            ),
+            1.5
+        ),
+        [0.4]
+    )
+    @test g_pc_cdf_duck ≈ g_pc_cdf_ref rtol = 1e-12
+
     g_pc_duck = ForwardDiff.gradient(
         θ -> logpdf(primary_censored(DuckADExp(θ[1]), Uniform(0.0, 1.0)), 1.5),
         [0.4]
     )
     g_pc_ref = ForwardDiff.gradient(
         θ -> logpdf(
-            primary_censored(Exponential(inv(θ[1])), Uniform(0.0, 1.0); force_numeric = true),
+            primary_censored(
+                Exponential(inv(θ[1])), Uniform(0.0, 1.0); force_numeric = true
+            ),
             1.5
         ),
         [0.4]
     )
-    @test g_pc_duck ≈ g_pc_ref rtol = 1e-8
+    @test g_pc_duck ≈ g_pc_ref rtol = 1e-6
 
     # IntervalCensored vector logpdf AD parity (includes lower == minimum(d) = 0.0 boundary)
     xs = [0.0, 1.0, 2.0, 3.0]

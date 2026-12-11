@@ -61,14 +61,16 @@ This function implements the complete workflow for handling censored delay distr
 3. **Secondary censoring**: Models interval censoring effects (e.g., daily reporting)
 """
 function double_interval_censored(
-        dist::UnivariateDistribution;
-        primary_event::UnivariateDistribution = Uniform(0, 1),
+        dist;
+        primary_event = Uniform(0, 1),
         lower::Union{Real, Nothing} = nothing,
         upper::Union{Real, Nothing} = nothing,
         interval::Union{Real, Nothing} = nothing,
         method::Union{AbstractSolverMethod, Nothing} = nothing,
         force_numeric = nothing
 )
+    _check_dist(dist, "dist")
+    _check_dist(primary_event, "primary_event")
     # Start with primary censoring (always applied)
     result = primary_censored(dist, primary_event; method = method,
         force_numeric = force_numeric)

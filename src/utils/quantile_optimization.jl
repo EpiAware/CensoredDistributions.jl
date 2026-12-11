@@ -85,7 +85,7 @@ function _quantile_optimization(d, p::Real;
     # Compute initial guess
     if initial_guess_fn === nothing
         # Default: use quantile of underlying distribution
-        underlying_quantile = float(quantile(get_dist(d), p))
+        underlying_quantile = _initial_quantile(get_dist(d), p)
         x0 = [underlying_quantile]
     else
         x0 = initial_guess_fn(d, p)

@@ -8,7 +8,7 @@ Supports both:
 - Arbitrary intervals: custom interval boundaries
 
 "
-struct IntervalCensored{D <: UnivariateDistribution, T} <:
+struct IntervalCensored{D, T} <:
        UnivariateDistribution{ValueSupport}
     "The underlying continuous distribution"
     dist::D
@@ -16,11 +16,13 @@ struct IntervalCensored{D <: UnivariateDistribution, T} <:
     boundaries::T
 
     function IntervalCensored(dist::D, interval::Real) where {D}
+        _check_dist(dist, "dist")
         interval > 0 || throw(ArgumentError("Interval width must be positive"))
         new{D, typeof(interval)}(dist, interval)
     end
 
     function IntervalCensored(dist::D, boundaries::AbstractVector{<:Real}) where {D}
+        _check_dist(dist, "dist")
         length(boundaries) >= 2 ||
             throw(ArgumentError("Must provide at least 2 interval boundaries"))
         issorted(boundaries) ||
@@ -58,7 +60,7 @@ pdf_at_5 = pdf(d, 5.0)      # probability mass at interval containing 5
 q25 = quantile(d, 0.25)     # 25th percentile (interval boundary)
 ```
 "
-function interval_censored(dist::UnivariateDistribution, interval::Real)
+function interval_censored(dist, interval::Real)
     return IntervalCensored(dist, interval)
 end
 
@@ -84,7 +86,7 @@ q75 = quantile(age_dist, 0.75)     # 75th percentile (boundary value)
 ```
 "
 function interval_censored(
-        dist::UnivariateDistribution, boundaries::AbstractVector{<:Real})
+        dist, boundaries::AbstractVector{<:Real})
     return IntervalCensored(dist, boundaries)
 end
 
@@ -151,7 +153,10 @@ function params(d::IntervalCensored)
     end
 end
 
-Base.eltype(::Type{<:IntervalCensored{D, T}}) where {D, T} = eltype(D)
+Base.eltype(::Type{<:IntervalCensored{D, T}}) where {D, T} = _dist_eltype(D)
+function Distributions.partype(d::IntervalCensored)
+    return promote_type(_partype(get_dist(d)), _numeric_partype(eltype(d.boundaries)))
+end
 
 function minimum(d::IntervalCensored)
     cont_min = minimum(get_dist(d))
@@ -180,7 +185,7 @@ function insupport(d::IntervalCensored, x::Real)
     # For interval-censored distributions, support is continuous within the
     # underlying distribution. The PDF is non-zero for any x where the underlying
     # distribution has support
-    return insupport(get_dist(d), x)
+    return _insupport(get_dist(d), x)
 end
 
 #### Probability functions
@@ -205,10 +210,11 @@ function pdf(d::IntervalCensored, x::Real)
     # `cdf_ad_safe` routes `Gamma` through `_gamma_cdf` so the boundary
     # CDF stays differentiable; stock `cdf(Gamma, x)` hits `gamma_inc`,
     # which no AD backend can push `Dual`/tracked numbers through (#257).
-    cdf_lower = lower <= dist_min ? 0.0 : cdf_ad_safe(get_dist(d), lower)
+    z = zero(_partype(get_dist(d)))
+    cdf_lower = lower <= dist_min ? z : _cdf_ad_safe(get_dist(d), lower)
 
     # For upper bound at or above distribution maximum, CDF is 1
-    cdf_upper = upper >= dist_max ? 1.0 : cdf_ad_safe(get_dist(d), upper)
+    cdf_upper = upper >= dist_max ? z + one(z) : _cdf_ad_safe(get_dist(d), upper)
 
     return max(cdf_upper - cdf_lower, zero(cdf_upper))
 end
@@ -289,14 +295,14 @@ function _compute_boundary_cdfs(d::IntervalCensored, boundaries::AbstractVector)
     dist = get_dist(d)
     dist_min = minimum(dist)
     dist_max = maximum(dist)
-    z = zero(Distributions.partype(dist))
+    z = zero(_partype(dist))
     return map(boundaries) do b
         if b <= dist_min
             z
         elseif b >= dist_max
             z + one(z)
         else
-            cdf_ad_safe(dist, b)
+            _cdf_ad_safe(dist, b)
         end
     end
 end
@@ -395,7 +401,7 @@ function _interval_cdf(d::IntervalCensored, x::Real, f::Function)
 
     # Route through the AD-safe helpers so the `Gamma` path stays
     # differentiable rather than hitting `gamma_inc` directly (#257).
-    f_safe = f === logcdf ? logcdf_ad_safe : cdf_ad_safe
+    f_safe = f === logcdf ? _logcdf_ad_safe : _cdf_ad_safe
 
     if is_regular_intervals(d)
         # For regular intervals, use floor behavior from Discretised

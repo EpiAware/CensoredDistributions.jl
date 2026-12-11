@@ -61,6 +61,8 @@ include("docstrings.jl")
 
 include("integration/integration.jl")
 
+include("utils/duck_typing.jl")
+
 include("censoring/primarycensored_cdf.jl")
 include("censoring/PrimaryCensored.jl")
 include("censoring/IntervalCensored.jl")
