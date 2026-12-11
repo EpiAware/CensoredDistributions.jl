@@ -148,9 +148,12 @@ end
 function Distributions.partype(d::PrimaryCensored)
     return promote_type(_partype(get_dist(d)), _partype(d.primary_event))
 end
-minimum(d::PrimaryCensored) = minimum(get_dist(d))
-maximum(d::PrimaryCensored) = maximum(get_dist(d))
-insupport(d::PrimaryCensored, x::Real) = _insupport(get_dist(d), x)
+minimum(d::PrimaryCensored) = minimum(get_dist(d)) + minimum(d.primary_event)
+maximum(d::PrimaryCensored) = maximum(get_dist(d)) + maximum(d.primary_event)
+insupport(d::PrimaryCensored, x::Real) = minimum(d) <= x <= maximum(d)
+# Independent sum S = T + P
+mean(d::PrimaryCensored) = mean(get_dist(d)) + mean(d.primary_event)
+var(d::PrimaryCensored) = var(get_dist(d)) + var(d.primary_event)
 
 @doc "
 
