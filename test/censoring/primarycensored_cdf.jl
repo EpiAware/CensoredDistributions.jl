@@ -321,11 +321,11 @@ end
         delay_dist = Uniform(2.0, 5.0)
         primary_event = Uniform(0.0, 1.0)
 
-        # Should successfully create primary censored distribution with non-zero minimum
+        # PrimaryCensored support sums the delay and primary event bounds (#911)
         pc = CensoredDistributions.primary_censored(delay_dist, primary_event)
         @test typeof(pc) <: CensoredDistributions.PrimaryCensored
-        @test minimum(pc) == minimum(delay_dist)  # Should preserve minimum from delay dist
-        @test maximum(pc) == maximum(delay_dist)  # Should preserve maximum from delay dist
+        @test minimum(pc) == minimum(delay_dist) + minimum(primary_event)
+        @test maximum(pc) == maximum(delay_dist) + maximum(primary_event)
     end
 
     # Test 3: Edge case with small x values
