@@ -24,7 +24,7 @@
         #   extensions import to mark non-differentiable (zero-tangent rule).
         # - interval_width, is_regular_intervals, _check_regular_intervals,
         #   _grid_pmf: internal interval helpers imported by the
-        #   ConvolvedDistributions and ComposableRecurrences extensions.
+        #   ComposableRecurrences extension.
         ignore = (
             :Censored, :_in_closed_interval, :_gamma_cdf,
             :_collect_unique_boundaries,

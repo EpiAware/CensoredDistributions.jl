@@ -108,7 +108,7 @@ function _grid_pmf(d::IntervalCensored, n)
     n isa Integer && n > 0 || throw(
         ArgumentError("lags must be a positive integer, got $(repr(n))"))
     w = interval_width(d)
-    return pdf(d, ((0:(n - 1)) .+ 0.5) .* w)
+    return pdf(d, (0:(n - 1)) .* w .+ (w / 2))
 end
 
 # Floor value to interval
