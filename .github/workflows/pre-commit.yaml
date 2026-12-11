@@ -16,5 +16,5 @@ concurrency:
 
 jobs:
   pre-commit:
-    uses: EpiAware/.github/.github/workflows/format-check.yml@c8f00e8d2e64d3f7e7afc64666041cf8595ff7ae
+    uses: EpiAware/.github/.github/workflows/format-check.yml@25424fb7f3b6bec94209bab86a42971bd01621ea
     secrets: inherit  # pragma: allowlist secret

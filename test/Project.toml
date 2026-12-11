@@ -23,30 +23,34 @@ TestItemRunner = "f8b46487-2199-4994-9208-9a1283c18c0a"
 TestItems = "1c621080-faea-4a02-84b6-bbd5e436b8fe"
 Turing = "fce5fe82-541a-59a6-adf8-730c64b5f9a0"
 
+# Bounded compat for the test-only deps: unbounded entries let
+# downgrade-compat's --min=@deps resolve to arbitrarily old, sometimes
+# Project.toml-malformed releases (e.g. TestItemRunner 0.1.0, which Julia
+# 1.12's stricter Pkg parser rejects outright). CensoredDistributions is
+# pinned by [sources] below, so it carries no compat entry.
+[compat]
+Aqua = "0.8"
+BenchmarkTools = "1"
+ConvolvedDistributions = "0.4.2"
+Coverage = "1"
+Distributions = "0.25"
+Documenter = "1"
+DynamicPPL = "0.39, 0.40, 0.41, 0.42"
+EpiAwareADTools = "0.2.4"
+ExplicitImports = "1"
+FlexiChains = "0.4, 0.5, 0.6"
+HypothesisTests = "0.11"
+Integrals = "4, 5.1"
+Logging = "1"
+Markdown = "1"
+Pkg = "1"
+Plots = "1"
+Random = "1"
+Statistics = "1"
+Test = "1"
+TestItemRunner = "1"
+TestItems = "1"
+Turing = "0.42, 0.43, 0.44, 0.45, 0.46"
+
 [sources]
 CensoredDistributions = {path = ".."}
-# ConvolvedDistributions 0.4.1 (which carries #149 and #158) is now
-# registered -- see [compat] below -- so no git pin is needed here.
-#
-# EpiAwareADTools: PR #60 (the `primal_distribution` fix for
-# Truncated/Censored) merged to `main` as e20662bd, which still carries
-# `version = "0.1.2"`. That fix has not shipped in a registry release:
-# `main` moved on past e20662bd to bump the package to 0.2.0, which
-# ConvolvedDistributions 0.4.1's own `EpiAwareADTools = "0.1.1"` compat
-# rejects, so pinning `main`'s current tip is unresolvable. Pinned to
-# the PR #60 merge commit by SHA, not a branch, so this does not
-# silently drift. Delete this pin once EpiAwareADTools 0.2.0 (or a
-# release carrying the same fix under a 0.1.x version) registers *and*
-# ConvolvedDistributions ships a release whose compat admits it.
-EpiAwareADTools = {url = "https://github.com/EpiAware/EpiAwareADTools.jl", rev = "e20662bdf06cf69989acfddeeddbe7dd59746db6"}
-
-[compat]
-# 0.4.1 is registered and carries both #149 (custom solver payloads)
-# and #158 (closed-form logcdf/ccdf/logccdf for uniform-window pairs).
-ConvolvedDistributions = "0.4.1"
-# 0.1.2 is the closest expressible floor; the `primal_distribution`
-# fix for Truncated/Censored (EpiAwareADTools#60) merged after 0.1.2
-# was tagged and is supplied by the git pin above, not by this compat
-# entry. Raise to "0.2" and delete the pin above once EpiAwareADTools
-# 0.2.0 registers and ConvolvedDistributions admits it.
-EpiAwareADTools = "0.1.2"

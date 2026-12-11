@@ -13,9 +13,19 @@ concurrency:
 
 jobs:
   test:
-    uses: EpiAware/.github/.github/workflows/tests.yml@c8f00e8d2e64d3f7e7afc64666041cf8595ff7ae
+    uses: EpiAware/.github/.github/workflows/tests.yml@25424fb7f3b6bec94209bab86a42971bd01621ea
+    # lts (1.10) excluded: the package floors julia at 1.11 (EpiAwareADTools
+    # 0.2 / ConvolvedDistributions 0.4.2 both dropped 1.10 support).
+    with:
+      julia_versions: '["1", "pre"]'
     secrets: inherit  # pragma: allowlist secret
 
   downgrade-compat:
-    uses: EpiAware/.github/.github/workflows/downgrade.yml@c8f00e8d2e64d3f7e7afc64666041cf8595ff7ae
+    uses: EpiAware/.github/.github/workflows/downgrade.yml@25424fb7f3b6bec94209bab86a42971bd01621ea
+    # downgrade.yml defaults julia_version to '1.10', which the package no
+    # longer supports (julia floor is 1.11). '1' not '1.11': mirrors
+    # ConvolvedDistributions.jl / ModifiedDistributions.jl /
+    # DistributionsInference.jl's downgrade-compat config.
+    with:
+      julia_version: '1'
     secrets: inherit  # pragma: allowlist secret

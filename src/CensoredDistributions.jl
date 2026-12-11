@@ -21,7 +21,7 @@ using Distributions: Distributions, UnivariateDistribution,
 
 import ConvolvedDistributions: convolve_series, delay_masses, quantile_by_optimization
 import ConvolvedDistributions: Convolved, AnalyticalSolver, NumericSolver,
-                               AbstractSolverMethod
+                               AbstractSolverMethod, GaussLegendre
 
 # Force ConvolvedDistributions' Optimization extension to load for qualified
 # `quantile_by_optimization` support (imported for the side effect, not for any
@@ -77,11 +77,7 @@ include("utils/get_dist.jl")
 include("convolve_series.jl")
 
 # Public API - functions that are part of public interface but not exported
-@static if VERSION >= v"1.11"
-    include("public.jl")
-else
-    # Julia 1.10 compatibility - no public keyword, but structs are accessible
-end
+include("public.jl")
 
 # Precompile workload covering the double_interval_censored pipeline for
 # representative delay distributions, toggling the solver method to hit both

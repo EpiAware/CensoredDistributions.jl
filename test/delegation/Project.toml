@@ -14,11 +14,8 @@ TestItems = "1c621080-faea-4a02-84b6-bbd5e436b8fe"
 [sources]
 CensoredDistributions = {path = "../.."}
 LegacyPrimaryCensored = {path = "../fixtures/LegacyPrimaryCensored"}
-# See test/Project.toml for the rationale behind the ADTools pin.
-# ConvolvedDistributions pin dropped: 0.4.1 is registered.
-EpiAwareADTools = {url = "https://github.com/EpiAware/EpiAwareADTools.jl", rev = "e20662bdf06cf69989acfddeeddbe7dd59746db6"}
 
 [compat]
-ConvolvedDistributions = "0.4.1"
-EpiAwareADTools = "0.1.2"
+ConvolvedDistributions = "0.4.2"
+EpiAwareADTools = "0.2.4"
 julia = "1.11, 1.12"
