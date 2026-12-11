@@ -404,7 +404,7 @@ end
     # one-day primary shift swings the per-primary truncation mass materially.
     # This locks in the marginal (primary-integrated) truncation constant; a
     # per-primary Z with the plain prior would bias this by ~1e-3 and up to ~21%
-    # for coarse primary windows (see PR #832), far above the floor here.
+    # for coarse primary windows, far above the floor here.
     function integrate_joint(marg, pe, y; n = 200_000)
         ld = latent(marg)
         lo, hi = minimum(pe), maximum(pe)
