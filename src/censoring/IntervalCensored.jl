@@ -147,9 +147,9 @@ end
 # Distribution interface methods
 function params(d::IntervalCensored)
     if is_regular_intervals(d)
-        return (params(get_dist(d))..., d.boundaries)
+        return (_params(get_dist(d))..., d.boundaries)
     else
-        return (params(get_dist(d))..., d.boundaries)
+        return (_params(get_dist(d))..., d.boundaries)
     end
 end
 

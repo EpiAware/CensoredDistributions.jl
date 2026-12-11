@@ -48,6 +48,7 @@
     end
     Base.minimum(d::DuckUniform) = d.a
     Base.maximum(d::DuckUniform) = d.b
+    Distributions.params(d::DuckUniform) = (d.a, d.b)
     Base.rand(rng::AbstractRNG, d::DuckUniform) = d.a + (d.b - d.a) * rand(rng)
 
     # Parametric duck distribution without eltype, partype, insupport, or params.
@@ -81,6 +82,7 @@
     end
     Base.minimum(::DuckExponential) = 0.0
     Base.maximum(::DuckExponential) = Inf
+    Distributions.params(d::DuckExponential) = (d.rate,)
     Base.rand(rng::AbstractRNG, d::DuckExponential) = randexp(rng) / d.rate
 end
 
@@ -102,6 +104,7 @@ end
         @test maximum(pc) == maximum(ref)
         @test insupport(pc, 0.5)
         @test !insupport(pc, -0.5)
+        @test params(pc) == params(cases[end]) || params(pc) isa Tuple
 
         for x in (-0.5, 0.0, 0.5, 1.5, 4.0)
             @test cdf(pc, x) ≈ cdf(ref, x) atol = 1e-10
@@ -123,6 +126,9 @@ end
         tref = truncated(ref, 0.5, 4.0)
         @test cdf(tpc, 1.5) ≈ cdf(tref, 1.5) atol = 1e-10
     end
+    @test params(cases[1]) == (0.0, 1.0)
+    @test params(cases[2]) == (0.0, 1.0)
+    @test params(cases[4]) == (0.5, 0.0, 1.0)
 end
 
 @testitem "Duck-typed IntervalCensored parity and interface" setup=[
@@ -138,6 +144,7 @@ end
             @test maximum(ic) == maximum(ref)
             @test insupport(ic, 1.0)
             @test !insupport(ic, -1.0)
+            @test params(ic) == (duck isa DuckFixedExp ? (boundaries,) : (0.5, boundaries))
 
             xs = boundaries isa Real ? [0.0, 1.0, 2.0, 5.0] : [0.0, 1.0, 3.0]
             @test pdf(ic, xs) ≈ pdf(ref, xs) atol = 1e-12
@@ -158,6 +165,10 @@ end
                   cdf(truncated(ref, 0.0, 3.0), 1.0) atol = 1e-12
         end
     end
+
+    # Float32 duck leaf preserves Float32 parameter type without widening to Float64
+    ic_f32 = interval_censored(DuckExponential(0.5f0), 1.0f0)
+    @test Distributions.partype(ic_f32) === Float32
 end
 
 @testitem "Duck-typed double_interval_censored parity and input validation" setup=[

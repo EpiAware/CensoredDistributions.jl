@@ -62,46 +62,47 @@ end
     return _numeric_partype(eltype(A))
 end
 @inline function _numeric_partype(::Type{T}) where {T <: Tuple}
-    return promote_type(Float64, map(_numeric_partype, fieldtypes(T))...)
+    Ts = map(_numeric_partype, fieldtypes(T))
+    return isempty(Ts) ? Union{} : promote_type(Ts...)
 end
-@inline _numeric_partype(::Type) = Float64
+@inline _numeric_partype(::Type) = Union{}
 
 @inline function _struct_partype(::Type{D}) where {D}
     Ts = ntuple(i -> _numeric_partype(fieldtype(D, i)), Val(fieldcount(D)))
-    return promote_type(Float64, Ts...)
+    T = isempty(Ts) ? Union{} : promote_type(Ts...)
+    return T === Union{} ? Float64 : T
 end
 
 """
     _partype(d)
 
 Infer the floating-point parameter element type of `d` without falling back
-to `Float64` on parametric duck-typed distributions carrying dual numbers.
+to `Float64` on parametric duck-typed distributions carrying `Float32` or dual
+numbers.
 """
-@inline _partype(d::UnivariateDistribution) = Distributions.partype(d)
-@inline function _partype(d)
-    if applicable(Distributions.partype, d)
-        return Distributions.partype(d)
-    end
-    return _struct_partype(typeof(d))
-end
+@inline _partype(d::Distribution) = Distributions.partype(d)
+@inline _partype(d) = _struct_partype(typeof(d))
 
-@inline function _has_custom_method(f, argtypes)
-    owner = parentmodule(f)
-    return any(m -> m.module !== owner, methods(f, argtypes))
+"""
+    _params(d)
+
+Return `Distributions.params(d)`, or `()` for zero-field duck types that do not
+define `params`.
+"""
+@inline _params(d::Distribution) = params(d)
+@inline function _params(d::D) where {D}
+    fieldcount(D) == 0 && return ()
+    return params(d)
 end
 
 """
     _initial_mean(d)
 
 Compute an initial location estimate for `d`, using `mean(d)` for
-`UnivariateDistribution` or duck types that define a custom `mean` method, and
-falling back to support bounds otherwise.
+`UnivariateDistribution` and support bounds otherwise.
 """
 @inline _initial_mean(d::UnivariateDistribution) = float(mean(d))
 @inline function _initial_mean(d)
-    if _has_custom_method(mean, Tuple{typeof(d)})
-        return float(mean(d))
-    end
     lo = float(minimum(d))
     hi = float(maximum(d))
     isfinite(lo) && isfinite(hi) && return (lo + hi) / 2
@@ -145,14 +146,11 @@ end
     _initial_quantile(d, p::Real)
 
 Compute an initial quantile guess for `d` at probability `p`, using
-`quantile(d, p)` when defined beyond `Statistics` fallback and bracketing via
-`cdf(d, x)` otherwise.
+`quantile(d, p)` for `UnivariateDistribution` and bracketing via `cdf(d, x)`
+otherwise.
 """
 @inline _initial_quantile(d::UnivariateDistribution, p::Real) = float(quantile(d, p))
 @inline function _initial_quantile(d, p::Real)
-    if _has_custom_method(quantile, Tuple{typeof(d), typeof(p)})
-        return float(quantile(d, p))
-    end
     lo = float(minimum(d))
     hi = float(maximum(d))
     isfinite(lo) && isfinite(hi) && return _bisect_quantile(d, lo, hi, p)

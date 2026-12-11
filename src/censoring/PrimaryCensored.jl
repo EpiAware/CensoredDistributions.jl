@@ -137,8 +137,8 @@ struct PrimaryCensored{D1, D2, M <: AbstractSolverMethod} <:
 end
 
 function params(d::PrimaryCensored)
-    d0params = params(get_dist(d))
-    d1params = params(d.primary_event)
+    d0params = _params(get_dist(d))
+    d1params = _params(d.primary_event)
     return (d0params..., d1params...)
 end
 
