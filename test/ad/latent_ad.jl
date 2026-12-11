@@ -55,11 +55,11 @@ end
     using CensoredDistributions, Distributions
     using ForwardDiff: gradient
 
-    # Bare PrimaryConditional CDF / logcdf route through cdf_ad_safe / logcdf_ad_safe.
+    # Bare PrimaryConditional CDF / logcdf / ccdf / logccdf route through *_ad_safe.
     g_bare = gradient([2.0, 1.5]) do θ
         sc = PrimaryConditional(
             primary_censored(Gamma(θ[1], θ[2]), Uniform(0, 1)), 0.3)
-        return cdf(sc, 3.0) + logcdf(sc, 3.0)
+        return cdf(sc, 3.0) + logcdf(sc, 3.0) + ccdf(sc, 3.0) + logccdf(sc, 3.0)
     end
     @test all(isfinite, g_bare)
 

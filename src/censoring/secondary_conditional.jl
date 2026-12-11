@@ -41,9 +41,8 @@ _unwrap_primary_censored(d) = _throw_unsupported_conditional(d)
 # Unwrap a `Latent` to its wrapped distribution before selecting the conditional.
 _conditional(d::Latent, p) = _conditional(d.dist, p)
 
-# Dedicated per-wrapper methods (mirroring `_pipeline_bounds`), so the interval-
-# censored and truncated-only pipelines each dispatch to their own handler with
-# no `Union`. Both keep the AD-stable below-support handling downstream (the
+# Dedicated per-wrapper methods, so the interval-censored and truncated-only
+# pipelines each dispatch to their own handler with no `Union`. Both keep the AD-stable below-support handling downstream (the
 # interval mass goes through `_delay_cdf`; see there for why stock `truncated`
 # is not used).
 # Interval-censored pipeline: the conditional scores the interval-censored,
@@ -252,18 +251,7 @@ end
 _floor_observed(interval, total) = first(_interval_bounds(interval, total))
 _floor_observed(::Nothing, total) = total
 
-# The truncation bounds `(lower, upper)` of an interval/truncation pipeline, read
-# through the wrappers. A `Truncated` stores an absent bound as `nothing`, mapped
-# to the open end and merged with any inner `Truncated` bounds.
-_pipeline_bounds(d::IntervalCensored) = _pipeline_bounds(d.dist)
-function _pipeline_bounds(d::Truncated)
-    inner_lo, inner_hi = _pipeline_bounds(d.untruncated)
-    return promote(
-        max(_bound_or(d.lower, -Inf), inner_lo),
-        min(_bound_or(d.upper, Inf), inner_hi))
-end
-_pipeline_bounds(d::PrimaryCensored) = (-Inf, Inf)
-_pipeline_bounds(d) = (-Inf, Inf)
+# Map an absent `Truncated` bound (`nothing`) to the open end.
 _bound_or(::Nothing, default) = default
 _bound_or(x, _) = x
 

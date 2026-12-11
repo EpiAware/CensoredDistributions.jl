@@ -38,10 +38,9 @@ PrimaryEvent(dists[1])        # scalar: one record's primary prior
   these primaries.
 - [`get_primary_event`](@ref): the per-record primary prior read here.
 "
-PrimaryEvent(d) = _unwrap_primary_censored(d).primary_event
+PrimaryEvent(d) = get_primary_event(d)
 function PrimaryEvent(dists::AbstractVector)
-    return product_distribution(
-        [_unwrap_primary_censored(d).primary_event for d in dists])
+    return product_distribution([get_primary_event(d) for d in dists])
 end
 
 """

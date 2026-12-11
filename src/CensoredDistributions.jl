@@ -32,7 +32,8 @@ using SpecialFunctions: gamma
 # is EpiAwareADTools-internal (its per-backend rules key on it) but reached
 # directly by the analytical Weibull/Gamma path, the same as the sibling
 # ConvolvedDistributions.jl.
-using EpiAwareADTools: _gamma_cdf, cdf_ad_safe, logcdf_ad_safe
+using EpiAwareADTools: _gamma_cdf, cdf_ad_safe, logcdf_ad_safe,
+                       ccdf_ad_safe, logccdf_ad_safe
 
 import FastGaussQuadrature  # provides Gauss-Legendre nodes for the default solver
 

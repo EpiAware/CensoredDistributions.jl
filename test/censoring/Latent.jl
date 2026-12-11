@@ -203,10 +203,9 @@ end
     @test medb[1] ≈ median(pe)
     @test medb[2] ≈ median(marginal(bare))
 
-    # Bare observed = primary + delay (independent), so the observed mean/var have
-    # a closed form to check the Monte Carlo estimate against.
-    @test isapprox(mb[2], mean(pe) + mean(delay); rtol = 3e-2)
-    @test isapprox(vb[2], var(pe) + var(delay); rtol = 5e-2)
+    # Bare observed = primary + delay (independent), so mean/var are exact closed forms.
+    @test mb[2] ≈ mean(pe) + mean(delay)
+    @test vb[2] ≈ var(pe) + var(delay)
 
     # Fixed-seed: deterministic across repeated calls.
     @test mean(bare) == mean(bare)
@@ -731,7 +730,7 @@ end
 
 @testitem "latent + conditional interface methods" begin
     using Distributions, Random
-    using CensoredDistributions: PrimaryConditional, _pipeline_bounds
+    using CensoredDistributions: PrimaryConditional, _unwrap_primary_censored
 
     delay = LogNormal(1.5, 0.75)
     dic = double_interval_censored(delay; primary_event = Uniform(0, 3),
@@ -758,8 +757,8 @@ end
     # A scalar boundaries-interval logpdf hits `_interval_bounds(boundaries, y)`.
     @test isfinite(logpdf(latent(bnd), 3.0; primary = 0.2))
 
-    # The generic `_pipeline_bounds` fallback for an unwrapped distribution.
-    @test _pipeline_bounds(LogNormal(1.0, 1.0)) == (-Inf, Inf)
+    # `_unwrap_primary_censored` rejects an unwrapped distribution.
+    @test_throws ArgumentError _unwrap_primary_censored(LogNormal(1.0, 1.0))
 
     # The batched `Truncated`-only method (continuous, no interval).
     @test logpdf(latent(tr), [2.0, 3.0]; primary = [0.3, 0.5]) isa Real
@@ -861,7 +860,8 @@ end
     tr2 = truncated(
         truncated(primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1)); lower = 2.0);
         upper = 8.0)
-    @test CensoredDistributions._pipeline_bounds(tr2) == (2.0, 8.0)
+    meta_tr2 = CensoredDistributions._unwrap_primary_censored(tr2)
+    @test (meta_tr2.lower, meta_tr2.upper) == (2.0, 8.0)
 end
 
 @testitem "secondary conditional support, arbitrary boundaries, and tail consistency" begin

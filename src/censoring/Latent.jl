@@ -100,7 +100,10 @@ event time from the primary prior, then the observed time from
 See also: [`logpdf`](@ref)
 "
 function Base.rand(rng::AbstractRNG, d::Latent)
-    meta = _unwrap_primary_censored(d.dist)
+    return _rand_latent(rng, _unwrap_primary_censored(d.dist))
+end
+
+function _rand_latent(rng::AbstractRNG, meta)
     if _has_joint_selection(meta)
         for _ in 1:10_000
             p = rand(rng, meta.primary_event)
@@ -114,19 +117,20 @@ function Base.rand(rng::AbstractRNG, d::Latent)
             "the truncation or interval bounds may be inconsistent with the support"))
     end
     p = rand(rng, meta.primary_event)
-    y = rand(rng, PrimaryConditional(d, p))
-    return (primary = p, observed = y)
+    total = p + rand(rng, meta.delay)
+    return (primary = p, observed = _floor_observed(meta.interval, total))
 end
 
-# Batch the count form into `n` independent labelled records. A `Latent` is
-# multivariate but `rand(rng, d)` returns a labelled `NamedTuple`, not a numeric
-# vector that can fill a matrix column, so the generic `rand(::Multivariate,
-# ::Int)` matrix fallback recurses (StackOverflow). This terminating method
-# returns one full record per draw, matching the record-aware `rand(d, rows)`
-# batch shape. The `n::Integer` count form is disambiguated from
-# `rand(d, rows::AbstractVector)`.
+# Batch the count form into `n` independent labelled records, hoisting wrapper
+# unwrapping once outside the draw loop. A `Latent` is multivariate but
+# `rand(rng, d)` returns a labelled `NamedTuple`, not a numeric vector that can
+# fill a matrix column, so the generic `rand(::Multivariate, ::Int)` matrix
+# fallback recurses (StackOverflow). This terminating method returns one full
+# record per draw, matching the record-aware `rand(d, rows)` batch shape. The
+# `n::Integer` count form is disambiguated from `rand(d, rows::AbstractVector)`.
 function Base.rand(rng::AbstractRNG, d::Latent, n::Integer)
-    return [rand(rng, d) for _ in 1:n]
+    meta = _unwrap_primary_censored(d.dist)
+    return [_rand_latent(rng, meta) for _ in 1:n]
 end
 
 # Disambiguate against Distributions' `rand(::Sampleable{Multivariate,
@@ -273,8 +277,9 @@ function _has_joint_selection(meta)
     return isfinite(meta.lower) || isfinite(meta.upper) ||
            meta.interval isa AbstractVector
 end
-function _joint_moment_samples(d::Latent)
-    samples = rand(Xoshiro(_MOMENT_MC_SEED), d, _MOMENT_MC_SAMPLES)
+function _joint_moment_samples(meta)
+    rng = Xoshiro(_MOMENT_MC_SEED)
+    samples = [_rand_latent(rng, meta) for _ in 1:_MOMENT_MC_SAMPLES]
     return ([r.primary for r in samples], [r.observed for r in samples])
 end
 
@@ -283,13 +288,13 @@ end
 Moments of a [`latent`](@ref) distribution as the length-2 vector over its
 `[primary, observed]` marginals, covering `mean`, `var`, `std` and `median`.
 
-When untruncated and not restricted by arbitrary interval boundaries, the
-primary entry is the closed-form moment of [`get_primary_event`](@ref). Under
-truncation or finite interval boundaries, primary selection correlates `[primary,
-observed]`, so primary moments are estimated jointly alongside observed moments
-from a fixed-seed [`rand`](@ref) sample of `d` (deterministic and
-reproducible). The observed `median` uses the numeric marginal quantile. `std`
-is the elementwise square root of `var`.
+For bare primary-censored delays (no secondary interval or truncation),
+`mean` and `var` are closed-form sums over the independent primary and delay
+components. When interval-censored or truncated, numeric moments are estimated
+from a fixed-seed [`rand`](@ref) sample of `d` (using exact primary moments
+unless truncation or arbitrary interval boundaries select on the primary). The
+observed `median` uses the numeric marginal quantile. `std` is the elementwise
+square root of `var`.
 
 The per-primary conditional accessors (`quantile(d, q; primary)` and the scalar
 density/tail) are the separate conditional view.
@@ -298,14 +303,22 @@ See also: [`quantile`](@ref), [`marginal`](@ref)
 "
 function mean(d::Latent)
     meta = _unwrap_primary_censored(d.dist)
-    prim, obs = _joint_moment_samples(d)
+    if !_has_joint_selection(meta) && isnothing(meta.interval)
+        pm = mean(meta.primary_event)
+        return [pm, pm + mean(meta.delay)]
+    end
+    prim, obs = _joint_moment_samples(meta)
     p_mean = _has_joint_selection(meta) ? mean(prim) : mean(meta.primary_event)
     return [p_mean, mean(obs)]
 end
 
 function var(d::Latent)
     meta = _unwrap_primary_censored(d.dist)
-    prim, obs = _joint_moment_samples(d)
+    if !_has_joint_selection(meta) && isnothing(meta.interval)
+        pv = var(meta.primary_event)
+        return [pv, pv + var(meta.delay)]
+    end
+    prim, obs = _joint_moment_samples(meta)
     p_var = _has_joint_selection(meta) ? var(prim) : var(meta.primary_event)
     return [p_var, var(obs)]
 end
@@ -315,7 +328,7 @@ std(d::Latent) = sqrt.(var(d))
 function median(d::Latent)
     meta = _unwrap_primary_censored(d.dist)
     p_med = if _has_joint_selection(meta)
-        prim, _ = _joint_moment_samples(d)
+        prim, _ = _joint_moment_samples(meta)
         median(prim)
     else
         median(meta.primary_event)

@@ -49,15 +49,16 @@ end
 
 @doc "
 
-Extract the primary event time distribution from a primary censored
-distribution.
+Extract the primary event time distribution from a primary-censored distribution
+or a censoring, truncation, or latent pipeline over one.
 
 Returns the distribution of primary event times within the censoring window.
-The conditional delay given a realised primary `p` is then
-`logpdf(get_dist(d), observed - p)`.
+For a [`double_interval_censored`](@ref) or [`latent`](@ref) pipeline, this
+walks the [`IntervalCensored`](@ref), `Truncated`, and [`Latent`](@ref)
+wrappers down to the underlying [`PrimaryCensored`](@ref) node.
 
 # Arguments
-- `d`: A primary censored distribution.
+- `d`: A primary-censored distribution (or pipeline over one).
 
 # Examples
 ```@example
@@ -67,36 +68,7 @@ d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1))
 get_primary_event(d)
 ```
 "
-function get_primary_event(d::PrimaryCensored)
-    return d.primary_event
-end
-
-@doc "
-
-Extract the primary event time distribution through a secondary censoring layer.
-
-A [`double_interval_censored`](@ref) delay wraps its primary-censored node in an
-[`IntervalCensored`](@ref) (and optionally a `Truncated`), so
-`latent(double_interval_censored(...))` must reach the primary event THROUGH
-those wrappers. This recurses into the wrapped node to surface that primary.
-"
-get_primary_event(d::IntervalCensored) = get_primary_event(d.dist)
-
-@doc "
-
-Extract the primary event time distribution through a truncation layer.
-
-Recurses into the untruncated node so a truncated primary-censored node still
-surfaces its primary event.
-"
-get_primary_event(d::Truncated) = get_primary_event(d.untruncated)
-
-function get_primary_event(d)
-    throw(ArgumentError(
-        "get_primary_event is not defined for $(typeof(d)); expected a " *
-        "PrimaryCensored, IntervalCensored, Truncated, or Latent pipeline " *
-        "over a PrimaryCensored distribution."))
-end
+get_primary_event(d) = _unwrap_primary_censored(d).primary_event
 
 @doc "
 
@@ -107,14 +79,6 @@ Walks censoring, truncation, and latent wrappers down to the underlying
 stripping wrappers inside `PrimaryCensored`.
 "
 get_dist(d::Latent) = _unwrap_primary_censored(d.dist).delay
-
-@doc "
-
-Extract the primary event time distribution from a latent primary-censored node.
-
-Delegates to the wrapped node.
-"
-get_primary_event(d::Latent) = get_primary_event(d.dist)
 
 @doc "
 
