@@ -38,9 +38,10 @@ PrimaryEvent(dists[1])        # scalar: one record's primary prior
   these primaries.
 - [`get_primary_event`](@ref): the per-record primary prior read here.
 "
-PrimaryEvent(d::Distribution) = get_primary_event(d)
+PrimaryEvent(d) = _unwrap_primary_censored(d).primary_event
 function PrimaryEvent(dists::AbstractVector)
-    return product_distribution([get_primary_event(d) for d in dists])
+    return product_distribution(
+        [_unwrap_primary_censored(d).primary_event for d in dists])
 end
 
 """
@@ -96,7 +97,7 @@ Base.eltype(::Type{<:_BatchedPrimaryConditional}) = Float64
 function insupport(d::_BatchedPrimaryConditional, ys::AbstractVector)
     length(ys) == length(d.dists) || return false
     return all(insupport(_conditional(d.dists[i], d.ps[i]), ys[i])
-    for i in eachindex(ys))
+    for i in eachindex(d.dists, ys))
 end
 
 @doc "
@@ -111,7 +112,7 @@ function logpdf(d::_BatchedPrimaryConditional, ys::AbstractVector)
         "$(length(d.dists))"))
     return sum(
         logpdf(_conditional(d.dists[i], d.ps[i]), ys[i])
-        for i in eachindex(ys); init = zero(eltype(d.ps)))
+        for i in eachindex(d.dists, ys); init = zero(eltype(d.ps)))
 end
 
 @doc "

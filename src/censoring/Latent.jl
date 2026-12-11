@@ -50,7 +50,11 @@ rand(ld)
 - [`marginal`](@ref): the inverse, recovering the wrapped marginal
   distribution.
 "
-latent(d) = Latent(d)
+latent(d::Latent) = d
+function latent(d)
+    _unwrap_primary_censored(d)
+    return Latent(d)
+end
 
 @doc "
 
@@ -96,7 +100,20 @@ event time from the primary prior, then the observed time from
 See also: [`logpdf`](@ref)
 "
 function Base.rand(rng::AbstractRNG, d::Latent)
-    p = rand(rng, get_primary_event(d))
+    meta = _unwrap_primary_censored(d.dist)
+    if _has_joint_selection(meta)
+        for _ in 1:10_000
+            p = rand(rng, meta.primary_event)
+            total = p + rand(rng, meta.delay)
+            if _in_secondary_support(meta.interval, meta.upper, meta.lower, total)
+                return (primary = p, observed = _floor_observed(meta.interval, total))
+            end
+        end
+        throw(ErrorException(
+            "could not draw an in-bounds latent observation after 10000 tries; " *
+            "the truncation or interval bounds may be inconsistent with the support"))
+    end
+    p = rand(rng, meta.primary_event)
     y = rand(rng, PrimaryConditional(d, p))
     return (primary = p, observed = y)
 end
@@ -156,6 +173,8 @@ end
 
 # No `primary`: `x` is the scored joint record `[primary, observed]`.
 function _latent_vector_logpdf(d::Latent, x::AbstractVector, ::Nothing)
+    length(x) == 2 || throw(DimensionMismatch(
+        "latent record vector must have length 2 ([primary, observed]); got $(length(x))"))
     p = x[1]
     y = x[2]
     return logpdf(get_primary_event(d), p) + logpdf(PrimaryConditional(d, p), y)
@@ -174,18 +193,33 @@ function _latent_vector_logpdf(d::Latent, ys::AbstractVector,
     return _latent_batched_logpdf(d.dist, ys, primary)
 end
 
-# Accept the labelled NamedTuple draw, converting to the scored `[primary,
-# observed]` vector internally. Keying is by name, so field order does not
-# matter and an unexpected field errors.
+# Accept the labelled NamedTuple draw directly without allocating a `[p, y]`
+# intermediate vector. Keying is by name, so field order does not matter and
+# unexpected or missing fields throw `ArgumentError`.
 function logpdf(d::Latent, x::NamedTuple)
-    return logpdf(d, _latent_record_vector(x))
+    p, y = _latent_record_pair(x)
+    return logpdf(get_primary_event(d), p) + logpdf(PrimaryConditional(d, p), y)
 end
 
-function _latent_record_vector(x::NamedTuple)
-    Set(keys(x)) == Set((:primary, :observed)) || throw(ArgumentError(
-        "a latent event record needs fields (:primary, :observed); got " *
-        "$(collect(keys(x)))"))
-    return [x.primary, x.observed]
+function _latent_record_pair(x::NamedTuple)
+    (length(x) == 2 && hasproperty(x, :primary) && hasproperty(x, :observed)) ||
+        throw(ArgumentError(
+            "a latent event record needs fields (:primary, :observed); got " *
+            "$(collect(keys(x)))"))
+    return (x.primary, x.observed)
+end
+
+function insupport(d::Latent, x::AbstractVector)
+    length(x) == 2 || return false
+    return insupport(get_primary_event(d), x[1]) &&
+           insupport(PrimaryConditional(d, x[1]), x[2])
+end
+
+function insupport(d::Latent, x::NamedTuple)
+    (length(x) == 2 && hasproperty(x, :primary) && hasproperty(x, :observed)) ||
+        return false
+    return insupport(get_primary_event(d), x.primary) &&
+           insupport(PrimaryConditional(d, x.primary), x.observed)
 end
 
 # Resolve the conditioning primary: the passed value, or a fresh MC draw from the
@@ -229,13 +263,19 @@ function quantile(d::Latent, q::Real; primary = nothing,
     return quantile(PrimaryConditional(d, _latent_primary(rng, d, primary)), q)
 end
 
-# The observed marginal of a censored/truncated delay has no closed-form mean or
-# variance, so estimate them from a fixed-seed Monte Carlo sample of it. The fixed
-# seed keeps `mean`/`var`/`std` deterministic and mutually consistent.
+# The joint `[primary, observed]` moments (and any untruncated observed marginal)
+# have no closed form in general, so estimate numeric components from a fixed-seed
+# Monte Carlo sample of `d` itself (keeping `mean`/`var`/`std` deterministic and
+# consistent with truncation selection on `primary`).
 const _MOMENT_MC_SEED = 20260706
 const _MOMENT_MC_SAMPLES = 100_000
-function _observed_moment_sample(d::Latent)
-    return rand(Xoshiro(_MOMENT_MC_SEED), marginal(d), _MOMENT_MC_SAMPLES)
+function _has_joint_selection(meta)
+    return isfinite(meta.lower) || isfinite(meta.upper) ||
+           meta.interval isa AbstractVector
+end
+function _joint_moment_samples(d::Latent)
+    samples = rand(Xoshiro(_MOMENT_MC_SEED), d, _MOMENT_MC_SAMPLES)
+    return ([r.primary for r in samples], [r.observed for r in samples])
 end
 
 @doc "
@@ -243,22 +283,42 @@ end
 Moments of a [`latent`](@ref) distribution as the length-2 vector over its
 `[primary, observed]` marginals, covering `mean`, `var`, `std` and `median`.
 
-The primary component is the closed-form moment of the primary event
-distribution [`get_primary_event`](@ref). The observed component is the censored
-observed marginal [`marginal`](@ref): its `median` is the numeric marginal
-median, and because it has no closed-form mean or variance its `mean`/`var` are a
-fixed-seed Monte Carlo estimate (deterministic and reproducible). `std` is the
-elementwise square root of `var`.
+When untruncated and not restricted by arbitrary interval boundaries, the
+primary entry is the closed-form moment of [`get_primary_event`](@ref). Under
+truncation or finite interval boundaries, primary selection correlates `[primary,
+observed]`, so primary moments are estimated jointly alongside observed moments
+from a fixed-seed [`rand`](@ref) sample of `d` (deterministic and
+reproducible). The observed `median` uses the numeric marginal quantile. `std`
+is the elementwise square root of `var`.
 
 The per-primary conditional accessors (`quantile(d, q; primary)` and the scalar
 density/tail) are the separate conditional view.
 
 See also: [`quantile`](@ref), [`marginal`](@ref)
 "
-mean(d::Latent) = [mean(get_primary_event(d)), mean(_observed_moment_sample(d))]
+function mean(d::Latent)
+    meta = _unwrap_primary_censored(d.dist)
+    prim, obs = _joint_moment_samples(d)
+    p_mean = _has_joint_selection(meta) ? mean(prim) : mean(meta.primary_event)
+    return [p_mean, mean(obs)]
+end
 
-var(d::Latent) = [var(get_primary_event(d)), var(_observed_moment_sample(d))]
+function var(d::Latent)
+    meta = _unwrap_primary_censored(d.dist)
+    prim, obs = _joint_moment_samples(d)
+    p_var = _has_joint_selection(meta) ? var(prim) : var(meta.primary_event)
+    return [p_var, var(obs)]
+end
 
 std(d::Latent) = sqrt.(var(d))
 
-median(d::Latent) = [median(get_primary_event(d)), median(marginal(d))]
+function median(d::Latent)
+    meta = _unwrap_primary_censored(d.dist)
+    p_med = if _has_joint_selection(meta)
+        prim, _ = _joint_moment_samples(d)
+        median(prim)
+    else
+        median(meta.primary_event)
+    end
+    return [p_med, median(marginal(d))]
+end

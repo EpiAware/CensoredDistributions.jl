@@ -91,18 +91,22 @@ surfaces its primary event.
 "
 get_primary_event(d::Truncated) = get_primary_event(d.untruncated)
 
+function get_primary_event(d)
+    throw(ArgumentError(
+        "get_primary_event is not defined for $(typeof(d)); expected a " *
+        "PrimaryCensored, IntervalCensored, Truncated, or Latent pipeline " *
+        "over a PrimaryCensored distribution."))
+end
+
 @doc "
 
-Extract the bare continuous delay from a latent node.
+Extract the delay distribution from a latent distribution.
 
-Recurses with [`get_dist_recursive`](@ref) so a latent `double_interval_censored`
-node surfaces the same continuous core as a latent `primary_censored` node, every
-censoring layer (primary, truncation, secondary interval) stripped. A single-leaf
-`latent(double_interval_censored(...))` instead keeps its secondary interval and
-truncation on the conditional (see [`PrimaryConditional`](@ref)); that path uses
-the pipeline node directly, not this bare core.
+Walks censoring, truncation, and latent wrappers down to the underlying
+[`PrimaryCensored`](@ref) node and returns its delay distribution without
+stripping wrappers inside `PrimaryCensored`.
 "
-get_dist(d::Latent) = get_dist_recursive(d.dist)
+get_dist(d::Latent) = _unwrap_primary_censored(d.dist).delay
 
 @doc "
 
@@ -116,10 +120,11 @@ get_primary_event(d::Latent) = get_primary_event(d.dist)
 
 Extract the delay distribution from a primary-conditional distribution.
 
-Delegates to the wrapped node, so the conditional reuses the same delay as the
-marginal and latent forms.
+Walks censoring, truncation, and latent wrappers down to the underlying
+[`PrimaryCensored`](@ref) node so the returned delay matches [`Latent`](@ref)
+and [`PrimaryCensored`](@ref) regardless of intermediate wrappers.
 "
-get_dist(d::PrimaryConditional) = get_dist(d.dist)
+get_dist(d::PrimaryConditional) = _unwrap_primary_censored(d.dist).delay
 
 @doc "
 

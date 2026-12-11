@@ -125,21 +125,23 @@ function find_interval_boundary(x::Real, intervals::AbstractVector)
     end
 end
 
+# Shared interval-bounds helpers for both `IntervalCensored` and `_SecondaryConditional`.
+function _interval_bounds(width::Real, x::Real)
+    lower = floor_to_interval(x, width)
+    return (lower, lower + width)
+end
+function _interval_bounds(boundaries::AbstractVector, x::Real)
+    idx = find_interval_index(x, boundaries)
+    if idx == 0 || idx == length(boundaries)
+        T = float(promote_type(typeof(x), eltype(boundaries)))
+        return (T(NaN), T(NaN))
+    end
+    return (boundaries[idx], boundaries[idx + 1])
+end
+
 # Get interval bounds for a value
 function get_interval_bounds(d::IntervalCensored, x::Real)
-    if is_regular_intervals(d)
-        lower = floor_to_interval(x, interval_width(d))
-        upper = lower + interval_width(d)
-        return (lower, upper)
-    else
-        idx = find_interval_index(x, d.boundaries)
-        if idx == 0 || idx == length(d.boundaries)
-            # Outside defined intervals
-            return (NaN, NaN)
-        else
-            return (d.boundaries[idx], d.boundaries[idx + 1])
-        end
-    end
+    return _interval_bounds(d.boundaries, x)
 end
 
 # Distribution interface methods

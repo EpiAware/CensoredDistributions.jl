@@ -11,9 +11,14 @@ When the distribution also carries secondary interval censoring and/or
 truncation (a [`double_interval_censored`](@ref) pipeline), those modifiers are
 kept on the secondary: conditioning on `p` keeps the interval censoring and the
 truncation on the total time `p + delay`, rather than stripping to the bare
-continuous delay. So `latent` over a `double_interval_censored` distribution
-samples the primary `p` and scores the interval-censored, truncated secondary
-against it, and the joint integrates over `p` to the analytic marginal.
+continuous delay. When truncated, `PrimaryConditional` carries the marginal
+truncation normaliser ``Z_{\\text{marg}} = P(L \\le P + S \\le U)`` (read from
+the pipeline's `Truncated` wrapper when present), so that
+`pdf(PrimaryEvent(d), p) * pdf(PrimaryConditional(d, p), y)` equals the exact
+truncated joint density and integrates over `p` to `pdf(marginal(d), y)`. For a
+fixed `p`, `sum_y pdf(PrimaryConditional(d, p), y) = Z_p / Z_{\\text{marg}}`
+rather than `1`, while `rand` draws from the conditional total restricted to
+the truncation window.
 
 This is the single source of the conditional that [`Latent`](@ref) scores and
 samples: `logpdf(PrimaryConditional(d, p), y)` scores an observed `y` and
@@ -34,6 +39,11 @@ struct PrimaryConditional{D, P <: Real} <: AbstractPrimaryCensored
     dist::D
     "The realised primary event time conditioned on."
     p::P
+
+    function PrimaryConditional(dist::D, p::P) where {D, P <: Real}
+        _unwrap_primary_censored(dist)
+        return new{D, P}(dist, p)
+    end
 end
 
 # The conditional secondary distribution scored against the observed time `y`
@@ -79,8 +89,8 @@ maximum(d::_ShiftedDelayCore) = d.shift + maximum(d.delay)
 insupport(d::_ShiftedDelayCore, y::Real) = insupport(d.delay, y - d.shift)
 logpdf(d::_ShiftedDelayCore, y::Real) = logpdf(d.delay, y - d.shift)
 pdf(d::_ShiftedDelayCore, y::Real) = pdf(d.delay, y - d.shift)
-cdf(d::_ShiftedDelayCore, y::Real) = cdf(d.delay, y - d.shift)
-logcdf(d::_ShiftedDelayCore, y::Real) = logcdf(d.delay, y - d.shift)
+cdf(d::_ShiftedDelayCore, y::Real) = cdf_ad_safe(d.delay, y - d.shift)
+logcdf(d::_ShiftedDelayCore, y::Real) = logcdf_ad_safe(d.delay, y - d.shift)
 ccdf(d::_ShiftedDelayCore, y::Real) = ccdf(d.delay, y - d.shift)
 logccdf(d::_ShiftedDelayCore, y::Real) = logccdf(d.delay, y - d.shift)
 quantile(d::_ShiftedDelayCore, q::Real) = d.shift + quantile(d.delay, q)

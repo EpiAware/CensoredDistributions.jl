@@ -2,82 +2,161 @@
 # `double_interval_censored` pipeline given a sampled primary. Split from
 # `PrimaryConditional.jl` to reference pipeline types and helpers included later.
 
+# Unwrap censoring, truncation, and `Latent` wrappers down to the underlying
+# `PrimaryCensored` node without stripping wrappers *inside* `PrimaryCensored`.
+# Accumulates nested truncation bounds and cached `logtp` directly from any
+# `Truncated` layer so `_SecondaryConditional` avoids redundant marginal CDF
+# evaluation.
+function _throw_unsupported_conditional(d)
+    throw(ArgumentError(
+        "conditioning a latent observation on its primary event is not defined " *
+        "for $(typeof(d)); supported inner distributions are PrimaryCensored, " *
+        "IntervalCensored, Truncated (and their combinations). A wrapper that " *
+        "changes the delay density has no defined primary-conditional — use the " *
+        "marginal form or unwrap it."))
+end
+
+function _unwrap_primary_censored(d::PrimaryCensored)
+    return (delay = d.dist, primary_event = d.primary_event,
+        method = d.method, lower = -Inf, upper = Inf,
+        interval = nothing, logZ = nothing)
+end
+_unwrap_primary_censored(d::Latent) = _unwrap_primary_censored(d.dist)
+function _unwrap_primary_censored(d::IntervalCensored)
+    inner = _unwrap_primary_censored(d.dist)
+    isnothing(inner.interval) || _throw_unsupported_conditional(d)
+    return (; inner..., interval = d.boundaries)
+end
+function _unwrap_primary_censored(d::Truncated)
+    inner = _unwrap_primary_censored(d.untruncated)
+    lo,
+    hi = promote(
+        max(_bound_or(d.lower, -Inf), inner.lower),
+        min(_bound_or(d.upper, Inf), inner.upper))
+    lz = isnothing(inner.logZ) ? d.logtp : inner.logZ + d.logtp
+    return (; inner..., lower = lo, upper = hi, logZ = lz)
+end
+_unwrap_primary_censored(d) = _throw_unsupported_conditional(d)
+
 # Unwrap a `Latent` to its wrapped distribution before selecting the conditional.
 _conditional(d::Latent, p) = _conditional(d.dist, p)
 
 # Dedicated per-wrapper methods (mirroring `_pipeline_bounds`), so the interval-
 # censored and truncated-only pipelines each dispatch to their own handler with
 # no `Union`. Both keep the AD-stable below-support handling downstream (the
-# interval mass and the truncation constant go through `_delay_cdf`; see there
-# for why a stock `truncated(delay, ...)` is not used).
+# interval mass goes through `_delay_cdf`; see there for why stock `truncated`
+# is not used).
 # Interval-censored pipeline: the conditional scores the interval-censored,
 # truncated mass of the total `p + delay`.
 _conditional(d::IntervalCensored, p) = _secondary_conditional(d, p)
 # Truncated-only pipeline: the conditional is the continuous shifted delay inside
 # the truncation window (no interval spec).
 _conditional(d::Truncated, p) = _secondary_conditional(d, p)
-# Shared builder: read the delay, primary prior, truncation bounds and interval
-# spec (`nothing` when truncated-only) off the pipeline and carry `p`.
+# Shared builder: read the delay, primary prior, solver method, truncation bounds,
+# cached `logZ`, and interval spec off the pipeline and carry `p`.
 function _secondary_conditional(d, p)
+    meta = _unwrap_primary_censored(d)
     return _SecondaryConditional(
-        get_dist_recursive(d), get_primary_event(d),
-        _pipeline_bounds(d)..., _pipeline_interval(d), p)
+        meta.delay, meta.primary_event, meta.method,
+        meta.lower, meta.upper, meta.interval, p, meta.logZ)
 end
 
 """
 The distribution of the observed time under a `double_interval_censored`
 pipeline given a realised primary `p`: the continuous total `p + delay`
 truncated to `[lower, upper]` and interval-censored on the absolute grid. Scored
-with `logpdf`/`rand` (no closed-form `cdf`/`quantile`) and normalised by the
+with `logpdf`/`rand` (no closed-form `cdf`/`quantile`) and scaled by the
 pipeline truncation constant so the joint over `p` integrates to the analytic
 `double_interval_censored` marginal. A `nothing` `interval` is the
 truncated-only continuous case.
 
-Fields `delay`, `primary_event`, `lower`, `upper`, `interval`, `p`. Always
-carries a truncation or an interval; the bare untruncated case is a
-`_ShiftedDelayCore` instead.
+Fields `delay`, `primary_event`, `method`, `lower`, `upper`, `interval`, `p`,
+`logZ`. Always carries a truncation or an interval; the bare untruncated case
+is a `_ShiftedDelayCore` instead.
 """
-struct _SecondaryConditional{D, E, B, I, P <: Real} <:
+struct _SecondaryConditional{D, E, M, B, I, P <: Real, Z} <:
        UnivariateDistribution{Continuous}
     delay::D
     primary_event::E
+    method::M
     lower::B
     upper::B
     interval::I
     p::P
+    logZ::Z
 end
-minimum(d::_SecondaryConditional) = d.p + max(d.lower - d.p, minimum(d.delay))
-maximum(d::_SecondaryConditional) = min(d.p + maximum(d.delay), d.upper)
-# The observed `y` is in support inside the truncation window. With interval
-# censoring the floored `y` is the start of its interval `[lo, hi)`, which can
-# straddle a bound (e.g. `[0, 1)` with `lower = 0.5`), so the test is on the
-# interval's overlap with `[lower, upper]`; the continuous case tests `y` itself.
+
+function _SecondaryConditional(delay, primary_event, lower, upper, interval, p)
+    lb, ub = promote(lower, upper)
+    logZ = _compute_secondary_logZ(
+        delay, primary_event, AnalyticalSolver(), lb, ub)
+    return _SecondaryConditional(
+        delay, primary_event, AnalyticalSolver(), lb, ub, interval, p, logZ)
+end
+
+function _compute_secondary_logZ(delay, primary_event, method, lower, upper)
+    (isinf(lower) && isinf(upper)) && return nothing
+    pc = primary_censored(delay, primary_event; method = method)
+    max_total = maximum(delay) + maximum(primary_event)
+    min_total = minimum(delay) + minimum(primary_event)
+    hi = (isinf(upper) || upper >= max_total) ? one(float(upper)) : cdf(pc, upper)
+    lo = (isinf(lower) || lower <= min_total) ? zero(float(lower)) : cdf(pc, lower)
+    return log(hi - lo)
+end
+
+@inline _logZ_or_zero(logZ, ref) = isnothing(logZ) ? zero(ref) : logZ
+@inline function _continuous_lower(delay, lower, p)
+    return isfinite(minimum(delay)) ? max(lower, p + minimum(delay)) : lower
+end
+@inline function _continuous_upper(delay, upper, p)
+    return isfinite(maximum(delay)) ? min(upper, p + maximum(delay)) : upper
+end
+
+function minimum(d::_SecondaryConditional)
+    c_lo = _continuous_lower(d.delay, d.lower, d.p)
+    return _interval_minimum(d.interval, c_lo)
+end
+_interval_minimum(::Nothing, c_lo) = c_lo
+function _interval_minimum(width::Real, c_lo)
+    return isinf(c_lo) ? float(c_lo) : floor_to_interval(c_lo, width)
+end
+function _interval_minimum(boundaries::AbstractVector, c_lo)
+    for i in 1:(length(boundaries) - 1)
+        boundaries[i + 1] > c_lo && return boundaries[i]
+    end
+    return boundaries[end]
+end
+
+function maximum(d::_SecondaryConditional)
+    c_hi = _continuous_upper(d.delay, d.upper, d.p)
+    return _interval_maximum(d.interval, c_hi)
+end
+_interval_maximum(::Nothing, c_hi) = c_hi
+function _interval_maximum(width::Real, c_hi)
+    isinf(c_hi) && return float(c_hi)
+    fl = floor_to_interval(c_hi, width)
+    return fl < c_hi ? fl : fl - width
+end
+function _interval_maximum(boundaries::AbstractVector, c_hi)
+    for i in (length(boundaries) - 1):-1:1
+        boundaries[i] < c_hi && return boundaries[i]
+    end
+    return boundaries[1]
+end
+
+# The observed `y` is in support inside the truncation and delay windows.
+# With interval censoring the floored `y` is the start of its interval `[lo, hi)`,
+# which must have positive overlap with `[c_lo, c_hi)`; the continuous case
+# tests `y` itself against both truncation bounds and shifted delay support.
 insupport(d::_SecondaryConditional, y::Real) = _insupport(d.interval, d, y)
 function _insupport(interval, d::_SecondaryConditional, y::Real)
     lo, hi = _interval_bounds(interval, y)
-    return hi > d.lower && lo < d.upper
+    c_lo = _continuous_lower(d.delay, d.lower, d.p)
+    c_hi = _continuous_upper(d.delay, d.upper, d.p)
+    return hi > c_lo && lo < c_hi
 end
-_insupport(::Nothing, d::_SecondaryConditional, y::Real) = d.lower <= y <= d.upper
-
-# Log of the normalising constant Z = P(lower <= P + delay <= upper) of the
-# truncated primary-censored total, shared across `p` (a pipeline-level constant,
-# not a per-`p` truncation). An untruncated pipeline (both bounds infinite) has
-# Z = 1, short-circuited to skip building the primary-censored cdf; otherwise Z is
-# the primary-censored mass between the bounds.
-#
-# Z here is the marginal (primary-integrated) truncation constant. A per-`p`
-# Z = F_D(upper - p) - F_D(lower - p) would only be same-in-expectation under a
-# selection-reweighted primary prior g(p) * Z_p / Z_marg; with the plain prior
-# the sampler uses, marginal Z is the correct, equivalent choice (per-`p` Z
-# biases the primary-marginalised density by ~1e-3, up to ~21% for coarse
-# primary windows). See PR #832.
-function _secondary_logZ(d::_SecondaryConditional)
-    (isinf(d.lower) && isinf(d.upper)) && return zero(float(d.upper))
-    pc = primary_censored(d.delay, d.primary_event)
-    hi = isinf(d.upper) ? one(float(d.upper)) : cdf(pc, d.upper)
-    lo = (isinf(d.lower) || d.lower <= zero(d.lower)) ? zero(float(d.lower)) :
-         cdf(pc, d.lower)
-    return log(hi - lo)
+function _insupport(::Nothing, d::_SecondaryConditional, y::Real)
+    return d.lower <= y <= d.upper && insupport(d.delay, y - d.p)
 end
 
 function logpdf(d::_SecondaryConditional, y::Real)
@@ -108,59 +187,62 @@ function mean(d::_SecondaryConditional)
 end
 
 # Interval-censored secondary: the mass of the total `p + delay` over the
-# interval `[lo, hi)` containing `y`, clamped to the truncation bounds and
-# normalised by Z.
+# interval `[lo, hi)` containing `y`, clamped to `[c_lo, c_hi]` and scaled by Z.
 function _secondary_logpdf(interval, d::_SecondaryConditional, y::Real)
-    lo, hi = _interval_bounds(interval, y)
-    # Truncate the observed interval below by the primary event time (secondary >=
-    # primary), then shift to delay space. A primary at/after the interval leaves
-    # no overlap -> zero mass, -Inf.
-    lo = max(lo, d.lower, d.p) - d.p
-    hi = min(hi, d.upper) - d.p
-    hi > lo || return oftype(float(y), -Inf)
+    lo_raw, hi_raw = _interval_bounds(interval, y)
+    c_lo = _continuous_lower(d.delay, d.lower, d.p)
+    c_hi = _continuous_upper(d.delay, d.upper, d.p)
+    lo = max(lo_raw, c_lo) - d.p
+    hi = min(hi_raw, c_hi) - d.p
+    hi > lo || return oftype(float(y) - float(d.p), -Inf)
     mass = _delay_cdf(d.delay, hi) - _delay_cdf(d.delay, lo)
-    return log(max(mass, zero(mass))) - _secondary_logZ(d)
+    mass > zero(mass) || return oftype(log(float(mass)), -Inf)
+    return log(mass) - _logZ_or_zero(d.logZ, mass)
 end
 
-# Delay cdf contributing zero below its support (the below-primary truncation can
-# put the lower edge at the boundary). Omitting the sub-support term rather than
-# calling `cdf` there keeps the value and gives a finite AD gradient (`d/dσ
-# cdf(LogNormal, 0)` is `0 * Inf = NaN`). This is why the interval mass is built
-# by hand instead of via `truncated(delay, lower, upper)`: for the zero-delay
-# records the lower edge lands at `minimum(delay)`, and `truncated`'s
-# normalisation evaluates `cdf(delay, lower)` there ungarded, reintroducing the
-# NaN gradient (verified: FD and Mooncake give NaN through `truncated`, finite
-# here).
-_delay_cdf(delay, x) = x <= minimum(delay) ? zero(float(x)) : cdf(delay, x)
+# Delay cdf contributing zero below its support and one above its support
+# (the below-primary clamp can put the lower edge at the boundary). Omitting
+# the sub-support term rather than calling `cdf` there keeps the value and gives
+# a finite AD gradient (`d/dσ cdf(LogNormal, 0)` is `0 * Inf = NaN`), while
+# typing the constant boundary with `partype(delay)` avoids `Float64`/`Dual`
+# type splits and `cdf_ad_safe` keeps `Gamma` shape derivatives differentiable.
+@inline function _delay_cdf(delay, x)
+    T = promote_type(typeof(float(x)), Distributions.partype(delay))
+    x <= minimum(delay) && return zero(T)
+    x >= maximum(delay) && return one(T)
+    return cdf_ad_safe(delay, x)
+end
 
 # Continuous secondary (truncated but not interval-censored): the shifted delay
-# density inside the truncation window, normalised by Z.
+# density inside the truncation window, scaled by Z.
 function _secondary_logpdf(::Nothing, d::_SecondaryConditional, y::Real)
-    (d.lower <= y <= d.upper) || return oftype(float(y), -Inf)
-    return logpdf(d.delay, y - d.p) - _secondary_logZ(d)
+    (d.lower <= y <= d.upper && insupport(d.delay, y - d.p)) ||
+        return oftype(float(y) - float(d.p), -Inf)
+    lp = logpdf(d.delay, y - d.p)
+    return lp - _logZ_or_zero(d.logZ, lp)
 end
 
-# The half-open interval `[lo, hi)` of the absolute grid containing `y`, from the
-# pipeline's secondary interval spec (a regular width or arbitrary boundaries).
-function _interval_bounds(width::Real, y::Real)
-    lo = floor_to_interval(y, width)
-    return lo, lo + width
+# Draw an observed time given `p`: the total `p + delay` restricted to valid
+# support and bounds, then floored to its interval (the continuous total when
+# there is no interval). For interval-censored pipelines `upper` is strict and
+# the floored bin start must stay strictly below `upper` (plus inside
+# `[boundaries[1], boundaries[end])` for arbitrary boundaries) so every draw has
+# finite `logpdf`.
+function _in_secondary_support(interval::Real, upper, lower, total)
+    lower <= total < upper || return false
+    return floor_to_interval(total, interval) < upper
 end
-function _interval_bounds(boundaries::AbstractVector, y::Real)
-    idx = find_interval_index(y, boundaries)
-    (idx == 0 || idx == length(boundaries)) &&
-        return (oftype(float(y), NaN), oftype(float(y), NaN))
-    return boundaries[idx], boundaries[idx + 1]
+function _in_secondary_support(boundaries::AbstractVector, upper, lower, total)
+    (lower <= total < upper && boundaries[1] <= total < boundaries[end]) ||
+        return false
+    return first(_interval_bounds(boundaries, total)) < upper
 end
+_in_secondary_support(::Nothing, upper, lower, total) = lower <= total <= upper
 
-# Draw an observed time given `p`: the total `p + delay` truncated to the bounds,
-# then floored to its interval (the continuous total when there is no interval). A
-# bounded resample keeps the draw simple and correct (the latent path uses `rand`
-# only for simulation).
 function Base.rand(rng::AbstractRNG, d::_SecondaryConditional)
     for _ in 1:10_000
         total = d.p + rand(rng, d.delay)
-        d.lower <= total <= d.upper || continue
+        _in_secondary_support(d.interval, d.upper, d.lower, total) || continue
         return _floor_observed(d.interval, total)
     end
     throw(ErrorException(
@@ -172,21 +254,18 @@ _floor_observed(::Nothing, total) = total
 
 # The truncation bounds `(lower, upper)` of an interval/truncation pipeline, read
 # through the wrappers. A `Truncated` stores an absent bound as `nothing`, mapped
-# to the open end. An untruncated pipeline gives `(-Inf, Inf)`.
+# to the open end and merged with any inner `Truncated` bounds.
 _pipeline_bounds(d::IntervalCensored) = _pipeline_bounds(d.dist)
 function _pipeline_bounds(d::Truncated)
-    return promote(_bound_or(d.lower, -Inf), _bound_or(d.upper, Inf))
+    inner_lo, inner_hi = _pipeline_bounds(d.untruncated)
+    return promote(
+        max(_bound_or(d.lower, -Inf), inner_lo),
+        min(_bound_or(d.upper, Inf), inner_hi))
 end
 _pipeline_bounds(d::PrimaryCensored) = (-Inf, Inf)
 _pipeline_bounds(d) = (-Inf, Inf)
 _bound_or(::Nothing, default) = default
 _bound_or(x, _) = x
-
-# The secondary interval spec (a regular width or arbitrary boundaries) of an
-# interval/truncation pipeline, read through the wrappers, or `nothing`.
-_pipeline_interval(d::IntervalCensored) = d.boundaries
-_pipeline_interval(d::Truncated) = _pipeline_interval(d.untruncated)
-_pipeline_interval(d) = nothing
 
 # --- Batched latent conditional -------------------------------------------
 # Score a vector of observed times `ys` against a single latent distribution,
@@ -204,9 +283,10 @@ function _latent_batched_logpdf(d::PrimaryCensored, ys::AbstractVector,
 end
 
 # Interval-censored pipeline: the interval-censored, truncated secondary mass per
-# record, truncated below by each primary. A regular-width interval takes the
-# one-tape array path; arbitrary boundaries fall back to the per-record scalar
-# conditional (correctness over the one-tape path for that rarer spec).
+# record, scaled by Z and restricted by each primary. A regular-width interval
+# takes the one-tape array path; arbitrary boundaries fall back to the
+# per-record scalar conditional (correctness over the one-tape path for that
+# rarer spec).
 function _latent_batched_logpdf(d::IntervalCensored, ys::AbstractVector,
         ps::AbstractVector)
     return _batched_secondary(d, ys, ps)
@@ -218,37 +298,42 @@ function _latent_batched_logpdf(d::Truncated, ys::AbstractVector,
     return _batched_secondary(d, ys, ps)
 end
 function _batched_secondary(d, ys::AbstractVector, ps::AbstractVector)
-    delay = get_dist_recursive(d)
-    pe = get_primary_event(d)
-    lower, upper = _pipeline_bounds(d)
+    meta = _unwrap_primary_censored(d)
     return _batched_pipeline_logpdf(
-        _pipeline_interval(d), delay, pe, lower, upper, ys, ps)
+        meta.interval, meta.delay, meta.primary_event, meta.method,
+        meta.lower, meta.upper, meta.logZ, ys, ps)
 end
 
 # Regular-width interval: one vectorised pass. The interval `[lo, hi)` containing
-# each `y` is truncated to the bounds and below by that record's primary (the
-# `_delay_cdf` guard omits the lower term at/below the support), and the shared
-# truncation constant `Z` is subtracted once per record. An infeasible record
-# (primary at/after its interval, `hi <= lo`) contributes `-Inf` without
-# evaluating a bad log: `max(mass, tiny)` keeps the unselected branch finite and
-# the `ifelse` selects `-Inf` with a zero gradient.
-function _batched_pipeline_logpdf(width::Real, delay, pe, lower, upper, ys, ps)
-    logZ = _secondary_logZ(_SecondaryConditional(
-        delay, pe, lower, upper, width, zero(eltype(ps))))
+# each `y` is truncated to `[c_lo, c_hi)` (with the `_delay_cdf` guard omitting
+# sub-support terms), and the pipeline's `logZ` is subtracted once per record.
+# Infeasible records (`hi <= lo`) or float underflow (`mass <= 0`) return `-Inf`
+# while keeping `max(mass, tiny)` finite inside the unselected `ifelse` branch
+# so AD gradients remain finite.
+function _batched_pipeline_logpdf(width::Real, delay, pe, method,
+        lower, upper, logZ, ys, ps)
     los = floor_to_interval.(ys, width)
     his = los .+ width
-    lo = max.(los, lower, ps) .- ps
-    hi = min.(his, upper) .- ps
+    min_d = minimum(delay)
+    max_d = maximum(delay)
+    lo = (isfinite(min_d) ? max.(los, lower, ps .+ min_d) : max.(los, lower)) .- ps
+    hi = (isfinite(max_d) ? min.(his, upper, ps .+ max_d) : min.(his, upper)) .- ps
     mass = _delay_cdf.(Ref(delay), hi) .- _delay_cdf.(Ref(delay), lo)
-    tiny = floatmin(float(eltype(ys)))
-    logterms = @. ifelse(hi > lo, log(max(mass, tiny)), oftype(mass, -Inf))
-    return sum(logterms) - length(ys) * logZ
+    tiny = floatmin(float(promote_type(eltype(ys), typeof(width))))
+    logterms = @. ifelse(
+        (hi > lo) & (mass > zero(mass)), log(max(mass, tiny)), oftype(mass, -Inf))
+    lz = _logZ_or_zero(logZ, zero(eltype(logterms)))
+    return sum(logterms) - length(ys) * lz
 end
 
 # Arbitrary boundaries or a continuous (no-interval) window: score each record via
 # the scalar secondary conditional and sum.
-function _batched_pipeline_logpdf(interval, delay, pe, lower, upper, ys, ps)
-    return sum(_secondary_logpdf(interval,
-                   _SecondaryConditional(delay, pe, lower, upper, interval, ps[i]), ys[i])
-    for i in eachindex(ys))
+function _batched_pipeline_logpdf(interval, delay, pe, method,
+        lower, upper, logZ, ys, ps)
+    return sum(
+        _secondary_logpdf(
+            interval,
+            _SecondaryConditional(delay, pe, method, lower, upper, interval, ps[i], logZ),
+            ys[i])
+    for i in eachindex(ys, ps))
 end

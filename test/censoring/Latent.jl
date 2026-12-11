@@ -743,8 +743,8 @@ end
 
     # `_SecondaryConditional` support: min/max and the interval `insupport`.
     pc = PrimaryConditional(dic, 0.4)
-    @test minimum(pc) >= 0.4
-    @test maximum(pc) <= 10
+    @test minimum(pc) == 0.0
+    @test maximum(pc) == 9.0
     @test insupport(pc, 3.0)
     @test !insupport(pc, 100.0)
 
