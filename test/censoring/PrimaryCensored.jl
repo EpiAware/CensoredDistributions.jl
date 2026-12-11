@@ -50,7 +50,7 @@ end
     @test minimum(use_dist_trunc_rn) >= 3
 end
 
-@tesitem "Params calls" begin
+@testitem "Params calls" begin
     using Distributions
     use_dist = primary_censored(LogNormal(3.5, 1.5), Uniform(1, 2))
     extracted_params = params(use_dist)
@@ -89,7 +89,7 @@ end
     use_dist = primary_censored(LogNormal(3.5, 1.5), Uniform(1, 2))
     # ConvolvedDistributions#158 gives a more accurate deep-right-tail ccdf
     # than a flush to exact 0.0, so an absolute tolerance is needed here.
-    @test ccdf(use_dist, 1e8) ≈ 0.0 atol=1e-15
+    @test ccdf(use_dist, 1e8) ≈ 0.0 atol = 1e-15
     @test ccdf(use_dist, 0.0) ≈ 1
     @test logccdf(use_dist, 0.0) ≈ 0.0
 end
