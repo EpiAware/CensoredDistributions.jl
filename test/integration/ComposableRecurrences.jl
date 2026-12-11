@@ -22,17 +22,22 @@ end
     using ComposableRecurrences: delay_masses
     using Distributions
 
-    w = 0.1
-    ic = interval_censored(Gamma(2.0, 1.5), w)
-    n = 15
-    ref_ic = [cdf(Gamma(2.0, 1.5), (k + 1) * w) - cdf(Gamma(2.0, 1.5), k * w)
-              for k in 0:(n - 1)]
-    @test delay_masses(ic, n) ≈ ref_ic
+    for w in (0.1, 0.7)
+        ic = interval_censored(Gamma(2.0, 1.5), w)
+        n = 15
+        ref_ic = [cdf(Gamma(2.0, 1.5), (k + 1) * w) -
+                  cdf(Gamma(2.0, 1.5), k * w)
+                  for k in 0:(n - 1)]
+        @test delay_masses(ic, n; width = w) ≈ ref_ic
+        @test_throws ArgumentError delay_masses(ic, n)
 
-    dic = double_interval_censored(Gamma(2.0, 1.5); interval = w)
-    inner = CensoredDistributions.get_dist(dic)
-    ref_dic = [cdf(inner, (k + 1) * w) - cdf(inner, k * w) for k in 0:(n - 1)]
-    @test delay_masses(dic, n) ≈ ref_dic
+        dic = double_interval_censored(Gamma(2.0, 1.5); interval = w)
+        inner = CensoredDistributions.get_dist(dic)
+        ref_dic = [cdf(inner, (k + 1) * w) - cdf(inner, k * w)
+                   for k in 0:(n - 1)]
+        @test delay_masses(dic, n; width = w) ≈ ref_dic
+        @test_throws ArgumentError delay_masses(dic, n)
+    end
 end
 
 @testitem "delay_masses handles weekly (w = 7) censored grids" begin
@@ -47,10 +52,15 @@ end
     n = 8
     ref_pmf = [cdf(inner, w * (k + 1)) - cdf(inner, w * k) for k in 0:(n - 1)]
 
-    masses = delay_masses(dic, n)
+    masses = delay_masses(dic, n; width = w)
     @test masses ≈ ref_pmf
-    @test Convolution(dic; lags = n).kernel ≈ ref_pmf
-    @test Recurrence(dic; lags = n).kernel ≈ ref_pmf[2:end]
+    @test Convolution(dic; lags = n, width = w).kernel ≈ ref_pmf
+    @test Recurrence(dic; lags = n, width = w).kernel ≈ ref_pmf[2:end]
+
+    # Default width = 1 mismatches interval = 7 and must be rejected.
+    @test_throws ArgumentError delay_masses(dic, n)
+    @test_throws ArgumentError Convolution(dic; lags = n)
+    @test_throws ArgumentError Recurrence(dic; lags = n)
 end
 
 @testitem "Convolution and Recurrence accept IntervalCensored delays" begin
@@ -100,6 +110,21 @@ end
     @test occursin("double_interval_censored", sprint(showerror, err_pc))
     @test_throws ArgumentError Convolution(pc; lags = 4)
     @test_throws ArgumentError Recurrence(pc; lags = 4)
+
+    # double_interval_censored with upper/lower but no interval returns
+    # Truncated{<:PrimaryCensored}, which is still continuous and must be
+    # rejected rather than falling back to bare continuous handling.
+    tpc = double_interval_censored(LogNormal(1.5, 0.75); upper = 10.0)
+    err_tpc = try
+        delay_masses(tpc, 4)
+        nothing
+    catch e
+        e
+    end
+    @test err_tpc isa ArgumentError
+    @test occursin("double_interval_censored", sprint(showerror, err_tpc))
+    @test_throws ArgumentError Convolution(tpc; lags = 4)
+    @test_throws ArgumentError Recurrence(tpc; lags = 4)
 
     ic_arb = interval_censored(Normal(5, 2), [0.0, 1.0, 3.0, 6.0])
     @test_throws ArgumentError delay_masses(ic_arb, 4)
