@@ -27,5 +27,5 @@ concurrency:
 
 jobs:
   ad:
-    uses: EpiAware/.github/.github/workflows/ad.yml@4ade02869137af2a1799c704df8a0256ef5b5de6
+    uses: EpiAware/.github/.github/workflows/ad.yml@25424fb7f3b6bec94209bab86a42971bd01621ea
     secrets: inherit  # pragma: allowlist secret
