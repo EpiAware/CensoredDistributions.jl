@@ -13,7 +13,8 @@ import Distributions: params, insupport, pdf, logpdf, cdf, logcdf,
 # Import from Base for functions we extend that are re-exported by Distributions
 import Base: minimum, maximum
 # Use explicit using for types, constructors, and utility functions (no method extension)
-using Distributions: Distributions, UnivariateDistribution, Continuous,
+using Distributions: Distributions, Distribution, UnivariateDistribution,
+                     Continuous,
                      ValueSupport, Truncated, Product, Censored, truncated,
                      product_distribution, Exponential, Gamma, LogNormal, Uniform,
                      Weibull, Normal, shape, scale, meanlogx, stdlogx,
@@ -60,6 +61,8 @@ export weight, get_dist, get_dist_recursive
 include("docstrings.jl")
 
 include("integration/integration.jl")
+
+include("utils/duck_typing.jl")
 
 include("censoring/primarycensored_cdf.jl")
 include("censoring/PrimaryCensored.jl")

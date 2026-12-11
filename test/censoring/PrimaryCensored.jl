@@ -1,6 +1,10 @@
 @testitem "Test struct type" begin
     using Distributions
-    @test_throws MethodError primary_censored(Normal(1, 2), 7)
+    @test_throws ArgumentError primary_censored(Normal(1, 2), 7)
+    @test_throws ArgumentError primary_censored(7, Uniform(0, 1))
+    @test_throws ArgumentError primary_censored([1.0, 2.0], Uniform(0, 1))
+    @test_throws ArgumentError interval_censored(7, 1)
+    @test_throws ArgumentError interval_censored([1.0, 2.0], 1)
 end
 
 @testitem "Test constructor" begin
