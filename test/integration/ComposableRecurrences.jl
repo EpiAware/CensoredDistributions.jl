@@ -72,14 +72,16 @@ end
     @test rec.kernel ≈ pmf1[2:end]
     @test rec(series) ≈ Recurrence(pmf1[2:end])(series)
 
-    # Composite wrappers (PerStratum, TimeVarying, Pairwise) build cleanly
-    mat = hcat(series, 0.5 .* series)
+    # Composite wrappers (PerStratum, TimeVarying, Pairwise) take strata-first
+    # matrices (S x T) and `Primary()` / `Secondary()` indexing.
+    mat = vcat(series', (0.5 .* series)')
+    pmf2 = ComposableRecurrences.delay_masses(d2, lags)
     @test Convolution(PerStratum([d1, d2]); lags = lags)(mat) ≈
-          Convolution(PerStratum(hcat(pmf1,
-        ComposableRecurrences.delay_masses(d2, lags))))(mat)
-    tv = TimeVarying([d1, d2], 1.0)
-    @test size(Convolution(tv; lags = lags)(series)) == size(series)
-    @test Recurrence(Pairwise([d1 d2; d2 d1]); lags = lags)(mat) isa AbstractMatrix
+          Convolution(PerStratum(vcat(pmf1', pmf2')))(mat)
+    tv = TimeVarying(fill(d1, length(series)), ComposableRecurrences.Primary())
+    @test Convolution(tv; lags = lags)(series) ≈ conv(series)
+    @test size(Recurrence(Pairwise([d1 d2; d2 d1]); lags = lags)(mat)) ==
+          size(mat)
 end
 
 @testitem "delay_masses rejects PrimaryCensored, irregular grids, bad width/lags" begin
@@ -111,13 +113,17 @@ end
 end
 
 @testitem "ComposableRecurrences extension introduces zero ambiguities" begin
-    using Aqua
     using CensoredDistributions
     using ComposableRecurrences
     using Distributions
+    using Test
 
     ext = Base.get_extension(
         CensoredDistributions, :CensoredDistributionsComposableRecurrencesExt)
     @test ext !== nothing
-    Aqua.test_ambiguities([CensoredDistributions, ext])
+    ambs = Test.detect_ambiguities(
+        ext, ComposableRecurrences, CensoredDistributions, Distributions;
+        recursive = true)
+    ext_ambs = filter(a -> any(m -> m.module == ext, a), ambs)
+    @test isempty(ext_ambs)
 end

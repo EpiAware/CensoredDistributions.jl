@@ -11,16 +11,7 @@ module CensoredDistributionsConvolvedDistributionsExt
 
 import ConvolvedDistributions: convolve_series
 using CensoredDistributions: IntervalCensored, PrimaryCensored,
-                             interval_width, is_regular_intervals
-using Distributions: pdf
-
-# Delay PMF at grid lags `0..(n - 1)` for a regular interval-censored delay
-# of width `w = interval_width(d)`. `pdf(d, k * w)` is the censored mass on
-# `[k * w, (k + 1) * w)` for any `w`.
-function _grid_pmf(d::IntervalCensored, n::Integer)
-    w = interval_width(d)
-    return pdf(d, w .* (0:(n - 1)))
-end
+                             _check_regular_intervals, _grid_pmf
 
 @doc "
 
@@ -51,11 +42,11 @@ expected_counts = convolve_series(delay, infections)
 "
 function convolve_series(
         d::IntervalCensored, series::AbstractVector{<:Real})
-    is_regular_intervals(d) || throw(ArgumentError(
+    _check_regular_intervals(d,
         "convolve_series needs a regular-grid interval-censored delay, but " *
         "got arbitrary interval boundaries. Use a regular interval instead " *
         "(e.g. interval_censored(dist, w) or double_interval_censored(dist; " *
-        "interval = w)); the width w becomes the series grid."))
+        "interval = w)); the width w becomes the series grid.")
     pmf = _grid_pmf(d, length(series))
     return convolve_series(pmf, series)
 end

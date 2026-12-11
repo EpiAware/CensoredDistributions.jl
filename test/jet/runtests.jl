@@ -4,5 +4,9 @@
 
 using JET
 using CensoredDistributions
+using ComposableRecurrences
 
-JET.test_package(CensoredDistributions; target_modules = (CensoredDistributions,))
+ext = Base.get_extension(
+    CensoredDistributions, :CensoredDistributionsComposableRecurrencesExt)
+JET.test_package(
+    CensoredDistributions; target_modules = (CensoredDistributions, ext))

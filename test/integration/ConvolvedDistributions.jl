@@ -91,6 +91,20 @@ end
     @test_throws ArgumentError convolve_series(ic_arb, series)
 end
 
+@testitem "convolve_series handles non-dyadic float interval widths" begin
+    using CensoredDistributions
+    using ConvolvedDistributions: convolve_series
+    using Distributions
+
+    w = 0.7
+    ic = interval_censored(Gamma(2.0, 1.5), w)
+    series = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+    n = length(series)
+    ref_pmf = [cdf(Gamma(2.0, 1.5), (k + 1) * w) - cdf(Gamma(2.0, 1.5), k * w)
+               for k in 0:(n - 1)]
+    @test convolve_series(ic, series) ≈ convolve_series(ref_pmf, series)
+end
+
 @testitem "convolve_series rejects continuous primary censoring" begin
     using CensoredDistributions
     using ConvolvedDistributions: convolve_series

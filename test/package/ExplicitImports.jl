@@ -22,12 +22,14 @@
         #   rules keyed on it fire (EpiAware/CensoredDistributions.jl#850).
         # - _collect_unique_boundaries: internal boundary builder the AD
         #   extensions import to mark non-differentiable (zero-tangent rule).
-        # - interval_width, is_regular_intervals: internal interval helpers
-        #   the ConvolvedDistributions extension imports for convolve_series.
+        # - interval_width, is_regular_intervals, _check_regular_intervals,
+        #   _grid_pmf: internal interval helpers imported by the
+        #   ConvolvedDistributions and ComposableRecurrences extensions.
         ignore = (
             :Censored, :_in_closed_interval, :_gamma_cdf,
             :_collect_unique_boundaries,
-            :interval_width, :is_regular_intervals
+            :interval_width, :is_regular_intervals,
+            :_check_regular_intervals, :_grid_pmf
         )
     ) === nothing
 

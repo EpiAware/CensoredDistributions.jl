@@ -95,6 +95,22 @@ is_regular_intervals(d::IntervalCensored{D, <:AbstractVector}) where {D} = false
 # Get interval width for regular intervals
 interval_width(d::IntervalCensored{D, <:Real}) where {D} = d.boundaries
 
+function _check_regular_intervals(d::IntervalCensored, msg::AbstractString)
+    is_regular_intervals(d) || throw(ArgumentError(msg))
+    return nothing
+end
+
+# Delay PMF at grid lags `0..(n - 1)` for a regular interval-censored delay
+# of width `w = interval_width(d)`. Evaluated at bin midpoints `(k + 0.5) * w`
+# so non-dyadic float widths like `0.1` or `0.7` cannot round down in
+# `floor_to_interval` into bin `k - 1`.
+function _grid_pmf(d::IntervalCensored, n)
+    n isa Integer && n > 0 || throw(
+        ArgumentError("lags must be a positive integer, got $(repr(n))"))
+    w = interval_width(d)
+    return pdf(d, ((0:(n - 1)) .+ 0.5) .* w)
+end
+
 # Floor value to interval
 function floor_to_interval(x::Real, interval::Real)
     return floor(x / interval) * interval
