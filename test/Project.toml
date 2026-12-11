@@ -24,3 +24,8 @@ Turing = "fce5fe82-541a-59a6-adf8-730c64b5f9a0"
 
 [sources]
 CensoredDistributions = {path = ".."}
+
+[compat]
+DynamicPPL = "0.39, 0.40, 0.41, 0.42"
+FlexiChains = "0.4, 0.5, 0.6"
+Turing = "0.42, 0.43, 0.44, 0.45, 0.46"
