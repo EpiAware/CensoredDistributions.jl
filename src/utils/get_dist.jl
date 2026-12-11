@@ -49,6 +49,49 @@ end
 
 @doc "
 
+Extract the primary event time distribution from a primary-censored distribution
+or a censoring, truncation, or latent pipeline over one.
+
+Returns the distribution of primary event times within the censoring window.
+For a [`double_interval_censored`](@ref) or [`latent`](@ref) pipeline, this
+walks the [`IntervalCensored`](@ref), `Truncated`, and [`Latent`](@ref)
+wrappers down to the underlying [`PrimaryCensored`](@ref) node.
+
+# Arguments
+- `d`: A primary-censored distribution (or pipeline over one).
+
+# Examples
+```@example
+using CensoredDistributions, Distributions
+
+d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1))
+get_primary_event(d)
+```
+"
+get_primary_event(d) = _unwrap_primary_censored(d).primary_event
+
+@doc "
+
+Extract the delay distribution from a latent distribution.
+
+Walks censoring, truncation, and latent wrappers down to the underlying
+[`PrimaryCensored`](@ref) node and returns its delay distribution without
+stripping wrappers inside `PrimaryCensored`.
+"
+get_dist(d::Latent) = _unwrap_primary_censored(d.dist).delay
+
+@doc "
+
+Extract the delay distribution from a primary-conditional distribution.
+
+Walks censoring, truncation, and latent wrappers down to the underlying
+[`PrimaryCensored`](@ref) node so the returned delay matches [`Latent`](@ref)
+and [`PrimaryCensored`](@ref) regardless of intermediate wrappers.
+"
+get_dist(d::PrimaryConditional) = _unwrap_primary_censored(d.dist).delay
+
+@doc "
+
 Extract the underlying continuous distribution from an interval censored
 distribution.
 
