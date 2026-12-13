@@ -1,5 +1,25 @@
 Ongoing releases are documented in GitHub releases,
 
+## v0.3.0
+
+A breaking release that aligns the package with the EpiAware ecosystem.
+
+### Breaking changes and migration
+
+- Julia 1.12 or later is required.
+- The ConvolvedDistributions extension and its `convolve_series` methods are removed.
+  Convolve a regular interval-censored delay with a time series through ComposableRecurrences.jl 0.2.1 or later, whose `Convolution` reads the delay's masses.
+- `get_dist` and `get_dist_recursive` are now methods of the shared EpiAwareADTools generics.
+  They are still exported from this package, so `using CensoredDistributions` keeps working.
+  `get_dist` on a `Product` returns a copy of its components.
+- `Weighted` gains a `ValueSupport` type parameter, so a weighted discrete law keeps its support.
+  Code that matches on all of `Weighted`'s type parameters needs the extra one.
+
+### New
+
+- Public accessors for extensions in other packages: `interval_width`, `is_regular_intervals`, `boundaries`, `get_primary_event` and `solver_method`.
+- `weight` accepts duck-typed inner laws, returns `d` from `weight(d, nothing)`, and handles products that mix continuous and discrete weighted laws.
+
 ## v0.1.0 - Initial Release
 
 CensoredDistributions.jl extends Distributions.jl to support primary event
