@@ -22,7 +22,7 @@ end
 function _unwrap_primary_censored(d::PrimaryCensored)
     return (
         delay = d.dist, primary_event = d.primary_event,
-        method = d.method, lower = -Inf, upper = Inf,
+        method = solver_method(d), lower = -Inf, upper = Inf,
         interval = nothing, logZ = nothing,
     )
 end

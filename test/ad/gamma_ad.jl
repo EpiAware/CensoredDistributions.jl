@@ -107,7 +107,7 @@ end
     # loaded, Enzyme mis-lowers `gamma` to the `loggamma` known-op and
     # returns `ψ(x)` instead of `Γ(x) ψ(x)` — silently wrong by a factor
     # of `Γ(x)` in both modes. The analytical Gamma/Weibull
-    # `primarycensored_cdf` paths call `gamma(k + 1)` / `gamma(1 + 1/k)`
+    # uniform-window paths (now in ConvolvedDistributions) call `gamma(k + 1)` / `gamma(1 + 1/k)`
     # outside the `_gamma_cdf` rule, so this gap corrupted the shape
     # partial of the whole pipeline.
     using ADTypes: AutoEnzyme, AutoForwardDiff

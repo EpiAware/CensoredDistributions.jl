@@ -17,14 +17,11 @@ using Distributions: Distributions, Distribution, UnivariateDistribution,
     Continuous, Discrete, Multivariate,
     ValueSupport, Truncated, Product, truncated,
     product_distribution, Exponential, Gamma, LogNormal, Uniform,
-    Weibull, Normal, shape, scale, meanlogx, stdlogx,
-    _in_closed_interval
+    Weibull, _in_closed_interval
 
 using PrecompileTools: @setup_workload, @compile_workload
 
-using LogExpFunctions: logsubexp, log1mexp
-
-using SpecialFunctions: gamma
+using LogExpFunctions: log1mexp
 
 # Shared AD-safety machinery from EpiAwareADTools
 # (EpiAware/CensoredDistributions.jl#850): the AD-safe cdf/logcdf hooks, which
@@ -38,29 +35,29 @@ using EpiAwareADTools: cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_saf
 # and re-exported so `using CensoredDistributions` still provides them.
 import EpiAwareADTools: get_dist, get_dist_recursive
 
-import FastGaussQuadrature  # provides Gauss-Legendre nodes for the default solver
+# Primary censoring is a convolution of the primary event and the delay, so
+# its evaluation, solver methods and quantile inversion come from
+# ConvolvedDistributions (#928, #912, #919).
+using ConvolvedDistributions: ConvolvedDistributions, Convolved,
+    AbstractSolverMethod, AnalyticalSolver, NumericSolver,
+    quantile_by_optimization
 
-using Optimization: OptimizationFunction, OptimizationProblem, solve, ReturnCode
-
-using OptimizationOptimJL: NelderMead
+# Loaded so ConvolvedDistributions' Optimization extension, which supplies
+# `quantile_by_optimization`, is always active.
+import Optimization, OptimizationOptimJL
 
 # Exported censoring functions
 export primary_censored, interval_censored, double_interval_censored
 
-# Export underlying methods for user extension
-export primarycensored_cdf, primarycensored_logcdf
-
-# Exported solver methods for selecting the primary-censoring CDF backend
+# Re-exported ConvolvedDistributions solver methods for selecting the
+# primary-censoring evaluation path
 export AnalyticalSolver, NumericSolver
 
 # Exported distributions
 export ExponentiallyTilted
 
-# Exported convolution constructor
-export convolve_distributions
-
-# Exported latent representation, its inverse, and the primary-event accessor
-export latent, marginal, get_primary_event
+# Exported latent representation and its inverse
+export latent, marginal
 
 # Exported latent-form observation distributions (primary prior + conditional)
 export PrimaryEvent, PrimaryConditional
@@ -70,13 +67,10 @@ export weight, get_dist, get_dist_recursive
 
 include("docstrings.jl")
 
-include("integration/integration.jl")
-
 include("interface.jl")
 
 include("utils/duck_typing.jl")
 
-include("censoring/primarycensored_cdf.jl")
 include("censoring/PrimaryCensored.jl")
 include("censoring/IntervalCensored.jl")
 include("censoring/double_interval_censored.jl")
@@ -87,18 +81,12 @@ include("censoring/secondary_conditional.jl")
 include("censoring/latent_observations.jl")
 
 include("distributions/ExponentiallyTilted.jl")
-include("distributions/Convolved.jl")
 
 include("utils/Weighted.jl")
 include("utils/get_dist.jl")
-include("utils/quantile_optimization.jl")
 
 # Public API - functions that are part of public interface but not exported
-@static if VERSION >= v"1.11"
-    include("public.jl")
-else
-    # Julia 1.10 compatibility - no public keyword, but structs are accessible
-end
+include("public.jl")
 
 # Precompile workload covering the double_interval_censored pipeline for
 # representative delay distributions, toggling the solver method to hit both

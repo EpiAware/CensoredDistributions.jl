@@ -32,19 +32,6 @@ get_dist(d::IntervalCensored) = d.dist
 
 @doc raw"""
 
-The component distributions of a convolved distribution, as a vector.
-
-# Examples
-```julia
-using CensoredDistributions, Distributions
-
-get_dist(convolve_distributions(Gamma(2, 1), LogNormal(0, 1)))
-```
-"""
-get_dist(d::Convolved) = collect(d.components)
-
-@doc raw"""
-
 The distribution a weighted distribution wraps.
 
 # Examples
@@ -74,7 +61,7 @@ wrappers down to the underlying [`PrimaryCensored`](@ref) node.
 using CensoredDistributions, Distributions
 
 d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1))
-get_primary_event(d)
+CensoredDistributions.get_primary_event(d)
 ```
 """
 get_primary_event(d) = _unwrap_primary_censored(d).primary_event

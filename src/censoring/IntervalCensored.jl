@@ -550,20 +550,18 @@ The returned quantile respects the interval structure:
 See also: [`cdf`](@ref)
 "
 function quantile(d::IntervalCensored, p::Real)
-    # Post-processing function to snap result to interval boundary
-    result_postprocess_fn = function (result)
+    # Snap the continuous solve onto the interval structure.
+    postprocess = function (q)
         return if is_regular_intervals(d)
-            floor_to_interval(result, interval_width(d))
+            floor_to_interval(q, interval_width(d))
         else
-            find_interval_boundary(result, d.boundaries)
+            find_interval_boundary(q, d.boundaries)
         end
     end
-
-    return _quantile_optimization(
-        d, p;
-        result_postprocess_fn = result_postprocess_fn,
-        check_nan = true
-    )
+    # Seed from the underlying quantile; a `p` outside [0, 1] or NaN falls
+    # through to `quantile_by_optimization`'s own validation.
+    guess = 0 <= p <= 1 ? _initial_quantile(get_dist(d), p) : float(p)
+    return quantile_by_optimization(d, p, [guess]; postprocess = postprocess)
 end
 
 # Sampler method for efficient sampling

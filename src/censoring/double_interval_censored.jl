@@ -19,7 +19,7 @@ The order of operations ensures mathematical correctness, particularly that trun
 - `upper`: Upper truncation bound (e.g., observation time `D`). If `nothing`, no upper truncation is applied.
 - `interval`: Secondary censoring interval width (e.g., daily reporting). If `nothing`, no interval censoring is applied.
 - `method`: Primary-censoring solver method, an [`AnalyticalSolver`](@ref) or [`NumericSolver`](@ref). Defaults to `AnalyticalSolver()`. Passing a concrete method keeps the return type concrete when the delay parameters are runtime values.
-- `force_numeric`: Deprecated. Pass `method = NumericSolver()` instead.
+- `solver`: Quadrature payload for the default `AnalyticalSolver`, used when `method` is not given; see [`primary_censored`](@ref).
 
 # Returns
 A composed distribution that can be used with all standard `Distributions.jl` methods (`rand`, `pdf`, `cdf`, etc.).
@@ -66,15 +66,11 @@ function double_interval_censored(
         lower::Union{Real, Nothing} = nothing,
         upper::Union{Real, Nothing} = nothing,
         interval::Union{Real, Nothing} = nothing,
-        method::Union{AbstractSolverMethod, Nothing} = nothing,
-        force_numeric = nothing
+        method = nothing, solver = nothing
     )
-    _check_dist(dist, "dist")
-    _check_dist(primary_event, "primary_event")
     # Start with primary censoring (always applied)
     result = primary_censored(
-        dist, primary_event; method = method,
-        force_numeric = force_numeric
+        dist, primary_event; method = method, solver = solver
     )
 
     # Apply truncation if specified

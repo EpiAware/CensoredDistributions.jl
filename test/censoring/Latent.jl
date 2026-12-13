@@ -12,7 +12,7 @@
 
     # Accessors delegate to the wrapped distribution.
     @test get_dist(ld) === get_dist(d)
-    @test get_primary_event(ld) === get_primary_event(d)
+    @test CensoredDistributions.get_primary_event(ld) === CensoredDistributions.get_primary_event(d)
 end
 
 @testitem "latent rand produces the labelled record (primary, observed)" begin
@@ -127,7 +127,7 @@ end
     using CensoredDistributions: get_primary_event
 
     # With no primary passed, a scalar density call samples one
-    # `p ~ get_primary_event(d)` and conditions on it: a stochastic estimate.
+    # `p ~ CensoredDistributions.get_primary_event(d)` and conditions on it: a stochastic estimate.
     ld = latent(primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1)))
 
     # Reproducible under a seeded rng; different seeds give different draws.
@@ -286,7 +286,7 @@ end
         function integrate_cdf(x; n = 200_000)
             ps = range(lo, hi; length = n)
             vals = map(ps) do p
-                exp(logpdf(get_primary_event(ld), p)) *
+                exp(logpdf(CensoredDistributions.get_primary_event(ld), p)) *
                     cdf(CensoredDistributions.PrimaryConditional(ld, p), x)
             end
             return sum((vals[1:(end - 1)] .+ vals[2:end]) ./ 2) * step(ps)
@@ -321,7 +321,7 @@ end
         ]
         dm = primary_censored(delay, pe)
         ld = latent(dm)
-        ps = rand(rng, get_primary_event(ld), n)
+        ps = rand(rng, CensoredDistributions.get_primary_event(ld), n)
         for x in [1.0, 2.5, 5.0]
             mc_cdf = mean(cdf(PrimaryConditional(ld, p), x) for p in ps)
             mc_pdf = mean(pdf(PrimaryConditional(ld, p), x) for p in ps)
@@ -330,7 +330,7 @@ end
         end
         # A single draw is genuinely conditional: one realised primary gives a
         # shifted conditional, not the marginal cdf.
-        one_p = rand(rng, get_primary_event(ld))
+        one_p = rand(rng, CensoredDistributions.get_primary_event(ld))
         @test cdf(PrimaryConditional(ld, one_p), 2.5) != cdf(dm, 2.5)
     end
 end
@@ -461,7 +461,7 @@ end
     dic = double_interval_censored(delay; primary_event = pe, interval = 1)
     @test dic isa CensoredDistributions.IntervalCensored
     lic = latent(dic)
-    @test get_primary_event(lic) === pe
+    @test CensoredDistributions.get_primary_event(lic) === pe
     # The latent conditional keeps the secondary interval, so it differs from the
     # bare-delay shift.
     lpc = latent(primary_censored(delay, pe))
@@ -480,7 +480,7 @@ end
         delay; primary_event = pe, upper = 10, interval = 1
     )
     ltic = latent(dtic)
-    @test get_primary_event(ltic) === pe
+    @test CensoredDistributions.get_primary_event(ltic) === pe
     cond = PrimaryConditional(dtic, 0.3)
     @test logpdf(ltic, [0.3, 2.7]) ≈ logpdf(pe, 0.3) + logpdf(cond, 2.7)
 end
@@ -520,7 +520,7 @@ end
 
     # The clamp is density-preserving: the conditional still matches the marginal
     # in expectation.
-    pe = get_primary_event(ld)
+    pe = CensoredDistributions.get_primary_event(ld)
     rng = MersenneTwister(20260702)
     ps = rand(rng, pe, 400_000)
     for y in (1.0, 3.0, 5.0)
@@ -618,15 +618,15 @@ end
     @test length(pe) == 2
     ps = [0.4, 1.7]
     @test logpdf(pe, ps) ≈
-        sum(logpdf(get_primary_event(dists[i]), ps[i]) for i in 1:2)
+        sum(logpdf(CensoredDistributions.get_primary_event(dists[i]), ps[i]) for i in 1:2)
     # A draw sits inside each record's window.
     r = rand(Xoshiro(1), pe)
     @test length(r) == 2 && 0 <= r[1] <= 1 && 0 <= r[2] <= 3
     # A single-record vector still gives a valid product prior.
     @test length(PrimaryEvent(dists[1:1])) == 1
     # The scalar form extracts a single distribution's primary event.
-    @test PrimaryEvent(dists[1]) == get_primary_event(dists[1])
-    @test PrimaryEvent(dists[2]) == get_primary_event(dists[2])
+    @test PrimaryEvent(dists[1]) == CensoredDistributions.get_primary_event(dists[1])
+    @test PrimaryEvent(dists[2]) == CensoredDistributions.get_primary_event(dists[2])
 end
 
 @testitem "batched PrimaryConditional sums the per-record conditional" begin
