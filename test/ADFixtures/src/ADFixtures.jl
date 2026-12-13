@@ -46,6 +46,10 @@ function working_backends()
             backend = AutoReverseDiff(compile = false),
         ),
         (
+            name = "ReverseDiff (compiled)",
+            backend = AutoReverseDiff(compile = true),
+        ),
+        (
             name = "Mooncake reverse",
             backend = AutoMooncake(config = nothing),
         ),
@@ -119,6 +123,7 @@ function backend_broken_scenarios()
     return Dict{String, Set{String}}(
         "ForwardDiff" => Set{String}(),
         "ReverseDiff (tape)" => Set{String}(),
+        "ReverseDiff (compiled)" => Set{String}(),
         "Mooncake reverse" => Set{String}(),
         "Mooncake forward" => Set{String}(),
         "Enzyme reverse" => Set{String}(),
