@@ -125,15 +125,12 @@ end
     end
 end
 
-@testitem "_gamma_cdf rrule and _make_weibull_g zero-input guards" tags = [:ad, :forwarddiff] begin
-    # Exercise the non-positive-input early-return branches that the
+@testitem "_gamma_cdf rrule zero-input guard" tags = [:ad, :forwarddiff] begin
+    # Exercise the non-positive-input early-return branch that the
     # scenario suite never hits (all gradient grids use strictly positive
-    # x / t). Without this, the rrule's x <= 0 path and the Weibull g's
-    # t <= 0 guard appear as uncovered defensive code in patch coverage.
+    # x).
     using ChainRulesCore: rrule, NoTangent
-    using CensoredDistributions: CensoredDistributions
     using EpiAwareADTools: _gamma_cdf
-    _make_weibull_g = CensoredDistributions._make_weibull_g
 
     Ω, pb = rrule(_gamma_cdf, 2.0, 1.5, 0.0)
     @test Ω == 0.0
@@ -142,8 +139,33 @@ end
     Ω_neg, pb_neg = rrule(_gamma_cdf, 2.0, 1.5, -0.5)
     @test Ω_neg == 0.0
     @test pb_neg(1.0) == (NoTangent(), 0.0, 0.0, 0.0)
+end
 
-    g = _make_weibull_g(2.0, 1.5)
-    @test g(0.0) === 0.0
-    @test g(-1.0) === 0.0
+@testitem "Weibull primary-censored cdf gradient at non-positive inputs" tags = [:ad, :forwarddiff] begin
+    # The Weibull uniform-window helper guards `t <= 0` and now lives in
+    # ConvolvedDistributions (tested there directly). Check the same
+    # guard through the public path: the ForwardDiff gradient over the
+    # Weibull parameters matches central finite differences at and below
+    # the boundary, and inside the primary window where the integral
+    # crosses zero.
+    using ADTypes: AutoForwardDiff
+    using DifferentiationInterface: gradient
+    using Distributions
+    import ForwardDiff
+
+    f(θ, x) = cdf(primary_censored(Weibull(θ[1], θ[2]), Uniform(0, 1)), x)
+    θ = [2.0, 1.5]
+    h = 1.0e-6
+    for x in (0.0, -1.0, 0.5)
+        g = gradient(v -> f(v, x), AutoForwardDiff(), θ)
+        fd = map(1:2) do i
+            e = zeros(2)
+            e[i] = h
+            (f(θ .+ e, x) - f(θ .- e, x)) / (2h)
+        end
+        @test all(isfinite, g)
+        @test g ≈ fd atol = 1.0e-7
+    end
+    @test f(θ, 0.0) == 0.0
+    @test f(θ, -1.0) == 0.0
 end
