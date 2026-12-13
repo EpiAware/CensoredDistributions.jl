@@ -14,8 +14,8 @@ import Distributions: params, insupport, pdf, logpdf, cdf, logcdf,
 import Base: minimum, maximum
 # Use explicit using for types, constructors, and utility functions (no method extension)
 using Distributions: Distributions, Distribution, UnivariateDistribution,
-    Continuous,
-    ValueSupport, Truncated, Product, Censored, truncated,
+    Continuous, Discrete,
+    ValueSupport, Truncated, Product, truncated,
     product_distribution, Exponential, Gamma, LogNormal, Uniform,
     Weibull, _in_closed_interval
 
@@ -23,9 +23,17 @@ using PrecompileTools: @setup_workload, @compile_workload
 
 using LogExpFunctions: log1mexp
 
-# AD-safe cdf/logcdf hooks shared across the EpiAware packages
-# (EpiAware/CensoredDistributions.jl#850).
-using EpiAwareADTools: cdf_ad_safe, logcdf_ad_safe
+# Shared AD-safety machinery from EpiAwareADTools
+# (EpiAware/CensoredDistributions.jl#850): the AD-safe cdf/logcdf hooks, which
+# route a `Gamma` through the gamma CDF whose per-backend rules the analytical
+# Weibull/Gamma path relies on, and the cdf-bracketing quantile for duck-typed
+# inputs.
+using EpiAwareADTools: cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_safe,
+    cdf_bracket_quantile
+
+# Shared wrapper vocabulary: methods for this package's types are added here
+# and re-exported so `using CensoredDistributions` still provides them.
+import EpiAwareADTools: get_dist, get_dist_recursive
 
 # Primary censoring is a convolution of the primary event and the delay, so
 # its evaluation, solver methods and quantile inversion come from

@@ -32,7 +32,7 @@ ConvolvedDistributions = "0.5"
 Distributions = "0.25"
 DocStringExtensions = "0.9, 0.10"
 Enzyme = "0.13"
-EpiAwareADTools = "0.2.4"
+EpiAwareADTools = "0.2.6"
 LogExpFunctions = "0.3, 1.0"
 Mooncake = "0.5"
 Optimization = "4, 5"
@@ -44,6 +44,7 @@ julia = "1.12"
 
 [sources]
 ConvolvedDistributions = {url = "https://github.com/EpiAware/ConvolvedDistributions.jl", rev = "fix/main-ci-0.5"}
+EpiAwareADTools = {url = "https://github.com/EpiAware/EpiAwareADTools.jl", rev = "4e572c52291ec6af3bb4de6fc60b9042c80e6d5a"}
 
 [workspace]
 projects = ["test", "docs"]

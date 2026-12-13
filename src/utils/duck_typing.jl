@@ -114,51 +114,23 @@ Compute an initial location estimate for `d`, using `mean(d)` for
     return 0.0
 end
 
-function _bisect_quantile(d, lo::Real, hi::Real, p::Real)
-    a = float(lo)
-    b = float(hi)
-    for _ in 1:24
-        mid = (a + b) / 2
-        if cdf(d, mid) < p
-            a = mid
-        else
-            b = mid
-        end
-    end
-    return (a + b) / 2
-end
-
-function _bracket_quantile(d, anchor::Real, step0::Real, p::Real)
-    prev = float(anchor)
-    step = float(step0)
-    x = prev + step
-    for _ in 1:64
-        val = cdf(d, x)
-        if step0 > 0 ? val >= p : val <= p
-            return step0 > 0 ? _bisect_quantile(d, prev, x, p) :
-                _bisect_quantile(d, x, prev, p)
-        end
-        prev = x
-        step *= 2
-        x = float(anchor) + step
-    end
-    return x
-end
-
 """
     _initial_quantile(d, p::Real)
 
 Compute an initial quantile guess for `d` at probability `p`, using
-`quantile(d, p)` for `UnivariateDistribution` and bracketing via `cdf(d, x)`
-otherwise.
+`quantile(d, p)` for `UnivariateDistribution` and
+`EpiAwareADTools.cdf_bracket_quantile` otherwise.
 """
 @inline _initial_quantile(d::UnivariateDistribution, p::Real) = float(quantile(d, p))
-@inline function _initial_quantile(d, p::Real)
-    lo = float(minimum(d))
-    hi = float(maximum(d))
-    isfinite(lo) && isfinite(hi) && return _bisect_quantile(d, lo, hi, p)
-    isfinite(lo) && return _bracket_quantile(d, lo, one(lo), p)
-    isfinite(hi) && return _bracket_quantile(d, hi, -one(hi), p)
-    return cdf(d, zero(lo)) < p ? _bracket_quantile(d, zero(lo), one(lo), p) :
-        _bracket_quantile(d, zero(lo), -one(lo), p)
+@inline _initial_quantile(d, p::Real) = cdf_bracket_quantile(d, p)
+
+# Value support of a wrapped law. `Sampleable` subtypes supply
+# `Distributions.value_support` directly; a duck-typed law reads it from its
+# `Base.eltype`, with `Integer` element types as `Discrete` and anything else
+# as `Continuous`. Folds at compile time inside a wrapper's constructor.
+function _value_support(::Type{D}) where {D <: Distributions.Sampleable}
+    return Distributions.value_support(D)
 end
+_value_support(::Type{D}) where {D} = _duck_value_support(Base.eltype(D))
+_duck_value_support(::Type{<:Integer}) = Discrete
+_duck_value_support(::Type) = Continuous
