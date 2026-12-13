@@ -15,6 +15,18 @@ A breaking release that aligns the package with the EpiAware ecosystem.
 - `Weighted` gains a `ValueSupport` type parameter, so a weighted discrete law keeps its support.
   Code that matches on all of `Weighted`'s type parameters needs the extra one.
 
+- `PrimaryCensored` is now a thin wrapper over `ConvolvedDistributions.Convolved((primary_event, dist))`, which does all evaluation.
+  ConvolvedDistributions is a hard dependency.
+- Removed with no replacement in this package: `primarycensored_cdf`, `primarycensored_logcdf` and `primarycensored_uniform_cdf_formula`.
+  New closed forms belong in ConvolvedDistributions as `convolved_cdf` methods.
+- Removed: the local `Convolved` type and `convolve_distributions`; use `ConvolvedDistributions.convolved`.
+- Removed: `GaussLegendre`, `integrate`, `gl_integrate` and the Integrals.jl extension; use `ConvolvedDistributions.GaussLegendre`, and load Integrals.jl to pass an Integrals.jl solver.
+- Removed: the deprecated `force_numeric` keyword; pass `method = NumericSolver()`.
+- `AnalyticalSolver`, `NumericSolver` and `AbstractSolverMethod` are ConvolvedDistributions' types, re-exported here.
+- The `method` field of `PrimaryCensored` is gone; read it with `CensoredDistributions.solver_method(d)`.
+- `primary_censored` and `double_interval_censored` take a `solver` keyword that sets the quadrature payload of the default `AnalyticalSolver`; pass either `method` or `solver`.
+- Numerical results change slightly: the density is the exact closed form rather than a finite difference, quantiles are more accurate, far upper tails of `ccdf` resolve instead of rounding to zero, and Float32 inputs on the analytic path return Float32.
+
 ### New
 
 - Public accessors for extensions in other packages: `interval_width`, `is_regular_intervals`, `boundaries`, `get_primary_event` and `solver_method`.
