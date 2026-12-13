@@ -13,6 +13,9 @@ ModifiedDistributions = "664e6f8c-d74f-44d3-9f37-f82699103046"
 Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
 ReverseDiff = "37e2e3b7-166d-5795-8a7a-e32c996b4267"
 
+# Git pins for unregistered releases: remove each once ConvolvedDistributions
+# 0.5.0 and EpiAwareADTools 0.2.5 (and ModifiedDistributions) are registered.
 [sources]
 ADFixtures = {path = "../test/ADFixtures"}
+EpiAwareADTools = {url = "https://github.com/EpiAware/EpiAwareADTools.jl", rev = "0369a684bc7cc733f53a404d01b2ec9d98d24858"}  # pragma: allowlist secret
 ModifiedDistributions = {url = "https://github.com/EpiAware/ModifiedDistributions.jl", rev = "0c22aa9d77242116da8690c203b076d72c3701f2"}  # pragma: allowlist secret
