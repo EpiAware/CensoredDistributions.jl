@@ -8,18 +8,23 @@
 # `Truncated` layer so `_SecondaryConditional` avoids redundant marginal CDF
 # evaluation.
 function _throw_unsupported_conditional(d)
-    throw(ArgumentError(
-        "conditioning a latent observation on its primary event is not defined " *
-        "for $(typeof(d)); supported inner distributions are PrimaryCensored, " *
-        "IntervalCensored, Truncated (and their combinations). A wrapper that " *
-        "changes the delay density has no defined primary-conditional — use the " *
-        "marginal form or unwrap it."))
+    throw(
+        ArgumentError(
+            "conditioning a latent observation on its primary event is not defined " *
+                "for $(typeof(d)); supported inner distributions are PrimaryCensored, " *
+                "IntervalCensored, Truncated (and their combinations). A wrapper that " *
+                "changes the delay density has no defined primary-conditional — use the " *
+                "marginal form or unwrap it."
+        )
+    )
 end
 
 function _unwrap_primary_censored(d::PrimaryCensored)
-    return (delay = d.dist, primary_event = d.primary_event,
+    return (
+        delay = d.dist, primary_event = d.primary_event,
         method = d.method, lower = -Inf, upper = Inf,
-        interval = nothing, logZ = nothing)
+        interval = nothing, logZ = nothing,
+    )
 end
 _unwrap_primary_censored(d::Latent) = _unwrap_primary_censored(d.dist)
 function _unwrap_primary_censored(d::IntervalCensored)
@@ -30,9 +35,10 @@ end
 function _unwrap_primary_censored(d::Truncated)
     inner = _unwrap_primary_censored(d.untruncated)
     lo,
-    hi = promote(
+        hi = promote(
         max(_bound_or(d.lower, -Inf), inner.lower),
-        min(_bound_or(d.upper, Inf), inner.upper))
+        min(_bound_or(d.upper, Inf), inner.upper)
+    )
     lz = isnothing(inner.logZ) ? d.logtp : inner.logZ + d.logtp
     return (; inner..., lower = lo, upper = hi, logZ = lz)
 end
@@ -57,7 +63,8 @@ function _secondary_conditional(d, p)
     meta = _unwrap_primary_censored(d)
     return _SecondaryConditional(
         meta.delay, meta.primary_event, meta.method,
-        meta.lower, meta.upper, meta.interval, p, meta.logZ)
+        meta.lower, meta.upper, meta.interval, p, meta.logZ
+    )
 end
 
 """
@@ -74,7 +81,7 @@ Fields `delay`, `primary_event`, `method`, `lower`, `upper`, `interval`, `p`,
 is a `_ShiftedDelayCore` instead.
 """
 struct _SecondaryConditional{D, E, M, B, I, P <: Real, Z} <:
-       UnivariateDistribution{Continuous}
+    UnivariateDistribution{Continuous}
     delay::D
     primary_event::E
     method::M
@@ -88,9 +95,11 @@ end
 function _SecondaryConditional(delay, primary_event, lower, upper, interval, p)
     lb, ub = promote(lower, upper)
     logZ = _compute_secondary_logZ(
-        delay, primary_event, AnalyticalSolver(), lb, ub)
+        delay, primary_event, AnalyticalSolver(), lb, ub
+    )
     return _SecondaryConditional(
-        delay, primary_event, AnalyticalSolver(), lb, ub, interval, p, logZ)
+        delay, primary_event, AnalyticalSolver(), lb, ub, interval, p, logZ
+    )
 end
 
 function _compute_secondary_logZ(delay, primary_event, method, lower, upper)
@@ -170,19 +179,28 @@ pdf(d::_SecondaryConditional, y::Real) = exp(logpdf(d, y))
 # explanatory error instead of a bare `MethodError`. `logcdf`/`ccdf` fall through
 # to the generics over `cdf`.
 function cdf(d::_SecondaryConditional, ::Real)
-    throw(ArgumentError(
-        "cdf is undefined for an interval-censored / truncated " *
-        "primary-conditional pipeline; score it with `logpdf` instead"))
+    throw(
+        ArgumentError(
+            "cdf is undefined for an interval-censored / truncated " *
+                "primary-conditional pipeline; score it with `logpdf` instead"
+        )
+    )
 end
 function quantile(d::_SecondaryConditional, ::Real)
-    throw(ArgumentError(
-        "quantile is undefined for an interval-censored / truncated " *
-        "primary-conditional pipeline; sample it with `rand` instead"))
+    throw(
+        ArgumentError(
+            "quantile is undefined for an interval-censored / truncated " *
+                "primary-conditional pipeline; sample it with `rand` instead"
+        )
+    )
 end
 function mean(d::_SecondaryConditional)
-    throw(ArgumentError(
-        "mean is undefined for an interval-censored / truncated " *
-        "primary-conditional pipeline; estimate it from `rand` draws instead"))
+    throw(
+        ArgumentError(
+            "mean is undefined for an interval-censored / truncated " *
+                "primary-conditional pipeline; estimate it from `rand` draws instead"
+        )
+    )
 end
 
 # Interval-censored secondary: the mass of the total `p + delay` over the
@@ -244,9 +262,12 @@ function Base.rand(rng::AbstractRNG, d::_SecondaryConditional)
         _in_secondary_support(d.interval, d.upper, d.lower, total) || continue
         return _floor_observed(d.interval, total)
     end
-    throw(ErrorException(
-        "could not draw an in-bounds secondary delay after 10000 tries; " *
-        "the truncation bounds may be inconsistent with the delay support"))
+    throw(
+        ErrorException(
+            "could not draw an in-bounds secondary delay after 10000 tries; " *
+                "the truncation bounds may be inconsistent with the delay support"
+        )
+    )
 end
 _floor_observed(interval, total) = first(_interval_bounds(interval, total))
 _floor_observed(::Nothing, total) = total
@@ -265,8 +286,10 @@ _bound_or(x, _) = x
 
 # Bare primary-censored distribution: the secondary is the continuous delay
 # shifted by the primary, so the summed score is `sum(logpdf(delay, y - p))`.
-function _latent_batched_logpdf(d::PrimaryCensored, ys::AbstractVector,
-        ps::AbstractVector)
+function _latent_batched_logpdf(
+        d::PrimaryCensored, ys::AbstractVector,
+        ps::AbstractVector
+    )
     return sum(logpdf.(d.dist, ys .- ps))
 end
 
@@ -275,21 +298,26 @@ end
 # takes the one-tape array path; arbitrary boundaries fall back to the
 # per-record scalar conditional (correctness over the one-tape path for that
 # rarer spec).
-function _latent_batched_logpdf(d::IntervalCensored, ys::AbstractVector,
-        ps::AbstractVector)
+function _latent_batched_logpdf(
+        d::IntervalCensored, ys::AbstractVector,
+        ps::AbstractVector
+    )
     return _batched_secondary(d, ys, ps)
 end
 # Truncated-only pipeline: the continuous shifted-delay secondary per record
 # (interval `nothing`), mirroring the interval-censored method.
-function _latent_batched_logpdf(d::Truncated, ys::AbstractVector,
-        ps::AbstractVector)
+function _latent_batched_logpdf(
+        d::Truncated, ys::AbstractVector,
+        ps::AbstractVector
+    )
     return _batched_secondary(d, ys, ps)
 end
 function _batched_secondary(d, ys::AbstractVector, ps::AbstractVector)
     meta = _unwrap_primary_censored(d)
     return _batched_pipeline_logpdf(
         meta.interval, meta.delay, meta.primary_event, meta.method,
-        meta.lower, meta.upper, meta.logZ, ys, ps)
+        meta.lower, meta.upper, meta.logZ, ys, ps
+    )
 end
 
 # Regular-width interval: one vectorised pass. The interval `[lo, hi)` containing
@@ -298,8 +326,10 @@ end
 # Infeasible records (`hi <= lo`) or float underflow (`mass <= 0`) return `-Inf`
 # while keeping `max(mass, tiny)` finite inside the unselected `ifelse` branch
 # so AD gradients remain finite.
-function _batched_pipeline_logpdf(width::Real, delay, pe, method,
-        lower, upper, logZ, ys, ps)
+function _batched_pipeline_logpdf(
+        width::Real, delay, pe, method,
+        lower, upper, logZ, ys, ps
+    )
     los = floor_to_interval.(ys, width)
     his = los .+ width
     min_d = minimum(delay)
@@ -309,19 +339,24 @@ function _batched_pipeline_logpdf(width::Real, delay, pe, method,
     mass = _delay_cdf.(Ref(delay), hi) .- _delay_cdf.(Ref(delay), lo)
     tiny = floatmin(float(promote_type(eltype(ys), typeof(width))))
     logterms = @. ifelse(
-        (hi > lo) & (mass > zero(mass)), log(max(mass, tiny)), oftype(mass, -Inf))
+        (hi > lo) & (mass > zero(mass)), log(max(mass, tiny)), oftype(mass, -Inf)
+    )
     lz = _logZ_or_zero(logZ, zero(eltype(logterms)))
     return sum(logterms) - length(ys) * lz
 end
 
 # Arbitrary boundaries or a continuous (no-interval) window: score each record via
 # the scalar secondary conditional and sum.
-function _batched_pipeline_logpdf(interval, delay, pe, method,
-        lower, upper, logZ, ys, ps)
+function _batched_pipeline_logpdf(
+        interval, delay, pe, method,
+        lower, upper, logZ, ys, ps
+    )
     return sum(
         _secondary_logpdf(
             interval,
             _SecondaryConditional(delay, pe, method, lower, upper, interval, ps[i], logZ),
-            ys[i])
-    for i in eachindex(ys, ps))
+            ys[i]
+        )
+            for i in eachindex(ys, ps)
+    )
 end

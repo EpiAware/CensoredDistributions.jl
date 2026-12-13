@@ -73,9 +73,9 @@ window_length = 7
 scenarios_df = @chain DataFrame(
     name = [
         "Decline 10%", "Decline 5%",
-        "Steady", "Growth 5%", "Growth 10%"
+        "Steady", "Growth 5%", "Growth 10%",
     ],
-    r = [-0.10, -0.05, 0.0, 0.05, 0.10],
+    r = [-0.1, -0.05, 0.0, 0.05, 0.1],
     color = [:darkgreen, :lightgreen, :blue, :orange, :red]
 ) begin
     @transform :window = window_length
@@ -101,11 +101,13 @@ md"""
 x_primary = range(0, window_length, length = 100)
 
 primary_pdf_df = vcat(
-    [DataFrame(
-         x = x_primary,
-         pdf = pdf.(row.primary_event, x_primary),
-         scenario = "$(row.name) (r=$(row.r))"
-     ) for row in eachrow(scenarios_df)]...,
+    [
+        DataFrame(
+            x = x_primary,
+            pdf = pdf.(row.primary_event, x_primary),
+            scenario = "$(row.name) (r=$(row.r))"
+        ) for row in eachrow(scenarios_df)
+    ]...,
     DataFrame(
         x = x_primary,
         pdf = pdf.(Uniform(0.0, window_length), x_primary),
@@ -115,15 +117,17 @@ primary_pdf_df = vcat(
 
 fig_primary_events = draw(
     data(primary_pdf_df) *
-    mapping(
+        mapping(
         :x => "Days before observation end",
         :pdf => "Probability density",
         color = :scenario => "Scenario"
     ) *
-    visual(Lines, linewidth = 3);
+        visual(Lines, linewidth = 3);
     figure = (size = (700, 400),),
-    axis = (title = "Primary Event Timing: " *
-                    "ExponentiallyTilted vs Uniform",)
+    axis = (
+        title = "Primary Event Timing: " *
+            "ExponentiallyTilted vs Uniform",
+    )
 );
 
 md"""
@@ -151,13 +155,17 @@ n_samples = 50_000
 secondary_window = 7.0
 
 censoring_windows_df = @chain scenarios_df begin
-    vcat([DataFrame(
-              name = fill(row.name, n_samples),
-              r = fill(row.r, n_samples),
-              primary_time = rand(
-                  row.primary_event, n_samples
-              )
-          ) for row in eachrow(_)]...)
+    vcat(
+        [
+            DataFrame(
+                name = fill(row.name, n_samples),
+                r = fill(row.r, n_samples),
+                primary_time = rand(
+                    row.primary_event, n_samples
+                )
+            ) for row in eachrow(_)
+        ]...
+    )
     @transform :effective_window = secondary_window .- :primary_time
 end;
 
@@ -175,31 +183,37 @@ md"""
 ## AoG's density() analysis returns a 2D grid that visual(Lines)
 ## can't render, so compute the KDE per scenario up-front and feed
 ## the resulting (x, density) curves into a standard AoG pipeline.
-effective_windows_kde_df = vcat([begin
-                                     sub = filter(
-                                         :name => ==(scen),
-                                         censoring_windows_df
-                                     )
-                                     k = kde(sub.effective_window)
-                                     DataFrame(
-                                         x = collect(k.x),
-                                         density = k.density,
-                                         name = scen
-                                     )
-                                 end
-                                 for scen in scenarios_df.name]...)
+effective_windows_kde_df = vcat(
+    [
+        begin
+            sub = filter(
+                :name => ==(scen),
+                censoring_windows_df
+            )
+            k = kde(sub.effective_window)
+            DataFrame(
+                x = collect(k.x),
+                density = k.density,
+                name = scen
+            )
+        end
+            for scen in scenarios_df.name
+    ]...
+)
 
 fig_effective_windows = draw(
     data(effective_windows_kde_df) *
-    mapping(
+        mapping(
         :x => "Effective censoring window (days)",
         :density => "Density",
         color = :name => "Scenario"
     ) *
-    visual(Lines, linewidth = 2);
+        visual(Lines, linewidth = 2);
     figure = (size = (700, 400),),
-    axis = (title = "Distribution of Effective " *
-                    "Censoring Windows by Epidemic Phase",)
+    axis = (
+        title = "Distribution of Effective " *
+            "Censoring Windows by Epidemic Phase",
+    )
 );
 
 md"""
@@ -240,21 +254,23 @@ delay_pdf_df = vcat(
         pdf = pdf.(true_delay, x_delay),
         scenario = "True distribution"
     ),
-    [DataFrame(
-         x = x_delay,
-         pdf = pdf.(row.censored_dist, x_delay),
-         scenario = "$(row.name) (r=$(row.r))"
-     ) for row in eachrow(scenarios_df)]...
+    [
+        DataFrame(
+            x = x_delay,
+            pdf = pdf.(row.censored_dist, x_delay),
+            scenario = "$(row.name) (r=$(row.r))"
+        ) for row in eachrow(scenarios_df)
+    ]...
 )
 
 fig_delay_pdfs = draw(
     data(delay_pdf_df) *
-    mapping(
+        mapping(
         :x => "Delay (days)",
         :pdf => "Probability density",
         color = :scenario => "Scenario"
     ) *
-    visual(Lines, linewidth = 2);
+        visual(Lines, linewidth = 2);
     figure = (size = (700, 400),),
     axis = (title = "Observed vs True Delay Distributions",)
 );
@@ -295,26 +311,30 @@ double_cdf_df = vcat(
         cdf = cdf.(true_delay, x_delay_d),
         scenario = "True distribution"
     ),
-    [DataFrame(
-         x = x_delay_d,
-         cdf = cdf.(
-             row.double_censored_dist, x_delay_d
-         ),
-         scenario = "$(row.name) Double (r=$(row.r))"
-     ) for row in eachrow(scenarios_df)]...
+    [
+        DataFrame(
+            x = x_delay_d,
+            cdf = cdf.(
+                row.double_censored_dist, x_delay_d
+            ),
+            scenario = "$(row.name) Double (r=$(row.r))"
+        ) for row in eachrow(scenarios_df)
+    ]...
 )
 
 fig_double_cdfs = draw(
     data(double_cdf_df) *
-    mapping(
+        mapping(
         :x => "Delay (days)",
         :cdf => "Cumulative probability",
         color = :scenario => "Scenario"
     ) *
-    visual(Lines, linewidth = 2);
+        visual(Lines, linewidth = 2);
     figure = (size = (700, 400),),
-    axis = (title = "Double vs Single Interval " *
-                    "Censored Distributions",)
+    axis = (
+        title = "Double vs Single Interval " *
+            "Censored Distributions",
+    )
 );
 
 md"""

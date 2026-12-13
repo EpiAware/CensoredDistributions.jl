@@ -10,7 +10,8 @@
 
     # Convenience function approach
     convenience_dist = double_interval_censored(
-        delay_dist; primary_event = primary_event_dist)
+        delay_dist; primary_event = primary_event_dist
+    )
 
     # Test they produce same type and structure
     @test typeof(manual_dist) == typeof(convenience_dist)
@@ -27,11 +28,12 @@ end
 
     # Manual approach
     manual_dist = primary_censored(delay_dist, primary_event_dist) |>
-                  d -> truncated(d; upper = upper_bound)
+        d -> truncated(d; upper = upper_bound)
 
     # Convenience function approach
     convenience_dist = double_interval_censored(
-        delay_dist; primary_event = primary_event_dist, upper = upper_bound)
+        delay_dist; primary_event = primary_event_dist, upper = upper_bound
+    )
 
     # Test they produce same type
     @test typeof(manual_dist) == typeof(convenience_dist)
@@ -51,11 +53,12 @@ end
 
     # Manual approach
     manual_dist = primary_censored(delay_dist, primary_event_dist) |>
-                  d -> interval_censored(d, interval_width)
+        d -> interval_censored(d, interval_width)
 
     # Convenience function approach
     convenience_dist = double_interval_censored(
-        delay_dist; primary_event = primary_event_dist, interval = interval_width)
+        delay_dist; primary_event = primary_event_dist, interval = interval_width
+    )
 
     # Test they produce same type
     @test typeof(manual_dist) == typeof(convenience_dist)
@@ -72,12 +75,14 @@ end
 
     # Manual approach (ensuring correct order: primary -> truncation -> interval censoring)
     manual_dist = primary_censored(delay_dist, primary_event_dist) |>
-                  d -> truncated(d; upper = upper_bound) |>
-                       d -> interval_censored(d, interval_width)
+        d -> truncated(d; upper = upper_bound) |>
+        d -> interval_censored(d, interval_width)
 
     # Convenience function approach
-    convenience_dist = double_interval_censored(delay_dist;
-        primary_event = primary_event_dist, upper = upper_bound, interval = interval_width)
+    convenience_dist = double_interval_censored(
+        delay_dist;
+        primary_event = primary_event_dist, upper = upper_bound, interval = interval_width
+    )
 
     # Test they produce same type
     @test typeof(manual_dist) == typeof(convenience_dist)
@@ -94,11 +99,13 @@ end
 
     # Manual approach
     manual_dist = primary_censored(delay_dist, primary_event_dist) |>
-                  d -> truncated(d, lower_bound, upper_bound)
+        d -> truncated(d, lower_bound, upper_bound)
 
     # Convenience function approach
-    convenience_dist = double_interval_censored(delay_dist;
-        primary_event = primary_event_dist, lower = lower_bound, upper = upper_bound)
+    convenience_dist = double_interval_censored(
+        delay_dist;
+        primary_event = primary_event_dist, lower = lower_bound, upper = upper_bound
+    )
 
     # Test they produce same type and bounds
     @test typeof(manual_dist) == typeof(convenience_dist)
@@ -114,23 +121,29 @@ end
     uniform_primary = Uniform(0, 1)
 
     # Primary only -> PrimaryCensored
-    @test isa(double_interval_censored(gamma_dist; primary_event = uniform_primary),
-        CensoredDistributions.PrimaryCensored)
+    @test isa(
+        double_interval_censored(gamma_dist; primary_event = uniform_primary),
+        CensoredDistributions.PrimaryCensored
+    )
 
     # Primary + truncation -> Truncated{PrimaryCensored}
     @test isa(
         double_interval_censored(gamma_dist; primary_event = uniform_primary, upper = 5),
-        Truncated)
+        Truncated
+    )
 
     # Primary + interval censoring -> IntervalCensored{PrimaryCensored}
     @test isa(
         double_interval_censored(
-            gamma_dist; primary_event = uniform_primary, interval = 0.5),
-        CensoredDistributions.IntervalCensored)
+            gamma_dist; primary_event = uniform_primary, interval = 0.5
+        ),
+        CensoredDistributions.IntervalCensored
+    )
 
     # Full pipeline -> IntervalCensored{Truncated{PrimaryCensored}}
     full_dist = double_interval_censored(
-        gamma_dist; primary_event = uniform_primary, upper = 5, interval = 0.5)
+        gamma_dist; primary_event = uniform_primary, upper = 5, interval = 0.5
+    )
     @test isa(full_dist, CensoredDistributions.IntervalCensored)
 end
 
@@ -142,8 +155,10 @@ end
     uniform_primary = Uniform(0, 1)
 
     dist1 = double_interval_censored(gamma_dist; primary_event = uniform_primary)
-    dist2 = double_interval_censored(gamma_dist; primary_event = uniform_primary,
-        lower = nothing, upper = nothing, interval = nothing)
+    dist2 = double_interval_censored(
+        gamma_dist; primary_event = uniform_primary,
+        lower = nothing, upper = nothing, interval = nothing
+    )
 
     @test typeof(dist1) == typeof(dist2)
     @test params(dist1) == params(dist2)
@@ -166,8 +181,8 @@ end
     @test logpdf(d, -100.0) == -Inf  # Large negative value
 
     # Test extreme input values
-    @test logpdf(d, 1e-15) ≠ NaN  # Very small positive value
-    @test logpdf(d, 1e15) ≠ NaN   # Very large value
+    @test logpdf(d, 1.0e-15) ≠ NaN  # Very small positive value
+    @test logpdf(d, 1.0e15) ≠ NaN   # Very large value
 
     # Test values in support
     test_values = [0.1, 0.5, 1.0, 2.0, 5.0]
@@ -194,8 +209,10 @@ end
     primary_event_dist = Uniform(0, 1)
     upper_bound = 10.0
 
-    d = double_interval_censored(delay_dist;
-        primary_event = primary_event_dist, upper = upper_bound)
+    d = double_interval_censored(
+        delay_dist;
+        primary_event = primary_event_dist, upper = upper_bound
+    )
 
     # This should be a Truncated{PrimaryCensored}
     @test d isa Truncated
@@ -223,7 +240,7 @@ end
     end
 
     # Test extreme values
-    @test logpdf(d, 1e-10) ≠ NaN  # Very small positive
+    @test logpdf(d, 1.0e-10) ≠ NaN  # Very small positive
     @test logpdf(d, 100.0) == -Inf  # Well above truncation
 end
 
@@ -235,8 +252,10 @@ end
     primary_event_dist = Uniform(0, 1)
     interval_width = 0.5
 
-    d = double_interval_censored(delay_dist;
-        primary_event = primary_event_dist, interval = interval_width)
+    d = double_interval_censored(
+        delay_dist;
+        primary_event = primary_event_dist, interval = interval_width
+    )
 
     # This should be IntervalCensored{PrimaryCensored}
     @test d isa CensoredDistributions.IntervalCensored
@@ -261,8 +280,8 @@ end
     end
 
     # Test extreme values
-    @test logpdf(d, 1e10) ≠ NaN   # Very large value
-    @test logpdf(d, 1e-15) ≠ NaN  # Very small positive value
+    @test logpdf(d, 1.0e10) ≠ NaN   # Very large value
+    @test logpdf(d, 1.0e-15) ≠ NaN  # Very small positive value
 end
 
 @testitem "Test DoubleIntervalCensored logpdf edge cases - full pipeline" begin
@@ -275,10 +294,12 @@ end
     upper_bound = 8.0
     interval_width = 0.25
 
-    d = double_interval_censored(delay_dist;
+    d = double_interval_censored(
+        delay_dist;
         primary_event = primary_event_dist,
         lower = lower_bound, upper = upper_bound,
-        interval = interval_width)
+        interval = interval_width
+    )
 
     # This should be IntervalCensored{Truncated{PrimaryCensored}}
     @test d isa CensoredDistributions.IntervalCensored
@@ -311,13 +332,13 @@ end
 
     # Test consistency with manual construction
     manual_d = primary_censored(delay_dist, primary_event_dist) |>
-               d_temp -> truncated(d_temp, lower_bound, upper_bound) |>
-                         d_temp2 -> interval_censored(d_temp2, interval_width)
+        d_temp -> truncated(d_temp, lower_bound, upper_bound) |>
+        d_temp2 -> interval_censored(d_temp2, interval_width)
 
     # Should give same logpdf values
     test_vals = [1.0, 2.5, 4.0, 6.25, 8.0]
     for x in test_vals
-        @test logpdf(d, x) ≈ logpdf(manual_d, x) rtol=1e-12
+        @test logpdf(d, x) ≈ logpdf(manual_d, x) rtol = 1.0e-12
     end
 end
 
@@ -368,10 +389,10 @@ end
         d1 = double_interval_censored(base_dist; primary_event = primary)
 
         # Configuration 2: Primary + very large truncation (should be similar to d1)
-        d2 = double_interval_censored(base_dist; primary_event = primary, upper = 1e6)
+        d2 = double_interval_censored(base_dist; primary_event = primary, upper = 1.0e6)
 
         # Configuration 3: Primary + very fine interval censoring (should approximate d1)
-        d3 = double_interval_censored(base_dist; primary_event = primary, interval = 1e-6)
+        d3 = double_interval_censored(base_dist; primary_event = primary, interval = 1.0e-6)
 
         @testset "Config 1 vs Config 2 (large truncation)" begin
             # Check that they give similar results for values well within support
@@ -386,7 +407,7 @@ end
 
                 # d1 and d2 should be very similar (large upper bound shouldn't matter)
                 if isfinite(logpdf1) && isfinite(logpdf2)
-                    @test logpdf1 ≈ logpdf2 rtol=1e-10
+                    @test logpdf1 ≈ logpdf2 rtol = 1.0e-10
                 end
             end
         end
@@ -421,14 +442,16 @@ end
     using Distributions
 
     # Test with edge case parameters that might cause numerical issues
-    problematic_dist = truncated(Exponential(1e-10), 0.0, 2e-10)  # Very narrow support
-    tiny_primary = Uniform(0, 1e-12)  # Very small primary event window
+    problematic_dist = truncated(Exponential(1.0e-10), 0.0, 2.0e-10)  # Very narrow support
+    tiny_primary = Uniform(0, 1.0e-12)  # Very small primary event window
 
-    d = double_interval_censored(problematic_dist;
-        primary_event = tiny_primary, interval = 1e-15)
+    d = double_interval_censored(
+        problematic_dist;
+        primary_event = tiny_primary, interval = 1.0e-15
+    )
 
     # These should not throw errors, even if they might return -Inf
-    problematic_vals = [0.0, 1e-15, -1e-15, 1e-12, -1e-12]
+    problematic_vals = [0.0, 1.0e-15, -1.0e-15, 1.0e-12, -1.0e-12]
     for x in problematic_vals
         logpdf_val = logpdf(d, x)
         @test logpdf_val ≠ NaN  # Should never be NaN
@@ -436,15 +459,17 @@ end
     end
 
     # Test with mismatched scales
-    large_dist = Exponential(1e-3)  # Small rate, large scale distribution
-    small_primary = Uniform(0, 1e-6)  # Very small primary event
-    large_interval = 1e4  # Large interval
+    large_dist = Exponential(1.0e-3)  # Small rate, large scale distribution
+    small_primary = Uniform(0, 1.0e-6)  # Very small primary event
+    large_interval = 1.0e4  # Large interval
 
-    d_mismatch = double_interval_censored(large_dist;
-        primary_event = small_primary, interval = large_interval)
+    d_mismatch = double_interval_censored(
+        large_dist;
+        primary_event = small_primary, interval = large_interval
+    )
 
     # Should handle scale mismatches gracefully
-    mixed_vals = [0.0, 1e3, 1e6, 1e9]
+    mixed_vals = [0.0, 1.0e3, 1.0e6, 1.0e9]
     for x in mixed_vals
         logpdf_val = logpdf(d_mismatch, x)
         @test logpdf_val ≠ NaN
@@ -476,8 +501,10 @@ end
     delay_dist = Gamma(2.0, 1.5)
     primary_event = ExponentiallyTilted(0.0, 1.5, -0.8)  # Decay scenario
 
-    d2 = double_interval_censored(delay_dist;
-        primary_event = primary_event, upper = 8.0)
+    d2 = double_interval_censored(
+        delay_dist;
+        primary_event = primary_event, upper = 8.0
+    )
 
     @test typeof(d2) <: Distributions.Truncated
     @test maximum(d2) == 8.0
@@ -516,13 +543,13 @@ end
     d = double_interval_censored(Gamma(2.0, 1.0); upper = 10.0)
 
     # Test boundary cases (numerical optimization tolerance)
-    @test quantile(d, 0.0) ≈ 0.0 atol=1e-3
-    @test quantile(d, 1.0) ≈ 10.0 atol=1e-1
+    @test quantile(d, 0.0) ≈ 0.0 atol = 1.0e-3
+    @test quantile(d, 1.0) ≈ 10.0 atol = 1.0e-1
 
     # Test quantile within bounds
     q50 = quantile(d, 0.5)
     @test 0.0 ≤ q50 ≤ 10.0
-    @test cdf(d, q50) ≈ 0.5 rtol=1e-4
+    @test cdf(d, q50) ≈ 0.5 rtol = 1.0e-4
 end
 
 @testitem "Test quantile with interval censoring" begin
@@ -561,19 +588,25 @@ end
     # delay parameters arrive as runtime values (as in a Turing model). The
     # default resolves to a concrete `AnalyticalSolver` via dispatch, with no
     # reliance on constant-folding through the nested keyword call chain.
-    build(shape,
+    build(
+        shape,
         scale,
-        nmax) = double_interval_censored(
-        Gamma(shape, scale); interval = 1.0, upper = float(nmax))
+        nmax
+    ) = double_interval_censored(
+        Gamma(shape, scale); interval = 1.0, upper = float(nmax)
+    )
     rt = only(Base.return_types(build, Tuple{Float64, Float64, Int}))
     @test isconcretetype(rt)
 
     # Passing a concrete solver method object is also concrete.
-    build_num(shape,
+    build_num(
+        shape,
         scale,
-        nmax) = double_interval_censored(
+        nmax
+    ) = double_interval_censored(
         Gamma(shape, scale); interval = 1.0, upper = float(nmax),
-        method = NumericSolver())
+        method = NumericSolver()
+    )
     rt_num = only(Base.return_types(build_num, Tuple{Float64, Float64, Int}))
     @test isconcretetype(rt_num)
 

@@ -2,8 +2,9 @@
 # the parameter-level marginal==latent equivalence over a trapezoidal integral;
 # the backend matrix covers the scalar conditional gradient in `test/ADFixtures`.
 
-@testitem "latent joint logpdf is ForwardDiff-safe in the parameters" tags=[
-    :ad, :forwarddiff] begin
+@testitem "latent joint logpdf is ForwardDiff-safe in the parameters" tags = [
+    :ad, :forwarddiff,
+] begin
     using CensoredDistributions, Distributions
     using ForwardDiff: gradient
 
@@ -27,11 +28,12 @@
     gl = gradient(latent_int_logpdf, θ)
     @test all(isfinite, gm)
     @test all(isfinite, gl)
-    @test isapprox(gm, gl; rtol = 1e-3)
+    @test isapprox(gm, gl; rtol = 1.0e-3)
 end
 
-@testitem "interval-of-latent conditional gradient is finite at a zero delay" tags=[
-    :ad, :forwarddiff] begin
+@testitem "interval-of-latent conditional gradient is finite at a zero delay" tags = [
+    :ad, :forwarddiff,
+] begin
     using CensoredDistributions, Distributions
     using ForwardDiff: gradient
 
@@ -39,8 +41,12 @@ end
     # where `cdf(LogNormal, 0)` is 0 but the naive derivative is `0 * Inf = NaN`;
     # guarding the boundary keeps the gradient finite for the fit.
     function zero_delay_logpdf(θ; p = 0.5)
-        ld = latent(double_interval_censored(LogNormal(θ[1], θ[2]);
-            primary_event = Uniform(0, 3), upper = 12, interval = 1))
+        ld = latent(
+            double_interval_censored(
+                LogNormal(θ[1], θ[2]);
+                primary_event = Uniform(0, 3), upper = 12, interval = 1
+            )
+        )
         return logpdf(ld, 0.0; primary = p)
     end
 
@@ -50,23 +56,29 @@ end
     @test all(isfinite, g)
 end
 
-@testitem "Gamma latent and PrimaryConditional gradients are ForwardDiff-safe" tags=[
-    :ad, :forwarddiff] begin
+@testitem "Gamma latent and PrimaryConditional gradients are ForwardDiff-safe" tags = [
+    :ad, :forwarddiff,
+] begin
     using CensoredDistributions, Distributions
     using ForwardDiff: gradient
 
     # Bare PrimaryConditional CDF / logcdf / ccdf / logccdf route through *_ad_safe.
     g_bare = gradient([2.0, 1.5]) do θ
         sc = PrimaryConditional(
-            primary_censored(Gamma(θ[1], θ[2]), Uniform(0, 1)), 0.3)
+            primary_censored(Gamma(θ[1], θ[2]), Uniform(0, 1)), 0.3
+        )
         return cdf(sc, 3.0) + logcdf(sc, 3.0) + ccdf(sc, 3.0) + logccdf(sc, 3.0)
     end
     @test all(isfinite, g_bare)
 
     # Interval-of-latent Gamma gradient wrt (shape, scale, primaries).
     g_batch = gradient([2.0, 1.5, 0.2, 0.4, 0.6]) do θ
-        ld = latent(double_interval_censored(Gamma(θ[1], θ[2]);
-            primary_event = Uniform(0.0, 3.0), upper = 10.0, interval = 1.0))
+        ld = latent(
+            double_interval_censored(
+                Gamma(θ[1], θ[2]);
+                primary_event = Uniform(0.0, 3.0), upper = 10.0, interval = 1.0
+            )
+        )
         return logpdf(ld, [0.0, 2.0, 3.0]; primary = θ[3:5])
     end
     @test all(isfinite, g_batch)

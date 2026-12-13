@@ -50,14 +50,19 @@ their realised primaries `ps` (equal length); users build it through the public
 `PrimaryConditional` constructor, not directly.
 """
 struct _BatchedPrimaryConditional{DS <: AbstractVector, PS <: AbstractVector} <:
-       Distribution{Multivariate, Continuous}
+    Distribution{Multivariate, Continuous}
     dists::DS
     ps::PS
-    function _BatchedPrimaryConditional(dists::AbstractVector,
-            ps::AbstractVector)
-        length(dists) == length(ps) || throw(DimensionMismatch(
-            "dists and ps must have equal length; got $(length(dists)) and " *
-            "$(length(ps))"))
+    function _BatchedPrimaryConditional(
+            dists::AbstractVector,
+            ps::AbstractVector
+        )
+        length(dists) == length(ps) || throw(
+            DimensionMismatch(
+                "dists and ps must have equal length; got $(length(dists)) and " *
+                    "$(length(ps))"
+            )
+        )
         return new{typeof(dists), typeof(ps)}(dists, ps)
     end
 end
@@ -95,8 +100,10 @@ Base.eltype(::Type{<:_BatchedPrimaryConditional}) = Float64
 # of its own primary-conditional secondary.
 function insupport(d::_BatchedPrimaryConditional, ys::AbstractVector)
     length(ys) == length(d.dists) || return false
-    return all(insupport(_conditional(d.dists[i], d.ps[i]), ys[i])
-    for i in eachindex(d.dists, ys))
+    return all(
+        insupport(_conditional(d.dists[i], d.ps[i]), ys[i])
+            for i in eachindex(d.dists, ys)
+    )
 end
 
 @doc "
@@ -106,12 +113,16 @@ Summed log density of a vector of observed delays under a batched
 the per-record conditional (secondary truncated below by the primary).
 "
 function logpdf(d::_BatchedPrimaryConditional, ys::AbstractVector)
-    length(ys) == length(d.dists) || throw(DimensionMismatch(
-        "ys and dists must have equal length; got $(length(ys)) and " *
-        "$(length(d.dists))"))
+    length(ys) == length(d.dists) || throw(
+        DimensionMismatch(
+            "ys and dists must have equal length; got $(length(ys)) and " *
+                "$(length(d.dists))"
+        )
+    )
     return sum(
         logpdf(_conditional(d.dists[i], d.ps[i]), ys[i])
-        for i in eachindex(d.dists, ys); init = zero(eltype(d.ps)))
+            for i in eachindex(d.dists, ys); init = zero(eltype(d.ps))
+    )
 end
 
 @doc "
@@ -119,6 +130,8 @@ end
 Draw one observed delay per record from its primary-conditional secondary.
 "
 function Base.rand(rng::AbstractRNG, d::_BatchedPrimaryConditional)
-    return [rand(rng, _conditional(d.dists[i], d.ps[i]))
-            for i in eachindex(d.dists)]
+    return [
+        rand(rng, _conditional(d.dists[i], d.ps[i]))
+            for i in eachindex(d.dists)
+    ]
 end

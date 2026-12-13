@@ -67,12 +67,15 @@ _conditional(d::PrimaryCensored, p) = _ShiftedDelayCore(d.dist, p)
 # `IntervalCensored`/`Truncated` and `PrimaryCensored` methods are more specific,
 # so only genuinely-unsupported distributions reach this.
 function _conditional(d, p)
-    throw(ArgumentError(
-        "conditioning a latent observation on its primary event is not defined " *
-        "for $(typeof(d)); supported inner distributions are PrimaryCensored, " *
-        "IntervalCensored, Truncated (and their combinations). A wrapper that " *
-        "changes the delay density has no defined primary-conditional — use the " *
-        "marginal form or unwrap it."))
+    throw(
+        ArgumentError(
+            "conditioning a latent observation on its primary event is not defined " *
+                "for $(typeof(d)); supported inner distributions are PrimaryCensored, " *
+                "IntervalCensored, Truncated (and their combinations). A wrapper that " *
+                "changes the delay density has no defined primary-conditional — use the " *
+                "marginal form or unwrap it."
+        )
+    )
 end
 
 """

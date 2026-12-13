@@ -39,10 +39,12 @@ The quantile value after optimization and post-processing.
 This function is designed to maintain type stability when the initial guess
 function and post-processing function are type-stable.
 "
-function _quantile_optimization(d, p::Real;
+function _quantile_optimization(
+        d, p::Real;
         initial_guess_fn = nothing,
         result_postprocess_fn = identity,
-        check_nan::Bool = false)
+        check_nan::Bool = false
+    )
     # Handle NaN input if requested
     if check_nan && isnan(p)
         throw(ArgumentError("p must be in [0, 1], got NaN"))
@@ -68,7 +70,7 @@ function _quantile_optimization(d, p::Real;
             min_d = minimum(d)
             max_d = maximum(d)
 
-            penalty = 1e10
+            penalty = 1.0e10
             if q_val < min_d && isfinite(min_d)
                 penalty += (q_val - min_d)^2
             elseif q_val > max_d && isfinite(max_d)
@@ -85,7 +87,7 @@ function _quantile_optimization(d, p::Real;
     # Compute initial guess
     if initial_guess_fn === nothing
         # Default: use quantile of underlying distribution
-        underlying_quantile = float(quantile(get_dist(d), p))
+        underlying_quantile = _initial_quantile(get_dist(d), p)
         x0 = [underlying_quantile]
     else
         x0 = initial_guess_fn(d, p)
@@ -95,8 +97,10 @@ function _quantile_optimization(d, p::Real;
     optfun = OptimizationFunction(objective)
     prob = OptimizationProblem(optfun, x0, nothing)
 
-    sol = solve(prob, NelderMead();
-        reltol = 1e-8, abstol = 1e-8, maxiters = 10000)
+    sol = solve(
+        prob, NelderMead();
+        reltol = 1.0e-8, abstol = 1.0e-8, maxiters = 10000
+    )
 
     # Check convergence
     if sol.retcode == ReturnCode.Success || sol.retcode == ReturnCode.Default

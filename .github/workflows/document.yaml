@@ -1,3 +1,4 @@
+# MANAGED by EpiAwarePackageTools.scaffold — do not edit by hand.
 name: Documenter
 
 on:
@@ -16,9 +17,18 @@ concurrency:
 
 jobs:
   Documenter:
+    # The reusable's nested `Documenter` job requests these scopes, so the
+    # caller must grant them or the run fails on a repo whose default
+    # workflow permissions are read-only.
+    permissions:
+      contents: write
+      statuses: write
+      pull-requests: write
+      issues: write
     uses: EpiAware/.github/.github/workflows/documentation.yml@25424fb7f3b6bec94209bab86a42971bd01621ea
     # Case-study docs run MCMC sampling, so the org default of 45 minutes is
     # too tight; run 30292089587 was killed at 45.5 minutes.
     with:
       timeout_minutes: 90
-    secrets: inherit  # pragma: allowlist secret
+    secrets:
+      DOCUMENTER_KEY: ${{ secrets.DOCUMENTER_KEY }}

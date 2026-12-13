@@ -8,29 +8,31 @@ Supports both:
 - Arbitrary intervals: custom interval boundaries
 
 "
-struct IntervalCensored{D <: UnivariateDistribution, T} <:
-       UnivariateDistribution{ValueSupport}
+struct IntervalCensored{D, T} <:
+    UnivariateDistribution{ValueSupport}
     "The underlying continuous distribution"
     dist::D
     "Either a scalar (regular intervals) or vector (boundaries for arbitrary intervals)"
     boundaries::T
 
     function IntervalCensored(dist::D, interval::Real) where {D}
+        _check_dist(dist, "dist")
         interval > 0 || throw(ArgumentError("Interval width must be positive"))
-        new{D, typeof(interval)}(dist, interval)
+        return new{D, typeof(interval)}(dist, interval)
     end
 
     function IntervalCensored(dist::D, boundaries::AbstractVector{<:Real}) where {D}
+        _check_dist(dist, "dist")
         length(boundaries) >= 2 ||
             throw(ArgumentError("Must provide at least 2 interval boundaries"))
         issorted(boundaries) ||
             throw(ArgumentError("Interval boundaries must be sorted"))
         all(diff(boundaries) .> 0) ||
             throw(
-                ArgumentError("Interval boundaries must be strictly increasing")
-            )
+            ArgumentError("Interval boundaries must be strictly increasing")
+        )
 
-        new{D, typeof(boundaries)}(dist, boundaries)
+        return new{D, typeof(boundaries)}(dist, boundaries)
     end
 end
 
@@ -58,7 +60,7 @@ pdf_at_5 = pdf(d, 5.0)      # probability mass at interval containing 5
 q25 = quantile(d, 0.25)     # 25th percentile (interval boundary)
 ```
 "
-function interval_censored(dist::UnivariateDistribution, interval::Real)
+function interval_censored(dist, interval::Real)
     return IntervalCensored(dist, interval)
 end
 
@@ -84,16 +86,61 @@ q75 = quantile(age_dist, 0.75)     # 75th percentile (boundary value)
 ```
 "
 function interval_censored(
-        dist::UnivariateDistribution, boundaries::AbstractVector{<:Real})
+        dist, boundaries::AbstractVector{<:Real}
+    )
     return IntervalCensored(dist, boundaries)
 end
 
-# Helper function to determine if we have regular or arbitrary intervals
+@doc raw"""
+
+Whether `d` censors to regular intervals of a fixed width.
+
+Returns `true` when `d` was built from a single interval width and `false` when
+it was built from a vector of boundaries.
+
+# Examples
+```@example
+using CensoredDistributions, Distributions
+
+d = interval_censored(Normal(5, 2), 1.0)
+CensoredDistributions.is_regular_intervals(d)
+```
+"""
 is_regular_intervals(d::IntervalCensored{D, <:Real}) where {D} = true
 is_regular_intervals(d::IntervalCensored{D, <:AbstractVector}) where {D} = false
 
-# Get interval width for regular intervals
+@doc raw"""
+
+The width of the regular intervals `d` censors to.
+
+Only defined when [`is_regular_intervals`](@ref) is `true`.
+
+# Examples
+```@example
+using CensoredDistributions, Distributions
+
+d = interval_censored(Normal(5, 2), 0.5)
+CensoredDistributions.interval_width(d)
+```
+"""
 interval_width(d::IntervalCensored{D, <:Real}) where {D} = d.boundaries
+
+@doc raw"""
+
+The interval boundaries of `d`.
+
+Returns the interval width for regular intervals and the boundary vector for
+arbitrary intervals, exactly as passed to [`interval_censored`](@ref).
+
+# Examples
+```@example
+using CensoredDistributions, Distributions
+
+d = interval_censored(Normal(40, 20), [0, 18, 65, 100])
+CensoredDistributions.boundaries(d)
+```
+"""
+boundaries(d::IntervalCensored) = d.boundaries
 
 # Floor value to interval
 function floor_to_interval(x::Real, interval::Real)
@@ -147,13 +194,16 @@ end
 # Distribution interface methods
 function params(d::IntervalCensored)
     if is_regular_intervals(d)
-        return (params(get_dist(d))..., d.boundaries)
+        return (_params(get_dist(d))..., d.boundaries)
     else
-        return (params(get_dist(d))..., d.boundaries)
+        return (_params(get_dist(d))..., d.boundaries)
     end
 end
 
-Base.eltype(::Type{<:IntervalCensored{D, T}}) where {D, T} = eltype(D)
+Base.eltype(::Type{<:IntervalCensored{D, T}}) where {D, T} = _dist_eltype(D)
+function Distributions.partype(d::IntervalCensored)
+    return promote_type(_partype(get_dist(d)), _numeric_partype(eltype(d.boundaries)))
+end
 
 function minimum(d::IntervalCensored)
     cont_min = minimum(get_dist(d))
@@ -174,7 +224,7 @@ function maximum(d::IntervalCensored)
         # Find last interval that could contain values
         idx = find_interval_index(cont_max, d.boundaries)
         return idx < length(d.boundaries) ? d.boundaries[idx] :
-               d.boundaries[end - 1]
+            d.boundaries[end - 1]
     end
 end
 
@@ -182,7 +232,7 @@ function insupport(d::IntervalCensored, x::Real)
     # For interval-censored distributions, support is continuous within the
     # underlying distribution. The PDF is non-zero for any x where the underlying
     # distribution has support
-    return insupport(get_dist(d), x)
+    return _insupport(get_dist(d), x)
 end
 
 #### Probability functions
@@ -207,10 +257,11 @@ function pdf(d::IntervalCensored, x::Real)
     # `cdf_ad_safe` routes `Gamma` through `_gamma_cdf` so the boundary
     # CDF stays differentiable; stock `cdf(Gamma, x)` hits `gamma_inc`,
     # which no AD backend can push `Dual`/tracked numbers through (#257).
-    cdf_lower = lower <= dist_min ? 0.0 : cdf_ad_safe(get_dist(d), lower)
+    z = zero(_partype(get_dist(d)))
+    cdf_lower = lower <= dist_min ? z : _cdf_ad_safe(get_dist(d), lower)
 
     # For upper bound at or above distribution maximum, CDF is 1
-    cdf_upper = upper >= dist_max ? 1.0 : cdf_ad_safe(get_dist(d), upper)
+    cdf_upper = upper >= dist_max ? z + one(z) : _cdf_ad_safe(get_dist(d), upper)
 
     return max(cdf_upper - cdf_lower, zero(cdf_upper))
 end
@@ -291,14 +342,14 @@ function _compute_boundary_cdfs(d::IntervalCensored, boundaries::AbstractVector)
     dist = get_dist(d)
     dist_min = minimum(dist)
     dist_max = maximum(dist)
-    z = zero(Distributions.partype(dist))
+    z = zero(_partype(dist))
     return map(boundaries) do b
         if b <= dist_min
             z
         elseif b >= dist_max
             z + one(z)
         else
-            cdf_ad_safe(dist, b)
+            _cdf_ad_safe(dist, b)
         end
     end
 end
@@ -313,7 +364,8 @@ Uses the same boundary case handling as the scalar method.
 """
 function _compute_pdfs_with_cache(
         d::IntervalCensored, x::AbstractVector{<:Real},
-        boundaries::AbstractVector, cdf_values::AbstractVector)
+        boundaries::AbstractVector, cdf_values::AbstractVector
+    )
     # Get distribution bounds once for boundary case handling
     dist_min = minimum(get_dist(d))
     dist_max = maximum(get_dist(d))
@@ -328,11 +380,11 @@ function _compute_pdfs_with_cache(
         # Handle boundary cases for distributions with bounded support
         # For lower bound at or below distribution minimum, CDF is 0
         cdf_lower = lower <= dist_min ? zero(promote_type(eltype(x), eltype(d))) :
-                    _lookup_boundary_cdf(boundaries, cdf_values, lower)
+            _lookup_boundary_cdf(boundaries, cdf_values, lower)
 
         # For upper bound at or above distribution maximum, CDF is 1
         cdf_upper = upper >= dist_max ? one(promote_type(eltype(x), eltype(d))) :
-                    _lookup_boundary_cdf(boundaries, cdf_values, upper)
+            _lookup_boundary_cdf(boundaries, cdf_values, upper)
 
         return max(cdf_upper - cdf_lower, zero(cdf_upper))
     end
@@ -397,7 +449,7 @@ function _interval_cdf(d::IntervalCensored, x::Real, f::Function)
 
     # Route through the AD-safe helpers so the `Gamma` path stays
     # differentiable rather than hitting `gamma_inc` directly (#257).
-    f_safe = f === logcdf ? logcdf_ad_safe : cdf_ad_safe
+    f_safe = f === logcdf ? _logcdf_ad_safe : _cdf_ad_safe
 
     if is_regular_intervals(d)
         # For regular intervals, use floor behavior from Discretised
@@ -507,9 +559,11 @@ function quantile(d::IntervalCensored, p::Real)
         end
     end
 
-    return _quantile_optimization(d, p;
+    return _quantile_optimization(
+        d, p;
         result_postprocess_fn = result_postprocess_fn,
-        check_nan = true)
+        check_nan = true
+    )
 end
 
 # Sampler method for efficient sampling

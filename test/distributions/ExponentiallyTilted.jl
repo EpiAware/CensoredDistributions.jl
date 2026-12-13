@@ -22,8 +22,8 @@
     @test d3.r == -0.5
 
     # Test with very small r (near-uniform case)
-    d4 = ExponentiallyTilted(0.0, 1.0, 1e-12)
-    @test d4.r == 1e-12
+    d4 = ExponentiallyTilted(0.0, 1.0, 1.0e-12)
+    @test d4.r == 1.0e-12
 
     # Test error cases
     @test_throws ArgumentError ExponentiallyTilted(1.0, 1.0, 1.0)  # max == min
@@ -92,12 +92,12 @@ end
     @test pdf(d_dec, 0.5) > pdf(d_dec, 0.9)
 
     # Test near-uniform case (small r)
-    d_uniform = ExponentiallyTilted(0.0, 1.0, 1e-10)
+    d_uniform = ExponentiallyTilted(0.0, 1.0, 1.0e-10)
     uniform_pdf = 1.0  # 1/(1-0)
 
-    @test abs(pdf(d_uniform, 0.1) - uniform_pdf) < 1e-8
-    @test abs(pdf(d_uniform, 0.5) - uniform_pdf) < 1e-8
-    @test abs(pdf(d_uniform, 0.9) - uniform_pdf) < 1e-8
+    @test abs(pdf(d_uniform, 0.1) - uniform_pdf) < 1.0e-8
+    @test abs(pdf(d_uniform, 0.5) - uniform_pdf) < 1.0e-8
+    @test abs(pdf(d_uniform, 0.9) - uniform_pdf) < 1.0e-8
 end
 
 @testitem "ExponentiallyTilted logPDF properties" begin
@@ -117,13 +117,13 @@ end
     # Consistency with PDF
     x_vals = [0.1, 0.5, 1.0, 1.5, 1.9]
     for x in x_vals
-        @test abs(exp(logpdf(d, x)) - pdf(d, x)) < 1e-12
+        @test abs(exp(logpdf(d, x)) - pdf(d, x)) < 1.0e-12
     end
 
     # Test near-uniform case
-    d_uniform = ExponentiallyTilted(0.0, 1.0, 1e-12)
+    d_uniform = ExponentiallyTilted(0.0, 1.0, 1.0e-12)
     expected_logpdf = -log(1.0)  # -log(max - min)
-    @test abs(logpdf(d_uniform, 0.5) - expected_logpdf) < 1e-10
+    @test abs(logpdf(d_uniform, 0.5) - expected_logpdf) < 1.0e-10
 end
 
 @testitem "ExponentiallyTilted CDF properties" begin
@@ -148,9 +148,9 @@ end
     end
 
     # Test near-uniform case
-    d_uniform = ExponentiallyTilted(0.0, 1.0, 1e-12)
-    @test abs(cdf(d_uniform, 0.5) - 0.5) < 1e-10  # Should be like uniform
-    @test abs(cdf(d_uniform, 0.25) - 0.25) < 1e-10
+    d_uniform = ExponentiallyTilted(0.0, 1.0, 1.0e-12)
+    @test abs(cdf(d_uniform, 0.5) - 0.5) < 1.0e-10  # Should be like uniform
+    @test abs(cdf(d_uniform, 0.25) - 0.25) < 1.0e-10
 end
 
 @testitem "ExponentiallyTilted logCDF properties" begin
@@ -172,7 +172,7 @@ end
     for x in x_vals
         cdf_val = cdf(d, x)
         if cdf_val > 0.0
-            @test abs(exp(logcdf(d, x)) - cdf_val) < 1e-12
+            @test abs(exp(logcdf(d, x)) - cdf_val) < 1.0e-12
         end
     end
 end
@@ -190,7 +190,7 @@ end
     p_vals = [0.1, 0.25, 0.5, 0.75, 0.9]
     for p in p_vals
         q = quantile(d, p)
-        @test abs(cdf(d, q) - p) < 1e-10
+        @test abs(cdf(d, q) - p) < 1.0e-10
     end
 
     # Test error for invalid probabilities
@@ -198,9 +198,9 @@ end
     @test_throws ArgumentError quantile(d, 1.1)
 
     # Test near-uniform case
-    d_uniform = ExponentiallyTilted(0.0, 1.0, 1e-12)
-    @test abs(quantile(d_uniform, 0.5) - 0.5) < 1e-10
-    @test abs(quantile(d_uniform, 0.25) - 0.25) < 1e-10
+    d_uniform = ExponentiallyTilted(0.0, 1.0, 1.0e-12)
+    @test abs(quantile(d_uniform, 0.5) - 0.5) < 1.0e-10
+    @test abs(quantile(d_uniform, 0.25) - 0.25) < 1.0e-10
 end
 
 @testitem "ExponentiallyTilted random number generation" begin
@@ -237,7 +237,7 @@ end
             (x, p) -> pdf(d, x),
             (minimum(d), maximum(d))
         )
-        sol = solve(prob, QuadGKJL(); reltol = 1e-8)
+        sol = solve(prob, QuadGKJL(); reltol = 1.0e-8)
         return sol.u
     end
 
@@ -246,19 +246,19 @@ end
         (0.0, 1.0, 2.0),     # Increasing, min=0
         (0.0, 1.0, -1.5),    # Decreasing, min=0
         (-1.0, 2.0, 0.8),    # Negative min
-        (0.0, 1.0, 1e-10),   # Near uniform
+        (0.0, 1.0, 1.0e-10),   # Near uniform
         (2.0, 5.0, 1.5),     # Non-zero min, positive r
         (2.0, 5.0, -1.5),    # Non-zero min, negative r
         (10.0, 20.0, 0.3),   # Large non-zero min
         (-5.0, -1.0, 2.0),   # Negative support
-        (0.5, 0.7, 5.0)     # Narrow interval, non-zero min
+        (0.5, 0.7, 5.0),     # Narrow interval, non-zero min
     ]
 
     for (min_val, max_val, r_val) in test_cases
         d = ExponentiallyTilted(min_val, max_val, r_val)
         integral = integrate_pdf(d)
         # Should integrate to 1 with high precision
-        @test abs(integral - 1.0) < 1e-10
+        @test abs(integral - 1.0) < 1.0e-10
     end
 end
 
@@ -278,12 +278,12 @@ end
     @test 0.0 <= cdf(d_neg_r, 0.5) <= 1.0
 
     # Test with very small r (should behave like uniform)
-    d_small_r = ExponentiallyTilted(0.0, 1.0, 1e-15)
+    d_small_r = ExponentiallyTilted(0.0, 1.0, 1.0e-15)
     uniform_pdf = 1.0
     uniform_cdf_mid = 0.5
 
-    @test abs(pdf(d_small_r, 0.5) - uniform_pdf) < 1e-10
-    @test abs(cdf(d_small_r, 0.5) - uniform_cdf_mid) < 1e-10
+    @test abs(pdf(d_small_r, 0.5) - uniform_pdf) < 1.0e-10
+    @test abs(cdf(d_small_r, 0.5) - uniform_cdf_mid) < 1.0e-10
 
     # Test boundary values don't cause numerical issues
     @test isfinite(pdf(d_large_r, 0.0))
@@ -307,7 +307,7 @@ end
     using Distributions
 
     # Test with various small r values
-    small_r_values = [1e-8, 1e-10, 1e-12, 1e-14]
+    small_r_values = [1.0e-8, 1.0e-10, 1.0e-12, 1.0e-14]
 
     for r in small_r_values
         d = ExponentiallyTilted(0.0, 2.0, r)
@@ -318,16 +318,16 @@ end
 
         for x in test_points
             # PDF should be approximately uniform
-            @test abs(pdf(d, x) - pdf(uniform_d, x)) < 1e-8
+            @test abs(pdf(d, x) - pdf(uniform_d, x)) < 1.0e-8
 
             # CDF should be approximately uniform
-            @test abs(cdf(d, x) - cdf(uniform_d, x)) < 1e-8
+            @test abs(cdf(d, x) - cdf(uniform_d, x)) < 1.0e-8
         end
 
         # Quantiles should be approximately uniform
         p_vals = [0.1, 0.25, 0.5, 0.75, 0.9]
         for p in p_vals
-            @test abs(quantile(d, p) - quantile(uniform_d, p)) < 1e-6
+            @test abs(quantile(d, p) - quantile(uniform_d, p)) < 1.0e-6
         end
     end
 end
@@ -336,12 +336,12 @@ end
     using Distributions
 
     # Test uniform case (r ≈ 0)
-    d_uniform = ExponentiallyTilted(0.0, 1.0, 1e-12)
-    @test abs(mean(d_uniform) - 0.5) < 1e-10
+    d_uniform = ExponentiallyTilted(0.0, 1.0, 1.0e-12)
+    @test abs(mean(d_uniform) - 0.5) < 1.0e-10
 
     # Test symmetric case
-    d_symmetric = ExponentiallyTilted(-1.0, 1.0, 1e-12)
-    @test abs(mean(d_symmetric) - 0.0) < 1e-10
+    d_symmetric = ExponentiallyTilted(-1.0, 1.0, 1.0e-12)
+    @test abs(mean(d_symmetric) - 0.0) < 1.0e-10
 
     # Test with positive r (tilted towards max)
     d_positive = ExponentiallyTilted(0.0, 1.0, 1.0)
@@ -367,15 +367,15 @@ end
     using Distributions
 
     # Test uniform case (r ≈ 0)
-    d_uniform = ExponentiallyTilted(0.0, 1.0, 1e-12)
+    d_uniform = ExponentiallyTilted(0.0, 1.0, 1.0e-12)
     expected_var_uniform = (1.0)^2 / 12  # Uniform variance formula
-    @test abs(var(d_uniform) - expected_var_uniform) < 1e-10
-    @test abs(std(d_uniform) - sqrt(expected_var_uniform)) < 1e-10
+    @test abs(var(d_uniform) - expected_var_uniform) < 1.0e-10
+    @test abs(std(d_uniform) - sqrt(expected_var_uniform)) < 1.0e-10
 
     # Test symmetric case
-    d_symmetric = ExponentiallyTilted(-1.0, 1.0, 1e-12)
+    d_symmetric = ExponentiallyTilted(-1.0, 1.0, 1.0e-12)
     expected_var_symmetric = (2.0)^2 / 12  # Uniform(−1,1) variance
-    @test abs(var(d_symmetric) - expected_var_symmetric) < 1e-10
+    @test abs(var(d_symmetric) - expected_var_symmetric) < 1.0e-10
 
     # Test with positive r (should have different variance than uniform)
     d_positive = ExponentiallyTilted(0.0, 1.0, 1.0)
@@ -384,14 +384,14 @@ end
 
     @test isfinite(var_positive) && var_positive > 0
     @test isfinite(std_positive) && std_positive > 0
-    @test abs(std_positive - sqrt(var_positive)) < 1e-12  # Consistency check
+    @test abs(std_positive - sqrt(var_positive)) < 1.0e-12  # Consistency check
 
     # Test with negative r
     d_negative = ExponentiallyTilted(0.0, 1.0, -1.0)
     var_negative = var(d_negative)
 
     @test isfinite(var_negative) && var_negative > 0
-    @test abs(var_positive - var_negative) < 1e-12  # Same magnitude r gives same variance
+    @test abs(var_positive - var_negative) < 1.0e-12  # Same magnitude r gives same variance
 
     # Test different bounds
     d_wide = ExponentiallyTilted(0.0, 10.0, 0.5)
@@ -402,12 +402,12 @@ end
     using Distributions
 
     # Test uniform case (r ≈ 0) - median should be at midpoint
-    d_uniform = ExponentiallyTilted(0.0, 1.0, 1e-12)
-    @test abs(median(d_uniform) - 0.5) < 1e-10
+    d_uniform = ExponentiallyTilted(0.0, 1.0, 1.0e-12)
+    @test abs(median(d_uniform) - 0.5) < 1.0e-10
 
     # Test symmetric case
-    d_symmetric = ExponentiallyTilted(-1.0, 1.0, 1e-12)
-    @test abs(median(d_symmetric) - 0.0) < 1e-10
+    d_symmetric = ExponentiallyTilted(-1.0, 1.0, 1.0e-12)
+    @test abs(median(d_symmetric) - 0.0) < 1.0e-10
 
     # Test with positive r (median should be > midpoint)
     d_positive = ExponentiallyTilted(0.0, 1.0, 1.0)
@@ -425,7 +425,7 @@ end
     for r in [-1.5, -0.5, 0.5, 1.5]
         d = ExponentiallyTilted(0.0, 2.0, r)
         med = median(d)
-        @test abs(cdf(d, med) - 0.5) < 1e-10
+        @test abs(cdf(d, med) - 0.5) < 1.0e-10
     end
 
     # Test different bounds
@@ -451,7 +451,7 @@ end
             (t, p) -> pdf(dist, t),
             (minimum(dist), x)
         )
-        sol = solve(prob, QuadGKJL(); reltol = 1e-10)
+        sol = solve(prob, QuadGKJL(); reltol = 1.0e-10)
         return sol.u
     end
 
@@ -461,7 +461,7 @@ end
         ExponentiallyTilted(0.0, 1.0, 1.5),
         ExponentiallyTilted(2.0, 5.0, 1.0),
         ExponentiallyTilted(-3.0, -1.0, -0.8),
-        ExponentiallyTilted(10.0, 12.0, 2.0)
+        ExponentiallyTilted(10.0, 12.0, 2.0),
     ]
 
     for d in test_dists
@@ -470,8 +470,10 @@ end
         range = hi - lo
         # Test points at 10%, 30%, 50%, 70%, 90%
         # of the support
-        test_points = [lo + frac * range
-                       for frac in [0.1, 0.3, 0.5, 0.7, 0.9]]
+        test_points = [
+            lo + frac * range
+                for frac in [0.1, 0.3, 0.5, 0.7, 0.9]
+        ]
 
         @testset "$(d.min) to $(d.max), r=$(d.r)" begin
             # Test that CDF is the integral of PDF
@@ -480,23 +482,23 @@ end
                 analytical_val = cdf(d, x)
                 @test abs(
                     numerical_val - analytical_val
-                ) < 1e-8
+                ) < 1.0e-8
             end
 
             # Test derivative relationship:
             # d/dx CDF(x) ≈ PDF(x)
-            eps = 1e-6
+            eps = 1.0e-6
             # Use middle points to avoid boundaries
             for x in test_points[2:4]
                 numerical_derivative = (
                     cdf(d, x + eps) -
-                    cdf(d, x - eps)
+                        cdf(d, x - eps)
                 ) / (2 * eps)
                 analytical_pdf = pdf(d, x)
                 @test abs(
                     numerical_derivative -
-                    analytical_pdf
-                ) < 1e-4
+                        analytical_pdf
+                ) < 1.0e-4
             end
         end
     end
@@ -522,7 +524,7 @@ end
         (2.0, 5.0, 1.0),     # Non-zero min, positive r
         (2.0, 5.0, -1.0),    # Non-zero min, negative r
         (10.0, 12.0, 0.5),   # Large non-zero min
-        (-3.0, -1.0, 1.5)   # Negative support
+        (-3.0, -1.0, 1.5),   # Negative support
     ]
 
     n_samples = 15000  # Large sample size for stability
@@ -549,7 +551,7 @@ end
             # Allow larger tolerance for extreme quantiles
             tolerance = p in [0.1, 0.9] ? 0.05 : 0.03
             relative_error = abs(analytical_quantile - empirical_quantile) /
-                             (max_val - min_val)
+                (max_val - min_val)
             @test relative_error < tolerance
         end
 
@@ -631,7 +633,7 @@ end
     n_samples = 10000
 
     # Test edge case: very small positive r (should behave like uniform)
-    d_small_r = ExponentiallyTilted(0.0, 1.0, 1e-12)
+    d_small_r = ExponentiallyTilted(0.0, 1.0, 1.0e-12)
     samples_small_r = [rand(d_small_r) for _ in 1:n_samples]
 
     # Should behave like Uniform(0, 1) - use implemented methods for comparison

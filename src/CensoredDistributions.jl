@@ -2,23 +2,23 @@ module CensoredDistributions
 
 # Non-submodule imports
 using DocStringExtensions: @template, DOCSTRING, EXPORTS, IMPORTS, TYPEDEF, TYPEDFIELDS,
-                           TYPEDSIGNATURES
+    TYPEDSIGNATURES
 using Random: AbstractRNG, default_rng, Xoshiro
 
 # Explicit imports approach for issue #121
 # Import functions that we extend (for method extension)
 import Distributions: params, insupport, pdf, logpdf, cdf, logcdf,
-                      ccdf, logccdf, quantile, mean, var, std, median, sampler,
-                      loglikelihood
+    ccdf, logccdf, quantile, mean, var, std, median, sampler,
+    loglikelihood
 # Import from Base for functions we extend that are re-exported by Distributions
 import Base: minimum, maximum
 # Use explicit using for types, constructors, and utility functions (no method extension)
-using Distributions: Distributions, UnivariateDistribution, Distribution,
-                     Continuous, Multivariate, ValueSupport, Truncated, Product,
-                     Censored, truncated,
-                     product_distribution, Exponential, Gamma, LogNormal, Uniform,
-                     Weibull, Normal, shape, scale, meanlogx, stdlogx,
-                     _in_closed_interval
+using Distributions: Distributions, Distribution, UnivariateDistribution,
+    Continuous, Multivariate,
+    ValueSupport, Truncated, Product, Censored, truncated,
+    product_distribution, Exponential, Gamma, LogNormal, Uniform,
+    Weibull, Normal, shape, scale, meanlogx, stdlogx,
+    _in_closed_interval
 
 using PrecompileTools: @setup_workload, @compile_workload
 
@@ -33,7 +33,7 @@ using SpecialFunctions: gamma
 # directly by the analytical Weibull/Gamma path, the same as the sibling
 # ConvolvedDistributions.jl.
 using EpiAwareADTools: _gamma_cdf, cdf_ad_safe, logcdf_ad_safe,
-                       ccdf_ad_safe, logccdf_ad_safe
+    ccdf_ad_safe, logccdf_ad_safe
 
 import FastGaussQuadrature  # provides Gauss-Legendre nodes for the default solver
 
@@ -71,6 +71,8 @@ include("integration/integration.jl")
 
 include("interface.jl")
 
+include("utils/duck_typing.jl")
+
 include("censoring/primarycensored_cdf.jl")
 include("censoring/PrimaryCensored.jl")
 include("censoring/IntervalCensored.jl")
@@ -104,7 +106,7 @@ end
         Gamma(2.0, 1.5),
         LogNormal(1.5, 0.75),
         Weibull(2.0, 1.5),
-        Exponential(1.5)
+        Exponential(1.5),
     )
     primary = Uniform(0.0, 1.0)
     x = 2.5
@@ -114,7 +116,8 @@ end
             for method in (AnalyticalSolver(), NumericSolver())
                 dic = double_interval_censored(
                     d; primary_event = primary, upper = 10.0,
-                    interval = 1.0, method = method)
+                    interval = 1.0, method = method
+                )
                 cdf(dic, x)
                 logcdf(dic, x)
                 pdf(dic, x)

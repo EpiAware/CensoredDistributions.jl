@@ -112,9 +112,12 @@ function _rand_latent(rng::AbstractRNG, meta)
                 return (primary = p, observed = _floor_observed(meta.interval, total))
             end
         end
-        throw(ErrorException(
-            "could not draw an in-bounds latent observation after 10000 tries; " *
-            "the truncation or interval bounds may be inconsistent with the support"))
+        throw(
+            ErrorException(
+                "could not draw an in-bounds latent observation after 10000 tries; " *
+                    "the truncation or interval bounds may be inconsistent with the support"
+            )
+        )
     end
     p = rand(rng, meta.primary_event)
     total = p + rand(rng, meta.delay)
@@ -137,8 +140,9 @@ end
 # Continuous}, ::Int)`: `Latent` is more specific in the distribution argument
 # but `Int` ties on the count, so spell out the `Int` method explicitly.
 function Base.rand(rng::AbstractRNG, d::Latent, n::Int)
-    invoke(
-        rand, Tuple{AbstractRNG, Latent, Integer}, rng, d, n)
+    return invoke(
+        rand, Tuple{AbstractRNG, Latent, Integer}, rng, d, n
+    )
 end
 
 Base.rand(d::Latent, n::Integer) = rand(default_rng(), d, n)
@@ -177,8 +181,11 @@ end
 
 # No `primary`: `x` is the scored joint record `[primary, observed]`.
 function _latent_vector_logpdf(d::Latent, x::AbstractVector, ::Nothing)
-    length(x) == 2 || throw(DimensionMismatch(
-        "latent record vector must have length 2 ([primary, observed]); got $(length(x))"))
+    length(x) == 2 || throw(
+        DimensionMismatch(
+            "latent record vector must have length 2 ([primary, observed]); got $(length(x))"
+        )
+    )
     p = x[1]
     y = x[2]
     return logpdf(get_primary_event(d), p) + logpdf(PrimaryConditional(d, p), y)
@@ -189,11 +196,16 @@ end
 # Delegates
 # to `_latent_batched_logpdf`, dispatched on the wrapped distribution so the
 # truncation pipeline scores in one vectorised pass (see `secondary_conditional`).
-function _latent_vector_logpdf(d::Latent, ys::AbstractVector,
-        primary::AbstractVector)
-    length(ys) == length(primary) || throw(DimensionMismatch(
-        "ys and primary must have equal length; got $(length(ys)) and " *
-        "$(length(primary))"))
+function _latent_vector_logpdf(
+        d::Latent, ys::AbstractVector,
+        primary::AbstractVector
+    )
+    length(ys) == length(primary) || throw(
+        DimensionMismatch(
+            "ys and primary must have equal length; got $(length(ys)) and " *
+                "$(length(primary))"
+        )
+    )
     return _latent_batched_logpdf(d.dist, ys, primary)
 end
 
@@ -207,23 +219,26 @@ end
 
 function _latent_record_pair(x::NamedTuple)
     (length(x) == 2 && hasproperty(x, :primary) && hasproperty(x, :observed)) ||
-        throw(ArgumentError(
+        throw(
+        ArgumentError(
             "a latent event record needs fields (:primary, :observed); got " *
-            "$(collect(keys(x)))"))
+                "$(collect(keys(x)))"
+        )
+    )
     return (x.primary, x.observed)
 end
 
 function insupport(d::Latent, x::AbstractVector)
     length(x) == 2 || return false
     return insupport(get_primary_event(d), x[1]) &&
-           insupport(PrimaryConditional(d, x[1]), x[2])
+        insupport(PrimaryConditional(d, x[1]), x[2])
 end
 
 function insupport(d::Latent, x::NamedTuple)
     (length(x) == 2 && hasproperty(x, :primary) && hasproperty(x, :observed)) ||
         return false
     return insupport(get_primary_event(d), x.primary) &&
-           insupport(PrimaryConditional(d, x.primary), x.observed)
+        insupport(PrimaryConditional(d, x.primary), x.observed)
 end
 
 # Resolve the conditioning primary: the passed value, or a fresh MC draw from the
@@ -247,14 +262,18 @@ single-draw estimate. The integrating marginal is the separate
 
 See also: [`PrimaryConditional`](@ref), [`logpdf`](@ref)
 "
-function logpdf(d::Latent, y::Real; primary = nothing,
-        rng::AbstractRNG = default_rng())
+function logpdf(
+        d::Latent, y::Real; primary = nothing,
+        rng::AbstractRNG = default_rng()
+    )
     return logpdf(PrimaryConditional(d, _latent_primary(rng, d, primary)), y)
 end
 
 for f in (:pdf, :cdf, :logcdf, :ccdf, :logccdf)
-    @eval function $f(d::Latent, y::Real; primary = nothing,
-            rng::AbstractRNG = default_rng())
+    @eval function $f(
+            d::Latent, y::Real; primary = nothing,
+            rng::AbstractRNG = default_rng()
+        )
         return $f(PrimaryConditional(d, _latent_primary(rng, d, primary)), y)
     end
 end
@@ -262,8 +281,10 @@ end
 # Quantile of the observed time given the primary (sampled when none passed). The
 # bare primary-censored distribution has a closed-form conditional quantile; an
 # interval/truncation pipeline conditional does not.
-function quantile(d::Latent, q::Real; primary = nothing,
-        rng::AbstractRNG = default_rng())
+function quantile(
+        d::Latent, q::Real; primary = nothing,
+        rng::AbstractRNG = default_rng()
+    )
     return quantile(PrimaryConditional(d, _latent_primary(rng, d, primary)), q)
 end
 
@@ -275,7 +296,7 @@ const _MOMENT_MC_SEED = 20260706
 const _MOMENT_MC_SAMPLES = 100_000
 function _has_joint_selection(meta)
     return isfinite(meta.lower) || isfinite(meta.upper) ||
-           meta.interval isa AbstractVector
+        meta.interval isa AbstractVector
 end
 function _joint_moment_samples(meta)
     rng = Xoshiro(_MOMENT_MC_SEED)
