@@ -89,7 +89,7 @@ end
 @testitem "Duck-typed PrimaryCensored parity and Distributions interface" setup = [
     DuckCensoringHelpers,
 ] begin
-    ref = primary_censored(Exponential(2.0), Uniform(0.0, 1.0); force_numeric = true)
+    ref = primary_censored(Exponential(2.0), Uniform(0.0, 1.0); method = NumericSolver())
     cases = [
         primary_censored(DuckFixedExp(), Uniform(0.0, 1.0)),
         primary_censored(DuckFixedExp(), DuckUniform(0.0, 1.0)),
@@ -179,7 +179,7 @@ end
         primary_event = Uniform(0.0, 1.0),
         interval = 1.0,
         upper = 8.0,
-        force_numeric = true
+        method = NumericSolver()
     )
     dic = double_interval_censored(
         DuckFixedExp();
@@ -204,13 +204,13 @@ end
         @test_throws ArgumentError CensoredDistributions.PrimaryCensored(
             bad, Uniform(0, 1),
             CensoredDistributions.NumericSolver(
-                CensoredDistributions.GaussLegendre()
+                CensoredDistributions.ConvolvedDistributions.GaussLegendre()
             )
         )
         @test_throws ArgumentError CensoredDistributions.PrimaryCensored(
             DuckFixedExp(), bad,
             CensoredDistributions.NumericSolver(
-                CensoredDistributions.GaussLegendre()
+                CensoredDistributions.ConvolvedDistributions.GaussLegendre()
             )
         )
         @test_throws ArgumentError primary_censored(bad, Uniform(0, 1))

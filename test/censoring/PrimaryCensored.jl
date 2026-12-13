@@ -22,10 +22,10 @@ end
 
     @test d.dist === dist
     @test d.primary_event === primary
-    @test d.method isa CensoredDistributions.AnalyticalSolver
-    # The default numeric fallback is the package's own lightweight
+    @test CensoredDistributions.solver_method(d) isa CensoredDistributions.AnalyticalSolver
+    # The default numeric fallback is ConvolvedDistributions' lightweight
     # `GaussLegendre` solver (no Integrals.jl dependency).
-    @test d.method.solver isa CensoredDistributions.GaussLegendre
+    @test CensoredDistributions.solver_method(d).solver isa CensoredDistributions.ConvolvedDistributions.GaussLegendre
 end
 
 @testitem "Constructor with NumericSolver method" begin
@@ -37,23 +37,8 @@ end
 
     @test d.dist === dist
     @test d.primary_event === primary
-    @test d.method isa CensoredDistributions.NumericSolver
-    @test d.method.solver isa CensoredDistributions.GaussLegendre
-end
-
-@testitem "Deprecated force_numeric still selects the solver" begin
-    using Distributions
-
-    dist = LogNormal(1.5, 0.75)
-    primary = Uniform(0.0, 1.0)
-
-    # `force_numeric` is deprecated in favour of `method`, but must keep
-    # mapping to the matching solver for backward compatibility.
-    d_numeric = primary_censored(dist, primary; force_numeric = true)
-    @test d_numeric.method isa CensoredDistributions.NumericSolver
-
-    d_analytic = primary_censored(dist, primary; force_numeric = false)
-    @test d_analytic.method isa CensoredDistributions.AnalyticalSolver
+    @test CensoredDistributions.solver_method(d) isa CensoredDistributions.NumericSolver
+    @test CensoredDistributions.solver_method(d).solver isa CensoredDistributions.ConvolvedDistributions.GaussLegendre
 end
 
 @testitem "Constructor with custom Integrals.jl solver" begin
@@ -67,8 +52,8 @@ end
     custom_solver = HCubatureJL()
     d = primary_censored(dist, primary; method = AnalyticalSolver(custom_solver))
 
-    @test d.method isa CensoredDistributions.AnalyticalSolver
-    @test d.method.solver === custom_solver
+    @test CensoredDistributions.solver_method(d) isa CensoredDistributions.AnalyticalSolver
+    @test CensoredDistributions.solver_method(d).solver === custom_solver
 end
 
 @testitem "Test random generation" begin
@@ -122,7 +107,9 @@ end
 @testitem "Test ccdf" begin
     using Distributions
     use_dist = primary_censored(LogNormal(3.5, 1.5), Uniform(1, 2))
-    @test ccdf(use_dist, 1.0e8) ≈ 0.0
+    # The exact upper tail at 1e8 is about 1.3e-23 (z ≈ 9.95), which the
+    # ConvolvedDistributions ccdf resolves rather than rounding to zero.
+    @test 0.0 <= ccdf(use_dist, 1.0e8) < 1.0e-20
     @test ccdf(use_dist, 0.0) ≈ 1
     @test logccdf(use_dist, 0.0) ≈ 0.0
 end
@@ -304,7 +291,7 @@ end
     @test typeof(d) <: CensoredDistributions.PrimaryCensored
     @test d.dist === delay_dist
     @test d.primary_event === primary_event
-    @test d.method isa CensoredDistributions.AnalyticalSolver
+    @test CensoredDistributions.solver_method(d) isa CensoredDistributions.AnalyticalSolver
 
     # Test basic functionality
     @test isfinite(pdf(d, 1.0))
@@ -487,17 +474,17 @@ end
     d_fin = primary_censored(
         Uniform(0.0, 1.0), Uniform(2.0, 5.0); method = NumericSolver(QuadGKJL())
     )
-    gl = CensoredDistributions.GaussLegendre(; n = 64)
+    gl = CensoredDistributions.ConvolvedDistributions.GaussLegendre(; n = 64)
     lo = minimum(d_fin)
     knots = (2.0, 3.0, 5.0, 6.0)
     q_ex = lo + sum(
-        CensoredDistributions.integrate(
+        CensoredDistributions.ConvolvedDistributions.integrate(
             gl, x -> 1.0 - cdf(d_fin, x), knots[i], knots[i + 1]
         )
             for i in 1:3
     )
     q_ex2 = lo^2 + sum(
-        CensoredDistributions.integrate(
+        CensoredDistributions.ConvolvedDistributions.integrate(
             gl, x -> 2.0 * x * (1.0 - cdf(d_fin, x)), knots[i], knots[i + 1]
         )
             for i in 1:3

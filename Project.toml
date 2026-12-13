@@ -5,47 +5,45 @@ authors = ["Sam Abbott", "Damon Bayer", "Sam Brand", "Michael DeWitt", "Joseph L
 version = "0.3.0"
 
 [deps]
+ConvolvedDistributions = "f5b942c9-bc5b-4664-8486-7f531bb06742"
 Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
 DocStringExtensions = "ffbed154-4ef7-542d-bbb7-c09d3a79fcae"
 EpiAwareADTools = "908e2895-a690-4874-a954-ca006cb9734d"
-FastGaussQuadrature = "442a2c76-b920-505d-bb47-c5924d526838"
 LogExpFunctions = "2ab3a3ac-af41-5b50-aa03-7779005ae688"
 Optimization = "7f7a1694-90dd-40f0-9382-eb1efda571ba"
 OptimizationOptimJL = "36348300-93cb-4f02-beb5-3c3902f8871e"
 PrecompileTools = "aea7be01-6a6a-4083-8856-8a6e6704d82a"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
-SpecialFunctions = "276daf66-3868-5448-9aa4-cd146d93841b"
 Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
 
 [weakdeps]
 ChainRulesCore = "d360d2e6-b24c-11e9-a2a3-2a2ae2dbcce4"
 Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
-Integrals = "de52edbc-65ea-441a-8357-d3a637375a31"
 Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
 
 [extensions]
 CensoredDistributionsChainRulesCoreExt = "ChainRulesCore"
 CensoredDistributionsEnzymeExt = "Enzyme"
-CensoredDistributionsIntegralsExt = "Integrals"
 CensoredDistributionsMooncakeExt = "Mooncake"
 
 [compat]
 ChainRulesCore = "1"
+ConvolvedDistributions = "0.5"
 Distributions = "0.25"
 DocStringExtensions = "0.9, 0.10"
 Enzyme = "0.13"
-EpiAwareADTools = "0.1, 0.2.4"
-FastGaussQuadrature = "1"
-Integrals = "4, 5.1"
+EpiAwareADTools = "0.2.4"
 LogExpFunctions = "0.3, 1.0"
 Mooncake = "0.5"
 Optimization = "4, 5"
 OptimizationOptimJL = "0.4.3"
 PrecompileTools = "1"
 Random = "1"
-SpecialFunctions = "2"
 Statistics = "1"
 julia = "1.12"
+
+[sources]
+ConvolvedDistributions = {url = "https://github.com/EpiAware/ConvolvedDistributions.jl", rev = "fix/main-ci-0.5"}
 
 [workspace]
 projects = ["test", "docs"]

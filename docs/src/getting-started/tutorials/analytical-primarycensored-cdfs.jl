@@ -25,12 +25,15 @@ md"""
 
 | Delay Distribution | Primary Distribution | Status |
 |-------------------|---------------------|---------|
-| Gamma | Uniform | Analytical |
-| LogNormal | Uniform | Analytical |
-| Weibull | Uniform | Analytical |
+| Gamma, LogNormal, Weibull | Uniform | Analytical |
+| Exponential, Normal, Beta, Erlang, Chisq | Uniform | Analytical |
+| Pareto, InverseGamma | Uniform | Analytical |
 | Others | Any | Numerical |
 
-These analytical solutions are based on the mathematical
+The closed forms live in
+[ConvolvedDistributions.jl](https://convolveddistributions.epiaware.org/dev/),
+which `primary_censored` uses for every evaluation.
+The Gamma, LogNormal and Weibull solutions follow the
 derivations implemented in the
 [primarycensored R package](https://primarycensored.epinowcast.org/),
 with detailed mathematical formulations available in their
@@ -455,84 +458,55 @@ md"""
 fig_acc
 
 md"""
-## Exploring available methods
+## Exploring available closed forms
 
-You can use Julia's `methods` function to discover which
-distribution combinations have analytical solutions:
+`PrimaryCensored` wraps `ConvolvedDistributions.Convolved((primary_event, dist))`,
+so the closed forms come from ConvolvedDistributions.
+Its `has_closed_form` reports whether a pair evaluates without quadrature:
 """
 
-## Find all analytical CDF implementations
-analytical_methods = methods(
-    CensoredDistributions.primarycensored_cdf,
-    (
-        Any, Any, Real,
-        CensoredDistributions.AnalyticalSolver,
-    )
-)
+using ConvolvedDistributions: convolved, has_closed_form
 
-md"""
-The above shows all methods defined for
-`primarycensored_cdf` with an `AnalyticalSolver`.
-Each method signature shows which distribution
-combinations have analytical solutions implemented.
-"""
+closed_forms = [
+    string(nameof(typeof(delay))) =>
+        has_closed_form(convolved(primary_uniform, delay))
+        for delay in (
+            gamma_delay, Gamma(2.0, 1.5), LogNormal(1.5, 0.75),
+            Weibull(2.0, 1.5), Exponential(2.0), Normal(5.0, 1.0),
+        )
+]
 
 md"""
 ## Custom solver options
 
-You can also customise the numerical solver when needed:
+The `solver` keyword sets the quadrature used whenever no closed form
+applies, here for a truncated Normal primary event:
 """
 
-## Create an exponential distribution
-## (no analytical solution available)
-exponential_delay = Exponential(2.0)
+truncated_primary = truncated(Normal(0.5, 0.3), 0.0, 1.0)
 
 ## Default solver (GaussLegendre, AD-friendly)
-pc_default = primary_censored(
-    exponential_delay, primary_uniform
-)
+pc_default = primary_censored(gamma_delay, truncated_primary)
 
-## Custom solver (HCubatureJL for multidimensional)
+## Custom solver (HCubatureJL from Integrals.jl)
 pc_custom = primary_censored(
-    exponential_delay, primary_uniform;
+    gamma_delay, truncated_primary;
     solver = HCubatureJL()
 )
 
-## With analytical solutions available, you can specify
-## a custom solver (used if you force numeric or for
-## distributions without analytical solutions)
-pc_gamma_custom = primary_censored(
-    gamma_delay, primary_uniform;
-    solver = HCubatureJL()
-)
-
-## Store solver information for display
 solver_info = (
-    default = typeof(pc_default.method.solver),
-    custom = typeof(pc_custom.method.solver),
+    default = typeof(CensoredDistributions.solver_method(pc_default).solver),
+    custom = typeof(CensoredDistributions.solver_method(pc_custom).solver),
 )
 
 md"""
-## Implementing new analytical solutions
+## Adding analytical solutions
 
-If you have derived an analytical solution for a new
-distribution combination, you can extend the package by
-defining a new method for `primarycensored_cdf`.
-The key steps are:
-
-1. **Derive the mathematical formula** following the
-   methodology in the
-   [primarycensored R package vignette](https://primarycensored.epinowcast.org/articles/analytic-solutions.html)
-2. **Define a new method** for the specific distribution
-   types making sure to define it for the
-   `AnalyticalSolver` method.
-3. **Use log-space computations** with LogExpFunctions.jl
-   for numerical stability
-4. **Test thoroughly** against numerical integration
-
-For detailed implementation guidance, see the existing
-implementations in the source code at
-`src/censoring/primarycensored_cdf.jl`.
+New closed forms for a delay and a `Uniform` primary event belong in
+ConvolvedDistributions, which `PrimaryCensored` uses automatically.
+Derive the formula following the
+[primarycensored R package vignette](https://primarycensored.epinowcast.org/articles/analytic-solutions.html),
+then add it there with tests against numerical integration.
 """
 
 md"""
