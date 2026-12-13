@@ -169,6 +169,10 @@ function primarycensored_cdf(
     return primarycensored_cdf(dist, primary_event, x, NumericSolver(method.solver))
 end
 
+@inline function _cdf_return_type(dist, primary_event, x::Real)
+    return promote_type(Float64, _partype(dist), _partype(primary_event), typeof(float(x)))
+end
+
 @doc "
 Numerical CDF implementation for primary event censored distributions.
 
@@ -187,13 +191,14 @@ function primarycensored_cdf(
         x::Real,
         method::NumericSolver
     ) where {D1, D2}
+    T = _cdf_return_type(dist, primary_event, x)
     # Edge cases
     if isnan(x)
-        return NaN
-    elseif x <= minimum(dist)
-        return 0.0
+        return convert(T, NaN)
+    elseif x <= minimum(dist) + minimum(primary_event)
+        return zero(T)
     elseif x == Inf
-        return 1.0
+        return one(T)
     end
 
     function integrand(u, x)
@@ -209,7 +214,7 @@ function primarycensored_cdf(
 
     # Check if bounds are valid
     if upper <= lower || upper - lower ≈ 0.0
-        return 0.0
+        return zero(T)
     end
 
     # When the delay CDF at the lower bound is effectively 1,
@@ -327,6 +332,10 @@ between ``F_T`` and ``M_T`` at each endpoint.
 function primarycensored_cdf(
         dist::Gamma, primary_event::Uniform, x::Real, ::AnalyticalSolver
     )
+    T = _cdf_return_type(dist, primary_event, x)
+    isnan(x) && return convert(T, NaN)
+    x == Inf && return one(T)
+
     k = shape(dist)
     θ = scale(dist)
     pwindow = maximum(primary_event) - minimum(primary_event)
@@ -334,7 +343,7 @@ function primarycensored_cdf(
 
     d = x - pmin
     if d <= 0
-        return 0.0
+        return zero(T)
     end
 
     q = max(d - pwindow, minimum(dist))
@@ -356,8 +365,8 @@ function primarycensored_cdf(
         F_T_q = cdf_ad_safe(Gamma(k, θ; check_args = false), q)
         M_T_q = E_T * (F_T_q - yq^k * exp(-yq) * inv_gamma_kp1)
     else
-        F_T_q = 0.0
-        M_T_q = 0.0
+        F_T_q = zero(T)
+        M_T_q = zero(T)
     end
 
     return primarycensored_uniform_cdf_formula(
@@ -378,6 +387,10 @@ for the derivation.
 function primarycensored_cdf(
         dist::LogNormal, primary_event::Uniform, x::Real, ::AnalyticalSolver
     )
+    T = _cdf_return_type(dist, primary_event, x)
+    isnan(x) && return convert(T, NaN)
+    x == Inf && return one(T)
+
     μ = meanlogx(dist)
     σ = stdlogx(dist)
     pwindow = maximum(primary_event) - minimum(primary_event)
@@ -385,7 +398,7 @@ function primarycensored_cdf(
 
     d = x - pmin
     if d <= 0
-        return 0.0
+        return zero(T)
     end
 
     q = max(d - pwindow, minimum(dist))
@@ -400,8 +413,8 @@ function primarycensored_cdf(
         F_T_q = cdf(dist, q)
         M_T_q = E_T * cdf(dist_shifted, q)
     else
-        F_T_q = 0.0
-        M_T_q = 0.0
+        F_T_q = zero(T)
+        M_T_q = zero(T)
     end
 
     return primarycensored_uniform_cdf_formula(d, q, F_T_d, F_T_q, M_T_d, M_T_q, pwindow)
@@ -420,6 +433,10 @@ for the derivation.
 function primarycensored_cdf(
         dist::Weibull, primary_event::Uniform, x::Real, ::AnalyticalSolver
     )
+    T = _cdf_return_type(dist, primary_event, x)
+    isnan(x) && return convert(T, NaN)
+    x == Inf && return one(T)
+
     k = shape(dist)
     λ = scale(dist)
     pwindow = maximum(primary_event) - minimum(primary_event)
@@ -427,7 +444,7 @@ function primarycensored_cdf(
 
     d = x - pmin
     if d <= 0
-        return 0.0
+        return zero(T)
     end
 
     q = max(d - pwindow, minimum(dist))
@@ -440,8 +457,8 @@ function primarycensored_cdf(
         F_T_q = cdf(dist, q)
         M_T_q = λ * weibull_g_func(q)
     else
-        F_T_q = 0.0
-        M_T_q = 0.0
+        F_T_q = zero(T)
+        M_T_q = zero(T)
     end
 
     return primarycensored_uniform_cdf_formula(d, q, F_T_d, F_T_q, M_T_d, M_T_q, pwindow)
@@ -488,13 +505,14 @@ function primarycensored_logcdf(
         x::Real,
         method::AbstractSolverMethod
     ) where {D1, D2}
+    T = _cdf_return_type(dist, primary_event, x)
     # Check support first for type stability
     if isnan(x)
-        return NaN
-    elseif x <= minimum(dist)
-        return -Inf
+        return convert(T, NaN)
+    elseif x <= minimum(dist) + minimum(primary_event)
+        return convert(T, -Inf)
     elseif x == Inf
-        return 0.0
+        return zero(T)
     end
 
     # Compute CDF and take log directly for type stability
@@ -505,7 +523,7 @@ function primarycensored_logcdf(
     # Handle numerical precision issues where cdf_val might
     # be slightly negative
     if cdf_val <= 0
-        return -Inf
+        return convert(T, -Inf)
     end
 
     return log(cdf_val)
