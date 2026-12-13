@@ -183,7 +183,11 @@ CensoredDistributions.solver_method(d)
 """
 solver_method(d::PrimaryCensored) = d.convolved.method
 
-Base.eltype(::Type{<:PrimaryCensored{D1, D2, C}}) where {D1, D2, C} = eltype(C)
+# Duck-typed components may not define `eltype`; `_dist_eltype` reads that as
+# Float64 rather than `Any`.
+function Base.eltype(::Type{<:PrimaryCensored{D1, D2}}) where {D1, D2}
+    return promote_type(_dist_eltype(D1), _dist_eltype(D2))
+end
 Distributions.partype(d::PrimaryCensored) = Distributions.partype(d.convolved)
 
 # Support, moments and evaluation delegate to the wrapped convolution.
