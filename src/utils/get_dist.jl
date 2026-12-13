@@ -1,6 +1,6 @@
-# `get_dist` and `get_dist_recursive` are the shared EpiAwareADTools
+# `get_dist` and `get_dist_recursive` are the shared ConvolvedDistributions
 # generics. This package adds `get_dist` methods for its own wrappers;
-# EpiAwareADTools' `get_dist_recursive` unwraps through them.
+# ConvolvedDistributions' `get_dist_recursive` unwraps through them.
 
 @doc raw"""
 
@@ -29,16 +29,3 @@ get_dist(interval_censored(Normal(5, 2), 1.0))
 ```
 """
 get_dist(d::IntervalCensored) = d.dist
-
-@doc raw"""
-
-The distribution a weighted distribution wraps.
-
-# Examples
-```julia
-using CensoredDistributions, Distributions
-
-get_dist(weight(Normal(0, 1), 2.0))
-```
-"""
-get_dist(d::Weighted) = d.dist

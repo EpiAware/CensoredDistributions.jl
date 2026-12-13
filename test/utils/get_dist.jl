@@ -87,6 +87,7 @@ end
 end
 
 @testitem "Test get_dist with Weighted distributions" begin
+    using ModifiedDistributions: weight, Weighted
     using Distributions
 
     # Test extraction of underlying distribution from weighted distribution
@@ -118,6 +119,7 @@ end
 end
 
 @testitem "Test get_dist with Product distributions" begin
+    using ModifiedDistributions: weight, Weighted
     using Distributions
 
     # Test extraction of component distributions from Product
@@ -161,7 +163,7 @@ end
     components_weighted = get_dist(wd_array)
     @test length(components_weighted) == 3
     @test all(
-        comp isa CensoredDistributions.Weighted for comp in components_weighted
+        comp isa Weighted for comp in components_weighted
     )
 end
 
@@ -225,6 +227,7 @@ end
 end
 
 @testitem "Test get_dist with Distributions.Censored distributions" begin
+    using ModifiedDistributions: weight, Weighted
     using Distributions
 
     # Test extraction of uncensored distribution from Censored
@@ -295,6 +298,7 @@ end
 end
 
 @testitem "Test get_dist with nested distributions" begin
+    using ModifiedDistributions: weight, Weighted
     using Distributions
 
     # Test IntervalCensored wrapping PrimaryCensored
@@ -355,6 +359,7 @@ end
 end
 
 @testitem "Test get_dist return types and type stability" begin
+    using ModifiedDistributions: weight, Weighted
     using Distributions
 
     # Test type stability for base distributions
@@ -394,6 +399,7 @@ end
 end
 
 @testitem "Test get_dist integration with distribution interface" begin
+    using ModifiedDistributions: weight, Weighted
     using Distributions
     using Random
 
@@ -473,6 +479,7 @@ end
 end
 
 @testitem "Test get_dist with edge cases" begin
+    using ModifiedDistributions: weight, Weighted
     using Distributions
 
     # Test with very small/large parameter values
@@ -523,6 +530,7 @@ end
 end
 
 @testitem "Test get_dist with double_interval_censored distributions" begin
+    using ModifiedDistributions: weight, Weighted
     using Distributions
 
     # Test that get_dist works with all forms of double interval censored distributions
@@ -577,6 +585,7 @@ end
 end
 
 @testitem "Test get_dist preserves distribution properties" begin
+    using ModifiedDistributions: weight, Weighted
     using Distributions
 
     # Test that extracted distributions maintain their mathematical properties
@@ -648,6 +657,7 @@ end
 end
 
 @testitem "Test get_dist_recursive with single wrapper distributions" begin
+    using ModifiedDistributions: weight, Weighted
     using Distributions
 
     # Test that single-wrapped distributions behave same as get_dist
@@ -686,6 +696,7 @@ end
 end
 
 @testitem "Test get_dist_recursive with nested wrapper distributions" begin
+    using ModifiedDistributions: weight, Weighted
     using Distributions
 
     # Test deeply nested: Weighted{IntervalCensored{Normal}}
@@ -759,6 +770,7 @@ end
 end
 
 @testitem "Test get_dist_recursive with Product distributions" begin
+    using ModifiedDistributions: weight, Weighted
     using Distributions
 
     # Test Product with base distributions
@@ -829,6 +841,7 @@ end
 end
 
 @testitem "Test get_dist_recursive with truncated distributions" begin
+    using ModifiedDistributions: weight, Weighted
     using Distributions
 
     # Test that standalone truncated distributions unwrap completely
@@ -893,6 +906,7 @@ end
 end
 
 @testitem "Test get_dist_recursive type consistency and performance" begin
+    using ModifiedDistributions: weight, Weighted
     using Distributions
 
     # Test that recursive version returns same type as base for simple cases
@@ -939,6 +953,7 @@ end
 end
 
 @testitem "Test get_dist_recursive with distribution interface" begin
+    using ModifiedDistributions: weight, Weighted
     using Distributions
     using Random
 

@@ -12,8 +12,8 @@ A breaking release that aligns the package with the EpiAware ecosystem.
 - `get_dist` and `get_dist_recursive` are now methods of the shared EpiAwareADTools generics.
   They are still exported from this package, so `using CensoredDistributions` keeps working.
   `get_dist` on a `Product` returns a copy of its components.
-- `Weighted` gains a `ValueSupport` type parameter, so a weighted discrete law keeps its support.
-  Code that matches on all of `Weighted`'s type parameters needs the extra one.
+- `Weighted` and `weight` are removed; they live in ModifiedDistributions.jl.
+  Replace `weight(d, w)` with `ModifiedDistributions.weight(d, w)`, which accepts the same weights and joint `(values = ..., weights = ...)` observations.
 
 - `PrimaryCensored` is now a thin wrapper over `ConvolvedDistributions.Convolved((primary_event, dist))`, which does all evaluation.
   ConvolvedDistributions is a hard dependency.
@@ -30,7 +30,6 @@ A breaking release that aligns the package with the EpiAware ecosystem.
 ### New
 
 - Public accessors for extensions in other packages: `interval_width`, `is_regular_intervals`, `boundaries`, `get_primary_event` and `solver_method`.
-- `weight` accepts duck-typed inner laws, returns `d` from `weight(d, nothing)`, and handles products that mix continuous and discrete weighted laws.
 
 ## v0.1.0 - Initial Release
 

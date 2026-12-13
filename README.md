@@ -53,10 +53,12 @@ draw(
 ```
 
 You can fit censored distributions to data using [Turing.jl](https://github.com/TuringLang/Turing.jl) and any of its supported inference methods.
+The example weights each unique value by its count with `weight` from [ModifiedDistributions.jl](https://modifieddistributions.epiaware.org/dev/).
 For example, using MCMC for Bayesian inference:
 
 ```julia
 using Turing, StatsBase
+using ModifiedDistributions: weight
 
 # Generate synthetic data from the censored distribution
 data = rand(censored, 1000)
