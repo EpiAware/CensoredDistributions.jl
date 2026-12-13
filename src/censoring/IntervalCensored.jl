@@ -90,12 +90,56 @@ function interval_censored(
     return IntervalCensored(dist, boundaries)
 end
 
-# Helper function to determine if we have regular or arbitrary intervals
+@doc raw"""
+
+Whether `d` censors to regular intervals of a fixed width.
+
+Returns `true` when `d` was built from a single interval width and `false` when
+it was built from a vector of boundaries.
+
+# Examples
+```@example
+using CensoredDistributions, Distributions
+
+d = interval_censored(Normal(5, 2), 1.0)
+CensoredDistributions.is_regular_intervals(d)
+```
+"""
 is_regular_intervals(d::IntervalCensored{D, <:Real}) where {D} = true
 is_regular_intervals(d::IntervalCensored{D, <:AbstractVector}) where {D} = false
 
-# Get interval width for regular intervals
+@doc raw"""
+
+The width of the regular intervals `d` censors to.
+
+Only defined when [`is_regular_intervals`](@ref) is `true`.
+
+# Examples
+```@example
+using CensoredDistributions, Distributions
+
+d = interval_censored(Normal(5, 2), 0.5)
+CensoredDistributions.interval_width(d)
+```
+"""
 interval_width(d::IntervalCensored{D, <:Real}) where {D} = d.boundaries
+
+@doc raw"""
+
+The interval boundaries of `d`.
+
+Returns the interval width for regular intervals and the boundary vector for
+arbitrary intervals, exactly as passed to [`interval_censored`](@ref).
+
+# Examples
+```@example
+using CensoredDistributions, Distributions
+
+d = interval_censored(Normal(40, 20), [0, 18, 65, 100])
+CensoredDistributions.boundaries(d)
+```
+"""
+boundaries(d::IntervalCensored) = d.boundaries
 
 # Floor value to interval
 function floor_to_interval(x::Real, interval::Real)

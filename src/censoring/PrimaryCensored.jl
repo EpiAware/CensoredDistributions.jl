@@ -142,6 +142,36 @@ function params(d::PrimaryCensored)
     return (d0params..., d1params...)
 end
 
+@doc raw"""
+
+The primary event time distribution of `d`.
+
+# Examples
+```@example
+using CensoredDistributions, Distributions
+
+d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1))
+CensoredDistributions.primary_event(d)
+```
+"""
+primary_event(d::PrimaryCensored) = d.primary_event
+
+@doc raw"""
+
+The solver method `d` uses to compute its CDF.
+
+Returns an [`AnalyticalSolver`](@ref) or a [`NumericSolver`](@ref).
+
+# Examples
+```@example
+using CensoredDistributions, Distributions
+
+d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1))
+CensoredDistributions.solver_method(d)
+```
+"""
+solver_method(d::PrimaryCensored) = d.method
+
 function Base.eltype(::Type{<:PrimaryCensored{D1, D2}}) where {D1, D2}
     return promote_type(_dist_eltype(D1), _dist_eltype(D2))
 end
