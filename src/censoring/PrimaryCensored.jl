@@ -157,10 +157,10 @@ The primary event time distribution of `d`.
 using CensoredDistributions, Distributions
 
 d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1))
-CensoredDistributions.primary_event(d)
+CensoredDistributions.get_primary_event(d)
 ```
 """
-primary_event(d::PrimaryCensored) = d.primary_event
+get_primary_event(d::PrimaryCensored) = d.primary_event
 
 @doc raw"""
 

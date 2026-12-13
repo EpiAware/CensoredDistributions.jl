@@ -13,7 +13,7 @@
 
     pe = Uniform(0, 1)
     pc = primary_censored(LogNormal(1.5, 0.75), pe)
-    @test CensoredDistributions.primary_event(pc) === pe
+    @test CensoredDistributions.get_primary_event(pc) === pe
     @test CensoredDistributions.solver_method(pc) isa
         CensoredDistributions.AbstractSolverMethod
     pc_num = primary_censored(LogNormal(1.5, 0.75), pe; method = NumericSolver())
@@ -21,7 +21,7 @@
 
     for f in (
             :interval_width, :is_regular_intervals, :boundaries,
-            :primary_event, :solver_method,
+            :get_primary_event, :solver_method,
         )
         @test Base.ispublic(CensoredDistributions, f)
     end

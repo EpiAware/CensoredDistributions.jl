@@ -3,7 +3,7 @@
 
 Shared AD gradient scenarios and backend metadata for CensoredDistributions.
 Used by `test/ad/runtests.jl`, `benchmark/src/ad_gradients.jl`, and the
-docs tutorial `docs/src/getting-started/tutorials/ad-backends.jl`.
+docs tutorial `docs/src/benchmarks/ad-comparison.jl`.
 
 The reference gradient is computed with `ForwardDiff`. `PrimaryCensored.logpdf`
 internally finite-differences the CDF with a hardcoded step `h=1e-8`, which
