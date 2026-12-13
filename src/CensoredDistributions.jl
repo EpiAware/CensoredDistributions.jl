@@ -14,8 +14,8 @@ import Distributions: params, insupport, pdf, logpdf, cdf, logcdf,
 import Base: minimum, maximum
 # Use explicit using for types, constructors, and utility functions (no method extension)
 using Distributions: Distributions, Distribution, UnivariateDistribution,
-    Continuous,
-    ValueSupport, Truncated, Product, Censored, truncated,
+    Continuous, Discrete,
+    ValueSupport, Truncated, Product, truncated,
     product_distribution, Exponential, Gamma, LogNormal, Uniform,
     Weibull, Normal, shape, scale, meanlogx, stdlogx,
     _in_closed_interval
@@ -26,13 +26,17 @@ using LogExpFunctions: logsubexp, log1mexp
 
 using SpecialFunctions: gamma
 
-# Shared AD-safety machinery (EpiAware/CensoredDistributions.jl#850): the
-# gamma-CDF helper carrying the shape-parameter derivative and the AD-safe
-# cdf/logcdf hooks, formerly duplicated in `src/utils/gamma_ad.jl`. `_gamma_cdf`
-# is EpiAwareADTools-internal (its per-backend rules key on it) but reached
-# directly by the analytical Weibull/Gamma path, the same as the sibling
-# ConvolvedDistributions.jl.
-using EpiAwareADTools: _gamma_cdf, cdf_ad_safe, logcdf_ad_safe
+# Shared AD-safety machinery from EpiAwareADTools
+# (EpiAware/CensoredDistributions.jl#850): the AD-safe cdf/logcdf hooks, which
+# route a `Gamma` through the gamma CDF whose per-backend rules the analytical
+# Weibull/Gamma path relies on, and the cdf-bracketing quantile for duck-typed
+# inputs.
+using EpiAwareADTools: cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_safe,
+    cdf_bracket_quantile
+
+# Shared wrapper vocabulary: methods for this package's types are added here
+# and re-exported so `using CensoredDistributions` still provides them.
+import EpiAwareADTools: get_dist, get_dist_recursive
 
 import FastGaussQuadrature  # provides Gauss-Legendre nodes for the default solver
 

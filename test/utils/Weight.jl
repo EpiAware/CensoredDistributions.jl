@@ -593,3 +593,18 @@ end
     @test length(wd_single_vec) == 3
     @test all([wd_single_vec.v[i].weight == weights_single[i] for i in 1:3])
 end
+
+@testitem "Weighted keeps discrete support and mixes supports in a product" begin
+    using Distributions
+
+    wd = weight(Poisson(2.0), 1.5)
+    @test wd isa UnivariateDistribution{Discrete}
+    @test logpdf(wd, 2) ≈ 1.5 * logpdf(Poisson(2.0), 2)
+    @test weight(Normal(), nothing) === Normal()
+
+    mixed = weight([Normal(), Poisson(2.0)])
+    obs = (values = [0.1, 2], weights = [2, 3])
+    expected = 2 * logpdf(Normal(), 0.1) + 3 * logpdf(Poisson(2.0), 2)
+    @test logpdf(mixed, obs) ≈ expected
+    @test get_dist_recursive(mixed) == [Normal(), Poisson(2.0)]
+end
