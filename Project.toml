@@ -42,8 +42,11 @@ Random = "1"
 Statistics = "1"
 julia = "1.12"
 
+# Git pins for unregistered releases: remove each once ConvolvedDistributions
+# 0.5.0 and EpiAwareADTools 0.2.5 (and ModifiedDistributions) are registered.
 [sources]
-ConvolvedDistributions = {url = "https://github.com/EpiAware/ConvolvedDistributions.jl", rev = "ff77d5d615f6832ecc08d5d670910ed517c0d35b"}  # pragma: allowlist secret
+ConvolvedDistributions = {url = "https://github.com/EpiAware/ConvolvedDistributions.jl", rev = "3f655ad56adce15c43d64288c28725676dc8746c"}  # pragma: allowlist secret
+EpiAwareADTools = {url = "https://github.com/EpiAware/EpiAwareADTools.jl", rev = "0369a684bc7cc733f53a404d01b2ec9d98d24858"}  # pragma: allowlist secret
 
 [workspace]
 projects = ["test", "docs"]
