@@ -3,7 +3,6 @@
 # Core distribution types (public but not exported)
 public PrimaryCensored
 public IntervalCensored
-public Weighted
 
 # Accessors for the censoring wrappers (public but not exported), so
 # extensions in other packages use only public API.

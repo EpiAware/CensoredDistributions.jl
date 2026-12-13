@@ -2,6 +2,7 @@
     using Turing
     using DynamicPPL
     using Distributions
+    using ModifiedDistributions: weight
     using Random
     using FlexiChains
     using FlexiChains: Prefixed, niters  # conflict with MCMCChains re-exports
@@ -36,6 +37,7 @@ end
     using Turing
     using DynamicPPL
     using Distributions
+    using ModifiedDistributions: weight
     using Random
     using FlexiChains
     using FlexiChains: Prefixed, niters  # conflict with MCMCChains re-exports
@@ -80,6 +82,7 @@ end
     using Turing
     using DynamicPPL
     using Distributions
+    using ModifiedDistributions: weight
     using Random
     using FlexiChains
     using FlexiChains: Prefixed, niters  # conflict with MCMCChains re-exports
@@ -147,6 +150,7 @@ end
     using Turing
     using DynamicPPL
     using Distributions
+    using ModifiedDistributions: weight
     using Random
     using FlexiChains
     using FlexiChains: Prefixed, niters  # conflict with MCMCChains re-exports
@@ -234,6 +238,7 @@ end
     using Turing
     using DynamicPPL
     using Distributions
+    using ModifiedDistributions: weight
     using Random
 
     @model function latent_delay_dist()
@@ -314,6 +319,7 @@ end
 
 @testitem "Turing.jl double_interval_censored logpdf is valid" tags = [:turing] begin
     using Distributions
+    using ModifiedDistributions: weight
     using Random
 
     Random.seed!(555)
@@ -343,6 +349,7 @@ end
     using Turing
     using DynamicPPL
     using Distributions
+    using ModifiedDistributions: weight
     using Random
     using FlexiChains
     using FlexiChains: Prefixed, niters  # conflict with MCMCChains re-exports

@@ -123,14 +123,3 @@ Compute an initial quantile guess for `d` at probability `p`, using
 """
 @inline _initial_quantile(d::UnivariateDistribution, p::Real) = float(quantile(d, p))
 @inline _initial_quantile(d, p::Real) = cdf_bracket_quantile(d, p)
-
-# Value support of a wrapped law. `Sampleable` subtypes supply
-# `Distributions.value_support` directly; a duck-typed law reads it from its
-# `Base.eltype`, with `Integer` element types as `Discrete` and anything else
-# as `Continuous`. Folds at compile time inside a wrapper's constructor.
-function _value_support(::Type{D}) where {D <: Distributions.Sampleable}
-    return Distributions.value_support(D)
-end
-_value_support(::Type{D}) where {D} = _duck_value_support(Base.eltype(D))
-_duck_value_support(::Type{<:Integer}) = Discrete
-_duck_value_support(::Type) = Continuous

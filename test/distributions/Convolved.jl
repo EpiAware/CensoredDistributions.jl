@@ -340,6 +340,7 @@ end
 end
 
 @testitem "Convolved composes with weight" begin
+    using ModifiedDistributions: weight, Weighted
     using Distributions
 
     d = convolve_distributions(Normal(0.0, 1.0), Normal(1.0, 2.0))

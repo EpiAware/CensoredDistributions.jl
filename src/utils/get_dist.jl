@@ -42,16 +42,3 @@ get_dist(convolve_distributions(Gamma(2, 1), LogNormal(0, 1)))
 ```
 """
 get_dist(d::Convolved) = collect(d.components)
-
-@doc raw"""
-
-The distribution a weighted distribution wraps.
-
-# Examples
-```julia
-using CensoredDistributions, Distributions
-
-get_dist(weight(Normal(0, 1), 2.0))
-```
-"""
-get_dist(d::Weighted) = d.dist

@@ -14,7 +14,7 @@ import Distributions: params, insupport, pdf, logpdf, cdf, logcdf,
 import Base: minimum, maximum
 # Use explicit using for types, constructors, and utility functions (no method extension)
 using Distributions: Distributions, Distribution, UnivariateDistribution,
-    Continuous, Discrete,
+    Continuous,
     ValueSupport, Truncated, Product, truncated,
     product_distribution, Exponential, Gamma, LogNormal, Uniform,
     Weibull, Normal, shape, scale, meanlogx, stdlogx,
@@ -31,7 +31,7 @@ using SpecialFunctions: gamma
 # route a `Gamma` through the gamma CDF whose per-backend rules the analytical
 # Weibull/Gamma path relies on, and the cdf-bracketing quantile for duck-typed
 # inputs.
-using EpiAwareADTools: cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_safe,
+using EpiAwareADTools: cdf_ad_safe, logcdf_ad_safe,
     cdf_bracket_quantile
 
 # Shared wrapper vocabulary: methods for this package's types are added here
@@ -60,7 +60,7 @@ export ExponentiallyTilted
 export convolve_distributions
 
 # Exported utilities
-export weight, get_dist, get_dist_recursive
+export get_dist, get_dist_recursive
 
 include("docstrings.jl")
 
@@ -76,7 +76,6 @@ include("censoring/double_interval_censored.jl")
 include("distributions/ExponentiallyTilted.jl")
 include("distributions/Convolved.jl")
 
-include("utils/Weighted.jl")
 include("utils/get_dist.jl")
 include("utils/quantile_optimization.jl")
 
