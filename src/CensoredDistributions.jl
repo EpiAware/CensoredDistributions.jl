@@ -8,15 +8,14 @@ using Random: AbstractRNG
 # Explicit imports approach for issue #121
 # Import functions that we extend (for method extension)
 import Distributions: params, insupport, pdf, logpdf, cdf, logcdf,
-    ccdf, logccdf, quantile, mean, var, std, median, sampler,
-    loglikelihood
+    ccdf, logccdf, quantile, mean, var, std, median, sampler
 # Import from Base for functions we extend that are re-exported by Distributions
 import Base: minimum, maximum
 # Use explicit using for types, constructors, and utility functions (no method extension)
 using Distributions: Distributions, Distribution, UnivariateDistribution,
     Continuous,
-    ValueSupport, Truncated, Product, truncated,
-    product_distribution, Exponential, Gamma, LogNormal, Uniform,
+    ValueSupport, Truncated, truncated,
+    Exponential, Gamma, LogNormal, Uniform,
     Weibull, Normal, shape, scale, meanlogx, stdlogx,
     _in_closed_interval
 

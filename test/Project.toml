@@ -25,7 +25,7 @@ Turing = "fce5fe82-541a-59a6-adf8-730c64b5f9a0"
 
 [sources]
 CensoredDistributions = {path = ".."}
-ModifiedDistributions = {url = "https://github.com/EpiAware/ModifiedDistributions.jl", rev = "PENDING"}  # pragma: allowlist secret
+ModifiedDistributions = {url = "https://github.com/EpiAware/ModifiedDistributions.jl", rev = "360705959a40e07986f6908c52d5bbff7d5eab04"}  # pragma: allowlist secret
 
 [compat]
 Aqua = "0.8"
