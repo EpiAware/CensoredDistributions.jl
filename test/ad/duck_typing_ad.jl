@@ -49,7 +49,7 @@ end
     g_pc_cdf_ref = ForwardDiff.gradient(
         θ -> cdf(
             primary_censored(
-                Exponential(inv(θ[1])), Uniform(0.0, 1.0); force_numeric = true
+                Exponential(inv(θ[1])), Uniform(0.0, 1.0); method = NumericSolver()
             ),
             1.5
         ),
@@ -64,7 +64,7 @@ end
     g_pc_ref = ForwardDiff.gradient(
         θ -> logpdf(
             primary_censored(
-                Exponential(inv(θ[1])), Uniform(0.0, 1.0); force_numeric = true
+                Exponential(inv(θ[1])), Uniform(0.0, 1.0); method = NumericSolver()
             ),
             1.5
         ),
@@ -113,7 +113,7 @@ end
                     primary_event = Uniform(0.0, 1.0),
                     interval = 1.0,
                     upper = 8.0,
-                    force_numeric = true
+                    method = NumericSolver()
                 ),
                 xs
             )
