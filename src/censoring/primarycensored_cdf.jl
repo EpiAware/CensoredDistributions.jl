@@ -33,7 +33,7 @@ function _make_weibull_g(k::Real, λ::Real)
         # EpiAwareADTools' gamma CDF, so each AD backend's rule on it
         # intercepts (ChainRules rrule for Mooncake/ReverseDiff/Zygote;
         # explicit Dual methods for ForwardDiff).
-        return Γa * cdf_ad_safe(Gamma(a, one_a), x)
+        return Γa * cdf_ad_safe(Gamma(a, one_a; check_args = false), x)
     end
     return weibull_g_specialized
 end
@@ -348,12 +348,12 @@ function primarycensored_cdf(
     E_T = k * θ
 
     yd = d / θ
-    F_T_d = cdf_ad_safe(Gamma(k, θ), d)
+    F_T_d = cdf_ad_safe(Gamma(k, θ; check_args = false), d)
     M_T_d = E_T * (F_T_d - yd^k * exp(-yd) * inv_gamma_kp1)
 
     if q > 0
         yq = q / θ
-        F_T_q = cdf_ad_safe(Gamma(k, θ), q)
+        F_T_q = cdf_ad_safe(Gamma(k, θ; check_args = false), q)
         M_T_q = E_T * (F_T_q - yq^k * exp(-yq) * inv_gamma_kp1)
     else
         F_T_q = 0.0
