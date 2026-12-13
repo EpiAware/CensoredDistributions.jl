@@ -127,7 +127,7 @@ tangents propagate. Returns a typed zero when `hi <= lo`.
   rule).
 
 # Examples
-```@example
+```julia
 using CensoredDistributions
 
 # Integrate x^2 over [0, 1] (exact value 1/3)
@@ -164,7 +164,7 @@ calls `solve`.
 - `upper`: Upper integration bound.
 
 # Examples
-```@example
+```julia
 using CensoredDistributions
 
 solver = CensoredDistributions.GaussLegendre(; n = 64)

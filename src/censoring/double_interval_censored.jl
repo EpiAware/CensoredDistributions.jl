@@ -25,7 +25,7 @@ The order of operations ensures mathematical correctness, particularly that trun
 A composed distribution that can be used with all standard `Distributions.jl` methods (`rand`, `pdf`, `cdf`, etc.).
 
 # Examples
-```@example
+```julia
 using CensoredDistributions, Distributions
 
 # Basic primary censoring only (uses default Uniform(0, 1))
@@ -68,12 +68,14 @@ function double_interval_censored(
         interval::Union{Real, Nothing} = nothing,
         method::Union{AbstractSolverMethod, Nothing} = nothing,
         force_numeric = nothing
-)
+    )
     _check_dist(dist, "dist")
     _check_dist(primary_event, "primary_event")
     # Start with primary censoring (always applied)
-    result = primary_censored(dist, primary_event; method = method,
-        force_numeric = force_numeric)
+    result = primary_censored(
+        dist, primary_event; method = method,
+        force_numeric = force_numeric
+    )
 
     # Apply truncation if specified
     if !isnothing(lower) || !isnothing(upper)

@@ -3,7 +3,11 @@
 # Core distribution types (public but not exported)
 public PrimaryCensored
 public IntervalCensored
-public Weighted
+
+# Accessors for the censoring wrappers (public but not exported), so
+# extensions in other packages use only public API.
+public interval_width, is_regular_intervals, boundaries
+public get_primary_event, solver_method
 public Convolved
 
 # Primary censoring solver supertype (public but not exported).

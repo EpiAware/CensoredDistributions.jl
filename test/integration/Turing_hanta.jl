@@ -48,7 +48,7 @@
 # also gives ground truth for parameter recovery. A future PR may add the
 # real data behind the equivalence checks once #299 lands.
 
-@testitem "hanta latent: simulate -> recover (no Rt)" tags=[:turing] begin
+@testitem "hanta latent: simulate -> recover (no Rt)" tags = [:turing] begin
     using Turing
     using DynamicPPL
     using Distributions
@@ -129,7 +129,8 @@
     # walk, the NegativeBinomial offspring term, and the `Zobs` data all
     # stripped out. Only incubation + transmission-timing remain.
     @model function latent_times_model(
-            source_idx, onset_lo, onset_hi, exp_lo, exp_hi)
+            source_idx, onset_lo, onset_hi, exp_lo, exp_hi
+        )
         N = length(source_idx)
 
         # Population parameters (upstream priors).
@@ -154,7 +155,8 @@
             if source_idx[i] == 0
                 # Zoonotic index: free latent infection time pre-onset.
                 T_inf[i] ~ hanta_window_prior(
-                    onset_lo[i] - 80.0, T_onset[i] - 1e-6)
+                    onset_lo[i] - 80.0, T_onset[i] - 1.0e-6
+                )
                 inc_i = T_onset[i] - T_inf[i]
                 Turing.@addlogprob! logpdf(inc_dist, inc_i)
             else
@@ -175,7 +177,8 @@
     end
 
     model = latent_times_model(
-        source_idx, onset_lo, onset_hi, exp_lo, exp_hi)
+        source_idx, onset_lo, onset_hi, exp_lo, exp_hi
+    )
 
     # Short chain to keep CI viable. `:slow` would gate a longer run; this
     # baseline keeps it minimal but enough to recover the order of the
@@ -206,7 +209,7 @@
     @test isapprox(mean(μ_δ_post), μ_δ_true; atol = 2.0)
 end
 
-@testitem "hanta latent: swap-point functions are isolated" tags=[:turing] begin
+@testitem "hanta latent: swap-point functions are isolated" tags = [:turing] begin
     # A guard test asserting the hand-rolled swap points behave as the
     # package features they will be replaced by must behave. When #295 /
     # #298 / #299 land, these become equivalence checks against the

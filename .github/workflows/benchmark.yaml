@@ -1,22 +1,39 @@
+# MANAGED by EpiAwarePackageTools.scaffold — do not edit by hand.
 name: Benchmark
 
-# Custom benchmark comparison that covers the evaluation AND AD gradient
-# suites against `main`, and posts a single PR comment grouped into
-# "Changed vs main" (inline) and "All benchmarks" (collapsed), each split
-# into Evaluation and AD gradients.
+# Benchmarks the evaluation AND AD gradient suites against `main` and posts a
+# single PR comparison comment (bucketed summary plus collapsed detail
+# tables, split into Evaluation and AD gradients — see
+# `EpiAwarePackageTools.Benchmarks.compare_comment`, called from the
+# scaffolded `benchmark/compare.jl` below).
 #
-# Each revision is benchmarked in its OWN job (a fresh runner checked out
-# at that revision), so `main` runs `main`'s sources and AD fixtures while
-# the PR runs its own. This is what lets the AD gradient benchmarks be
-# compared across an API change, where staging one set of fixtures against
-# both packages (the previous AirspeedVelocity setup) could not. Splitting
-# the revisions into separate jobs also keeps a single runner from loading
-# two heavy AD stacks (Enzyme + Mooncake) at once, which exhausted it.
+# Base and pull request run in ONE job on one runner. Each revision is
+# checked out into its own directory and benchmarked in a fresh Julia
+# process, with its own sources and its own `test/ADFixtures`. The runs are
+# sequential, so only one AD stack (e.g. Enzyme or Mooncake) is loaded at a
+# time. That removes the two reasons for separate jobs, an AD API change
+# across revisions and two heavy stacks on one runner.
+# The two revisions alternate for `BENCHMARK_ROUNDS` rounds, with the order
+# swapped each round so neither is always first, and the minimum of each
+# benchmark is kept per revision. That removes machine-to-machine noise from
+# the comparison.
 #
-# Uses `pull_request` (not `pull_request_target`): the comparison runs the
-# PR's own code, so the workflow under test is the PR's and the
-# comment-posting token stays scoped to same-repo PRs. Fork PRs get a
-# read-only token and will not post a comment.
+# The suite is split across a matrix, one cell per top-level benchmark group
+# (`BENCHMARK_SPLIT: groups`), so the groups run in parallel on their own
+# runners and a heavy group does not share a machine with another. Each cell
+# runs both revisions, interleaved, for its group only, selected through the
+# `BENCHMARK_GROUP` environment variable. A final job merges the cells and
+# posts the one comment. `benchmark_split = "none"` runs the whole suite in
+# a single cell. A package whose suite is too slow even so can use the
+# separate-jobs layout with `benchmark_layout = "separate"`.
+#
+# Every Julia process here runs uninstrumented. Code-coverage counters slow
+# the code they instrument, so a job that publishes timings collects no
+# coverage and calls no action that adds a coverage flag of its own.
+#
+# Uses `pull_request` (not `pull_request_target`), so the comparison runs
+# the PR's own code and the comment-posting token stays scoped to same-repo
+# PRs; fork PRs get a read-only token and will not post a comment.
 
 on:
   pull_request:
@@ -33,70 +50,269 @@ permissions:
   pull-requests: write
   issues: write
 
+# The Julia version and thread count the benchmarks run on. Set them with the
+# `benchmark_julia_version` and `benchmark_threads` scaffold options. One
+# version is enough for timings, so there is no version matrix.
+env:
+  BENCHMARK_JULIA_VERSION: '1'
+  JULIA_NUM_THREADS: '1'
+  # Rounds of base and pull request, set with `benchmark_rounds`.
+  BENCHMARK_ROUNDS: 2
+  # How the suite is split across the matrix, set with `benchmark_split`.
+  BENCHMARK_SPLIT: groups
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # One revision per job. `ref` selects the checkout; `name` labels the
-  # uploaded results artifact. The runner inlines a tiny runner script so
-  # it works even on `main`, which predates `benchmark/run.jl`.
-  benchmark:
-    name: Benchmark (${{ matrix.name }})
+  # The matrix: one cell per top-level benchmark group, read from the pull
+  # request's own suite, or a single cell for the whole suite.
+  groups:
+    name: Benchmark groups
     runs-on: ubuntu-latest
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: pr
-            ref: ${{ github.event.pull_request.head.sha }}
-          - name: main
-            ref: ${{ github.event.pull_request.base.sha }}
+    outputs:
+      matrix: ${{ steps.groups.outputs.matrix }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ matrix.ref }}
+          ref: ${{ github.event.pull_request.head.sha }}
       - uses: julia-actions/setup-julia@v3
         with:
-          version: '1'
+          version: ${{ env.BENCHMARK_JULIA_VERSION }}
       - uses: julia-actions/cache@v3
-      - name: Run benchmark suite
+      # The benchmark environment installs the package as a dependency
+      # (`Pkg.develop` + `Pkg.instantiate` below), and Pkg honours only the
+      # *active* project's `[sources]`. A dependency pinned there by git
+      # url/rev (not yet registered) cannot resolve, failing with "has no
+      # known versions!". Register each such pin into a throwaway
+      # registry in this runner's depot instead: registries are depot-level,
+      # so the dependency resolves by name in every environment on the
+      # runner. A package with no unregistered pins is a no-op.
+      #
+      # The scratch registry from an earlier run is stale (cached depot), so
+      # drop it first, before the guard: otherwise a package that has since
+      # dropped its pin is left with a registry still carrying the name,
+      # which fails the depot with a hash mismatch.
+      - name: Bootstrap registry for unregistered [sources] deps
         run: |
+          rm -rf "${JULIA_DEPOT_PATH:-$HOME/.julia}/registries/EpiAwareScratch"
+          if ! grep -qE '^\[sources(\.|\])' Project.toml; then
+            echo "no [sources] section: nothing to register"
+            exit 0
+          fi
+          julia -e '
+            using Pkg
+            Pkg.activate(; temp = true)
+            Pkg.add([
+                Pkg.PackageSpec(name = "LocalRegistry"),
+                Pkg.PackageSpec(
+                    name = "EpiAwarePackageTools",
+                    version = "0.5")])
+            using EpiAwarePackageTools.Benchmarks: bootstrap_sources_registry
+            done = bootstrap_sources_registry(pwd())
+            println(isempty(done) ? "no unregistered [sources] deps" :
+                    "registered: " * join(done, ", "))'
+      - name: List benchmark groups
+        id: groups
+        run: |
+          if [ "$BENCHMARK_SPLIT" = "none" ]; then
+            echo 'matrix={"include":[{"group":"","backend":"","slug":"all"}]}' \
+              >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           julia --project=benchmark -e '
             using Pkg
             Pkg.develop(path = pwd())
             Pkg.instantiate()
             using BenchmarkTools
             include("benchmark/benchmarks.jl")
-            results = run(SUITE; verbose = true, seconds = 1)
-            BenchmarkTools.save("results-${{ matrix.name }}.json", results)'
+            # One cell per group, and one per backend in "AD gradients".
+            slug(s) = replace(s, r"[^A-Za-z0-9]+" => "_")
+            cell(g, b) = "{\"group\":\"$(escape_string(g))\"," *
+                "\"backend\":\"$(escape_string(b))\"," *
+                "\"slug\":\"$(slug(isempty(b) ? g : g * "_" * b))\"}"
+            cells = String[]
+            for k in keys(SUITE)
+                g = string(k)
+                bs = Set{String}()
+                if g == "AD gradients"
+                    for scen in values(SUITE[k])
+                        scen isa BenchmarkGroup || continue
+                        union!(bs, string.(keys(scen)))
+                    end
+                end
+                if isempty(bs)
+                    push!(cells, cell(g, ""))
+                else
+                    append!(cells, [cell(g, b) for b in sort!(collect(bs))])
+                end
+            end
+            isempty(cells) && push!(cells,
+                "{\"group\":\"\",\"backend\":\"\",\"slug\":\"all\"}")
+            open(ENV["GITHUB_OUTPUT"], "a") do io
+                println(io, "matrix={\"include\":[", join(cells, ","), "]}")
+            end'
+
+  benchmark:
+    name: Benchmark (${{ matrix.slug }})
+    needs: groups
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.groups.outputs.matrix) }}
+    env:
+      BENCHMARK_GROUP: ${{ matrix.group }}
+      BENCHMARK_AD_BACKEND: ${{ matrix.backend }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: ${{ env.BENCHMARK_JULIA_VERSION }}
+      - uses: julia-actions/cache@v3
+      # The benchmark environment installs the package as a dependency
+      # (`Pkg.develop` + `Pkg.instantiate` below), and Pkg honours only the
+      # *active* project's `[sources]`. A dependency pinned there by git
+      # url/rev (not yet registered) cannot resolve, failing with "has no
+      # known versions!". Register each such pin into a throwaway
+      # registry in this runner's depot instead: registries are depot-level,
+      # so the dependency resolves by name in every environment on the
+      # runner. A package with no unregistered pins is a no-op.
+      #
+      # The scratch registry from an earlier run is stale (cached depot), so
+      # drop it first, before the guard: otherwise a package that has since
+      # dropped its pin is left with a registry still carrying the name,
+      # which fails the depot with a hash mismatch.
+      - name: Bootstrap registry for unregistered [sources] deps
+        run: |
+          rm -rf "${JULIA_DEPOT_PATH:-$HOME/.julia}/registries/EpiAwareScratch"
+          if ! grep -qE '^\[sources(\.|\])' Project.toml; then
+            echo "no [sources] section: nothing to register"
+            exit 0
+          fi
+          julia -e '
+            using Pkg
+            Pkg.activate(; temp = true)
+            Pkg.add([
+                Pkg.PackageSpec(name = "LocalRegistry"),
+                Pkg.PackageSpec(
+                    name = "EpiAwarePackageTools",
+                    version = "0.5")])
+            using EpiAwarePackageTools.Benchmarks: bootstrap_sources_registry
+            done = bootstrap_sources_registry(pwd())
+            println(isempty(done) ? "no unregistered [sources] deps" :
+                    "registered: " * join(done, ", "))'
+      # One checkout per revision, so each has its own sources and fixtures.
+      - name: Check out both revisions
+        run: |
+          git worktree add "$RUNNER_TEMP/rev/pr" \
+            "${{ github.event.pull_request.head.sha }}"
+          git worktree add "$RUNNER_TEMP/rev/main" \
+            "${{ github.event.pull_request.base.sha }}"
+      - name: Instantiate both benchmark environments
+        run: |
+          for rev in pr main; do
+            (cd "$RUNNER_TEMP/rev/$rev" &&
+              julia --project=benchmark -e '
+                using Pkg
+                Pkg.develop(path = pwd())
+                Pkg.instantiate()')
+          done
+      # Inlines a bare `BenchmarkTools` call, not `benchmark/run.jl`, so it
+      # still works on an older revision that predates that script.
+      # `BENCHMARK_GROUP` keeps only that top-level group of the suite.
+      - name: Run interleaved rounds
+        run: |
+          mkdir -p rounds
+          for round in $(seq 1 "$BENCHMARK_ROUNDS"); do
+            if [ $((round % 2)) -eq 1 ]; then
+              order="main pr"
+            else
+              order="pr main"
+            fi
+            for rev in $order; do
+              echo "::group::round $round, $rev"
+              (cd "$RUNNER_TEMP/rev/$rev" &&
+                julia --project=benchmark -e '
+                  using BenchmarkTools
+                  include("benchmark/benchmarks.jl")
+                  group = get(ENV, "BENCHMARK_GROUP", "")
+                  suite = SUITE
+                  if !isempty(group)
+                      suite = BenchmarkGroup()
+                      haskey(SUITE, group) && (suite[group] = SUITE[group])
+                  end
+                  # A suite that ignores BENCHMARK_AD_BACKEND is pruned here.
+                  backend = get(ENV, "BENCHMARK_AD_BACKEND", "")
+                  if !isempty(backend) && haskey(suite, "AD gradients")
+                      for scen in values(suite["AD gradients"])
+                          scen isa BenchmarkGroup || continue
+                          for b in collect(keys(scen))
+                              string(b) == backend || delete!(scen, b)
+                          end
+                      end
+                  end
+                  results = run(suite; verbose = true, seconds = 1)
+                  BenchmarkTools.save(ARGS[1], results)' \
+                  "$GITHUB_WORKSPACE/rounds/$rev-${{ matrix.slug }}-$round.json")
+              echo "::endgroup::"
+            done
+          done
       - uses: actions/upload-artifact@v7
         with:
-          name: bench-${{ matrix.name }}
-          path: results-${{ matrix.name }}.json
+          name: bench-${{ matrix.slug }}
+          path: rounds
 
   compare:
     needs: benchmark
     runs-on: ubuntu-latest
     steps:
-      # PR checkout for `benchmark/compare.jl`.
+      # PR checkout, so this runs the workflow's own commit and can use the
+      # kit-shipped `benchmark/compare.jl`.
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
       - uses: julia-actions/setup-julia@v3
         with:
-          version: '1'
+          version: ${{ env.BENCHMARK_JULIA_VERSION }}
       - uses: actions/download-artifact@v8
         with:
-          path: artifacts
+          pattern: bench-*
+          path: rounds
+          merge-multiple: true
       - name: Build comparison comment
+        # Merges the rounds and cells of each revision to their minimum, then
+        # builds the comment from the two merged files. Runs in a scratch env
+        # that always carries the kit and `BenchmarkTools`.
         run: |
           julia -e '
-            import Pkg
+            using Pkg
             Pkg.activate(; temp = true)
-            Pkg.add("BenchmarkTools")
-            include("benchmark/compare.jl")' \
-            artifacts/bench-pr/results-pr.json \
-            artifacts/bench-main/results-main.json comment.md
+            Pkg.add([
+                Pkg.PackageSpec(
+                    name = "EpiAwarePackageTools",
+                    version = "0.5"),
+                Pkg.PackageSpec(name = "BenchmarkTools")])
+            using EpiAwarePackageTools.Benchmarks: min_merge
+            for rev in ("pr", "main")
+                files = filter(
+                    f -> startswith(f, rev * "-"), readdir("rounds"))
+                min_merge("results-$rev.json", joinpath.("rounds", files))
+            end
+            empty!(ARGS)
+            append!(ARGS, ["results-pr.json", "results-main.json",
+                           "comment.md"])
+            include("benchmark/compare.jl")'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: results-merged
+          path: |
+            results-pr.json
+            results-main.json
       - name: Post comparison comment
         uses: actions/github-script@v9
         with:
@@ -118,3 +334,20 @@ jobs:
               await github.rest.issues.createComment(
                 { owner, repo, issue_number, body });
             }
+      - name: Regression gate
+        # On with `benchmark_regression_threshold`. Runs after the comment is
+        # posted, so the comment still appears, and fails the check listing
+        # the benchmarks at or above the threshold (`regressions.txt`, written
+        # by `benchmark/compare.jl`).
+        if: ${{ !cancelled() && env.BENCHMARK_REGRESSION_THRESHOLD }}
+        run: |
+          if [ ! -f regressions.txt ]; then
+            echo "::error::No regression report; see the comment step."
+            exit 1
+          fi
+          if [ -s regressions.txt ]; then
+            echo "::error::Benchmarks at or above ${BENCHMARK_REGRESSION_THRESHOLD}x their base time:"
+            cat regressions.txt
+            exit 1
+          fi
+          echo "No benchmark at or above ${BENCHMARK_REGRESSION_THRESHOLD}x its base time."

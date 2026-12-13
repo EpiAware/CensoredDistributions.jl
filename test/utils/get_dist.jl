@@ -87,6 +87,7 @@ end
 end
 
 @testitem "Test get_dist with Weighted distributions" begin
+    using ModifiedDistributions: weight, Weighted
     using Distributions
 
     # Test extraction of underlying distribution from weighted distribution
@@ -118,6 +119,7 @@ end
 end
 
 @testitem "Test get_dist with Product distributions" begin
+    using ModifiedDistributions: weight, Weighted
     using Distributions
 
     # Test extraction of component distributions from Product
@@ -161,7 +163,7 @@ end
     components_weighted = get_dist(wd_array)
     @test length(components_weighted) == 3
     @test all(
-        comp isa CensoredDistributions.Weighted for comp in components_weighted
+        comp isa Weighted for comp in components_weighted
     )
 end
 
@@ -225,6 +227,7 @@ end
 end
 
 @testitem "Test get_dist with Distributions.Censored distributions" begin
+    using ModifiedDistributions: weight, Weighted
     using Distributions
 
     # Test extraction of uncensored distribution from Censored
@@ -295,6 +298,7 @@ end
 end
 
 @testitem "Test get_dist with nested distributions" begin
+    using ModifiedDistributions: weight, Weighted
     using Distributions
 
     # Test IntervalCensored wrapping PrimaryCensored
@@ -355,6 +359,7 @@ end
 end
 
 @testitem "Test get_dist return types and type stability" begin
+    using ModifiedDistributions: weight, Weighted
     using Distributions
 
     # Test type stability for base distributions
@@ -394,6 +399,7 @@ end
 end
 
 @testitem "Test get_dist integration with distribution interface" begin
+    using ModifiedDistributions: weight, Weighted
     using Distributions
     using Random
 
@@ -473,18 +479,19 @@ end
 end
 
 @testitem "Test get_dist with edge cases" begin
+    using ModifiedDistributions: weight, Weighted
     using Distributions
 
     # Test with very small/large parameter values
-    tiny_normal = Normal(0, 1e-10)
+    tiny_normal = Normal(0, 1.0e-10)
     @test get_dist(tiny_normal) === tiny_normal
 
-    large_normal = Normal(1e10, 1e5)
+    large_normal = Normal(1.0e10, 1.0e5)
     @test get_dist(large_normal) === large_normal
 
     # Test with extreme weights
     base = Normal(0, 1)
-    tiny_weight = weight(base, 1e-10)
+    tiny_weight = weight(base, 1.0e-10)
     @test get_dist(tiny_weight) === base
 
     # Test with single-element product distribution
@@ -498,22 +505,22 @@ end
 
     # Test IntervalCensored with very small intervals
     continuous = Normal(0, 1)
-    tiny_ic = interval_censored(continuous, 1e-6)
+    tiny_ic = interval_censored(continuous, 1.0e-6)
     @test get_dist(tiny_ic) === continuous
 
     # Test PrimaryCensored with very narrow primary event window
     delay = Exponential(1.0)
-    narrow_primary = Uniform(0, 1e-8)
+    narrow_primary = Uniform(0, 1.0e-8)
     narrow_pc = primary_censored(delay, narrow_primary)
     @test get_dist(narrow_pc) === delay
 
     # Test Truncated with extreme bounds
     base_extreme = Normal(0, 1)
-    extreme_trunc = truncated(base_extreme, -1e10, 1e10)
+    extreme_trunc = truncated(base_extreme, -1.0e10, 1.0e10)
     @test get_dist(extreme_trunc) === base_extreme
 
     # Test Truncated with very narrow bounds
-    narrow_trunc = truncated(Normal(0, 1), -1e-8, 1e-8)
+    narrow_trunc = truncated(Normal(0, 1), -1.0e-8, 1.0e-8)
     @test get_dist(narrow_trunc) isa Normal
 
     # Test Truncated with bounds at distribution bounds
@@ -523,6 +530,7 @@ end
 end
 
 @testitem "Test get_dist with double_interval_censored distributions" begin
+    using ModifiedDistributions: weight, Weighted
     using Distributions
 
     # Test that get_dist works with all forms of double interval censored distributions
@@ -563,7 +571,8 @@ end
     # Test that all forms work with different distribution types
     exp_delay = Exponential(2.0)
     d7 = double_interval_censored(
-        exp_delay, primary_event = primary, upper = 5, interval = 0.5)
+        exp_delay, primary_event = primary, upper = 5, interval = 0.5
+    )
     @test get_dist_recursive(d7) === exp_delay
 
     # Test nested with weighted distributions
@@ -576,6 +585,7 @@ end
 end
 
 @testitem "Test get_dist preserves distribution properties" begin
+    using ModifiedDistributions: weight, Weighted
     using Distributions
 
     # Test that extracted distributions maintain their mathematical properties
@@ -611,14 +621,14 @@ end
         LogNormal(0.5, 0.8),
         Exponential(2.0),
         Gamma(3.0, 0.5),
-        Uniform(1.0, 5.0)
+        Uniform(1.0, 5.0),
     ]
 
     for dist in test_distributions
         # Test through various wrappers
         wrapped_distributions = Any[
             weight(dist, 2.0),
-            interval_censored(dist, 1.0)
+            interval_censored(dist, 1.0),
         ]
 
         # Only add truncated version if it creates a proper Truncated wrapper
@@ -634,7 +644,7 @@ end
         # distributions
         # (non-negative support, appropriate for delay modeling)
         if (dist isa LogNormal || dist isa Exponential || dist isa Gamma) &&
-           (minimum(dist) >= 0 || isinf(minimum(dist)))
+                (minimum(dist) >= 0 || isinf(minimum(dist)))
             push!(wrapped_distributions, primary_censored(dist, Uniform(0, 1)))
         end
 
@@ -647,6 +657,7 @@ end
 end
 
 @testitem "Test get_dist_recursive with single wrapper distributions" begin
+    using ModifiedDistributions: weight, Weighted
     using Distributions
 
     # Test that single-wrapped distributions behave same as get_dist
@@ -685,6 +696,7 @@ end
 end
 
 @testitem "Test get_dist_recursive with nested wrapper distributions" begin
+    using ModifiedDistributions: weight, Weighted
     using Distributions
 
     # Test deeply nested: Weighted{IntervalCensored{Normal}}
@@ -758,6 +770,7 @@ end
 end
 
 @testitem "Test get_dist_recursive with Product distributions" begin
+    using ModifiedDistributions: weight, Weighted
     using Distributions
 
     # Test Product with base distributions
@@ -789,7 +802,7 @@ end
     # Test Product with deeply nested wrappers
     deeply_nested = [
         weight(interval_censored(Normal(0, 1), 1.0), 2.0),
-        interval_censored(weight(Exponential(1), 1.5), 0.5)
+        interval_censored(weight(Exponential(1), 1.5), 0.5),
     ]
     pd_deep = product_distribution(deeply_nested)
 
@@ -816,7 +829,7 @@ end
     # Test Product with nested Truncated distributions
     nested_trunc_components = [
         weight(truncated(Normal(0, 1), -2, 2), 1.5),
-        interval_censored(truncated(Gamma(2, 1), 0.5, 10), 0.25)
+        interval_censored(truncated(Gamma(2, 1), 0.5, 10), 0.25),
     ]
     pd_nested_trunc = product_distribution(nested_trunc_components)
 
@@ -828,6 +841,7 @@ end
 end
 
 @testitem "Test get_dist_recursive with truncated distributions" begin
+    using ModifiedDistributions: weight, Weighted
     using Distributions
 
     # Test that standalone truncated distributions unwrap completely
@@ -892,6 +906,7 @@ end
 end
 
 @testitem "Test get_dist_recursive type consistency and performance" begin
+    using ModifiedDistributions: weight, Weighted
     using Distributions
 
     # Test that recursive version returns same type as base for simple cases
@@ -938,6 +953,7 @@ end
 end
 
 @testitem "Test get_dist_recursive with distribution interface" begin
+    using ModifiedDistributions: weight, Weighted
     using Distributions
     using Random
 

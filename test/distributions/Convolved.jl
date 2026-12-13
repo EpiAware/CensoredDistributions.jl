@@ -49,9 +49,9 @@ end
     ref = convolve(a, b)
     xs = -5.0:1.0:8.0
     for x in xs
-        @test cdf(d, x) ≈ cdf(ref, x) atol=1e-10
-        @test pdf(d, x) ≈ pdf(ref, x) atol=1e-10
-        @test logpdf(d, x) ≈ logpdf(ref, x) atol=1e-8
+        @test cdf(d, x) ≈ cdf(ref, x) atol = 1.0e-10
+        @test pdf(d, x) ≈ pdf(ref, x) atol = 1.0e-10
+        @test logpdf(d, x) ≈ logpdf(ref, x) atol = 1.0e-8
     end
 
     # Equal-scale Gamma + Gamma (shapes add)
@@ -60,8 +60,8 @@ end
     dg = convolve_distributions(g1, g2)
     refg = convolve(g1, g2)
     for x in 0.5:1.0:12.0
-        @test cdf(dg, x) ≈ cdf(refg, x) atol=1e-10
-        @test pdf(dg, x) ≈ pdf(refg, x) atol=1e-10
+        @test cdf(dg, x) ≈ cdf(refg, x) atol = 1.0e-10
+        @test pdf(dg, x) ≈ pdf(refg, x) atol = 1.0e-10
     end
 
     # Three Normals fold pairwise analytically
@@ -69,7 +69,7 @@ end
     d3 = convolve_distributions(a, b, c)
     ref3 = convolve(convolve(a, b), c)
     for x in -5.0:1.0:8.0
-        @test cdf(d3, x) ≈ cdf(ref3, x) atol=1e-10
+        @test cdf(d3, x) ≈ cdf(ref3, x) atol = 1.0e-10
     end
 
     # Equal-rate Exponentials convolve to a Gamma analytically
@@ -77,7 +77,7 @@ end
     de = convolve_distributions(e1, Exponential(1.5))
     refe = convolve(e1, Exponential(1.5))
     for x in 0.5:1.0:10.0
-        @test cdf(de, x) ≈ cdf(refe, x) atol=1e-10
+        @test cdf(de, x) ≈ cdf(refe, x) atol = 1.0e-10
     end
 end
 
@@ -93,7 +93,7 @@ end
     cases = [
         (Normal(1.0, 2.0), Normal(-0.5, 1.5), -3.0, 8.0),
         (Gamma(2.0, 1.5), Gamma(3.0, 1.5), 0.5, 12.0),
-        (Exponential(1.5), Exponential(1.5), 0.3, 8.0)
+        (Exponential(1.5), Exponential(1.5), 0.3, 8.0),
     ]
     for (a, b, lo, hi) in cases
         dn = convolve_distributions(a, b; force_numeric = true)
@@ -102,12 +102,13 @@ end
         # force_numeric must actually bypass the analytic specialisation.
         @test CensoredDistributions._maybe_analytic(dn) === nothing
         @test CensoredDistributions._maybe_analytic(
-            convolve_distributions(a, b)) !== nothing
+            convolve_distributions(a, b)
+        ) !== nothing
 
         xs = collect(range(lo, hi; length = 10))
         for x in xs
-            @test cdf(dn, x) ≈ cdf(ref, x) atol=1e-6
-            @test pdf(dn, x) ≈ pdf(ref, x) atol=1e-6
+            @test cdf(dn, x) ≈ cdf(ref, x) atol = 1.0e-6
+            @test pdf(dn, x) ≈ pdf(ref, x) atol = 1.0e-6
         end
 
         # Batched numeric vs analytic ground truth (looser shared-window
@@ -115,8 +116,8 @@ end
         # by vector norm).
         cb = cdf(dn, xs)
         pb = pdf(dn, xs)
-        @test maximum(abs.(cb .- [cdf(ref, x) for x in xs])) < 2e-4
-        @test maximum(abs.(pb .- [pdf(ref, x) for x in xs])) < 6e-3
+        @test maximum(abs.(cb .- [cdf(ref, x) for x in xs])) < 2.0e-4
+        @test maximum(abs.(pb .- [pdf(ref, x) for x in xs])) < 6.0e-3
     end
 end
 
@@ -130,15 +131,19 @@ end
 
     dg = convolve_distributions(Gamma(2.0, 1.0), Gamma(3.0, 2.0))
     @test 0.0 <= cdf(dg, 5.0) <= 1.0
-    sg = [rand(rng, Gamma(2.0, 1.0)) + rand(rng, Gamma(3.0, 2.0))
-          for _ in 1:200_000]
-    @test cdf(dg, 8.0) ≈ mean(sg .<= 8.0) atol=5e-3
+    sg = [
+        rand(rng, Gamma(2.0, 1.0)) + rand(rng, Gamma(3.0, 2.0))
+            for _ in 1:200_000
+    ]
+    @test cdf(dg, 8.0) ≈ mean(sg .<= 8.0) atol = 5.0e-3
 
     de = convolve_distributions(Exponential(1.0), Exponential(2.0))
     @test 0.0 <= cdf(de, 3.0) <= 1.0
-    se = [rand(rng, Exponential(1.0)) + rand(rng, Exponential(2.0))
-          for _ in 1:200_000]
-    @test cdf(de, 3.0) ≈ mean(se .<= 3.0) atol=5e-3
+    se = [
+        rand(rng, Exponential(1.0)) + rand(rng, Exponential(2.0))
+            for _ in 1:200_000
+    ]
+    @test cdf(de, 3.0) ≈ mean(se .<= 3.0) atol = 5.0e-3
 end
 
 @testitem "Convolved numeric path matches Monte Carlo" begin
@@ -155,16 +160,16 @@ end
 
     for q in (1.5, 2.5, 4.0, 6.0)
         emp = mean(samples .<= q)
-        @test cdf(d, q) ≈ emp atol=5e-3
+        @test cdf(d, q) ≈ emp atol = 5.0e-3
     end
 
     # pdf from the density convolution integral is positive and consistent
     # with logpdf
     @test pdf(d, 3.0) > 0
-    @test logpdf(d, 3.0) ≈ log(pdf(d, 3.0)) atol=1e-8
+    @test logpdf(d, 3.0) ≈ log(pdf(d, 3.0)) atol = 1.0e-8
 
     # Mean of samples matches sum of component means
-    @test mean(samples) ≈ mean(a) + mean(b) atol=2e-2
+    @test mean(samples) ≈ mean(a) + mean(b) atol = 2.0e-2
 end
 
 @testitem "Convolved numeric path with unbounded-below component" begin
@@ -194,13 +199,13 @@ end
         @test 0.0 <= c <= 1.0
         @test p >= 0.0
         @test insupport(d, q)
-        @test c ≈ mean(samples .<= q) atol=5e-3
+        @test c ≈ mean(samples .<= q) atol = 5.0e-3
     end
 
     # Scalar and batched paths agree for the unbounded-below component.
     xs = [-1.0, 0.5, 2.0, 4.0]
-    @test cdf(d, xs) ≈ [cdf(d, x) for x in xs] rtol=5e-4
-    @test pdf(d, xs) ≈ [pdf(d, x) for x in xs] rtol=1e-3
+    @test cdf(d, xs) ≈ [cdf(d, x) for x in xs] rtol = 5.0e-4
+    @test pdf(d, xs) ≈ [pdf(d, x) for x in xs] rtol = 1.0e-3
 end
 
 @testitem "Convolved pdf matches analytic and Monte Carlo" begin
@@ -212,8 +217,8 @@ end
     d = convolve_distributions(a, b)
     ref = convolve(a, b)
     for x in -4.0:0.5:6.0
-        @test pdf(d, x) ≈ pdf(ref, x) atol=1e-10
-        @test logpdf(d, x) ≈ logpdf(ref, x) atol=1e-8
+        @test pdf(d, x) ≈ pdf(ref, x) atol = 1.0e-10
+        @test logpdf(d, x) ≈ logpdf(ref, x) atol = 1.0e-8
     end
 
     g1 = Gamma(2.0, 1.5)
@@ -221,7 +226,7 @@ end
     dg = convolve_distributions(g1, g2)
     refg = convolve(g1, g2)
     for x in 0.5:0.5:12.0
-        @test pdf(dg, x) ≈ pdf(refg, x) atol=1e-10
+        @test pdf(dg, x) ≈ pdf(refg, x) atol = 1.0e-10
     end
 
     # Non-analytic pair: density convolution integral vs Monte-Carlo
@@ -229,23 +234,25 @@ end
     rng = MersenneTwister(123)
     dn = convolve_distributions(Gamma(2.0, 1.0), LogNormal(0.5, 0.4))
     n = 4_000_000
-    s = [rand(rng, Gamma(2.0, 1.0)) + rand(rng, LogNormal(0.5, 0.4))
-         for _ in 1:n]
+    s = [
+        rand(rng, Gamma(2.0, 1.0)) + rand(rng, LogNormal(0.5, 0.4))
+            for _ in 1:n
+    ]
     hw = 0.05
     for x in (2.0, 3.0, 5.0)
         emp = mean((s .> x - hw) .& (s .<= x + hw)) / (2hw)
-        @test pdf(dn, x) ≈ emp rtol=2e-2
+        @test pdf(dn, x) ≈ emp rtol = 2.0e-2
     end
 
     grid = collect(0.05:0.1:30.0)
-    @test sum(pdf(dn, grid)) * 0.1 ≈ 1.0 atol=2e-3
+    @test sum(pdf(dn, grid)) * 0.1 ≈ 1.0 atol = 2.0e-3
 
     # Bounded components: triangular-style density, exact midpoint value
     # and unit mass.
     du = convolve_distributions(Uniform(0.0, 2.0), Uniform(0.0, 3.0))
-    @test pdf(du, 2.5) ≈ 1 / 3 atol=1e-6
+    @test pdf(du, 2.5) ≈ 1 / 3 atol = 1.0e-6
     gu = collect(0.005:0.01:5.0)
-    @test sum(pdf(du, gu)) * 0.01 ≈ 1.0 atol=1e-3
+    @test sum(pdf(du, gu)) * 0.01 ≈ 1.0 atol = 1.0e-3
 end
 
 @testitem "Convolved rand sums components" begin
@@ -254,8 +261,8 @@ end
     rng = MersenneTwister(1)
     d = convolve_distributions(Gamma(2.0, 1.0), Normal(3.0, 0.5))
     s = [rand(rng, d) for _ in 1:200_000]
-    @test mean(s) ≈ 2.0 + 3.0 atol=5e-2
-    @test var(s) ≈ var(Gamma(2.0, 1.0)) + 0.25 atol=1e-1
+    @test mean(s) ≈ 2.0 + 3.0 atol = 5.0e-2
+    @test var(s) ≈ var(Gamma(2.0, 1.0)) + 0.25 atol = 1.0e-1
 end
 
 @testitem "Convolved batched cdf/logpdf match scalar" begin
@@ -271,21 +278,21 @@ end
     # ~1e-4 (cdf) / ~5e-4 (pdf) on this batch.
     cdf_batch = cdf(d, xs)
     cdf_scalar = [cdf(d, x) for x in xs]
-    @test cdf_batch ≈ cdf_scalar rtol=5e-4
+    @test cdf_batch ≈ cdf_scalar rtol = 5.0e-4
 
     pdf_batch = pdf(d, xs)
     pdf_scalar = [pdf(d, x) for x in xs]
-    @test pdf_batch ≈ pdf_scalar rtol=1e-3
+    @test pdf_batch ≈ pdf_scalar rtol = 1.0e-3
 
     lp_batch = logpdf(d, xs)
     lp_scalar = [logpdf(d, x) for x in xs]
-    @test lp_batch ≈ lp_scalar rtol=1e-3
+    @test lp_batch ≈ lp_scalar rtol = 1.0e-3
 
     # Analytic path
     da = convolve_distributions(Normal(0.0, 1.0), Normal(1.0, 2.0))
-    @test cdf(da, xs) ≈ [cdf(da, x) for x in xs] atol=1e-10
-    @test pdf(da, xs) ≈ [pdf(da, x) for x in xs] atol=1e-10
-    @test logpdf(da, xs) ≈ [logpdf(da, x) for x in xs] atol=1e-10
+    @test cdf(da, xs) ≈ [cdf(da, x) for x in xs] atol = 1.0e-10
+    @test pdf(da, xs) ≈ [pdf(da, x) for x in xs] atol = 1.0e-10
+    @test logpdf(da, xs) ≈ [logpdf(da, x) for x in xs] atol = 1.0e-10
 end
 
 @testitem "Convolved batched cdf does a single solve" begin
@@ -303,7 +310,7 @@ end
     # typical-batch test above.
     d = convolve_distributions(Gamma(2.0, 1.0), LogNormal(0.5, 0.4))
     xs = collect(0.5:0.25:8.0)
-    @test cdf(d, xs) ≈ [cdf(d, x) for x in xs] rtol=5e-3
+    @test cdf(d, xs) ≈ [cdf(d, x) for x in xs] rtol = 5.0e-3
 end
 
 @testitem "Convolved composes with truncated" begin
@@ -327,17 +334,18 @@ end
 
     # PMF over a partition sums to ~1
     total = sum(pdf(ic, x) for x in 0.0:1.0:60.0)
-    @test total ≈ 1.0 atol=1e-2
+    @test total ≈ 1.0 atol = 1.0e-2
     @test pdf(ic, 3.0) >= 0
     @test get_dist(ic) === d
 end
 
 @testitem "Convolved composes with weight" begin
+    using ModifiedDistributions: weight, Weighted
     using Distributions
 
     d = convolve_distributions(Normal(0.0, 1.0), Normal(1.0, 2.0))
     wd = weight(d, 3.0)
-    @test logpdf(wd, 1.0) ≈ 3.0 * logpdf(d, 1.0) atol=1e-8
+    @test logpdf(wd, 1.0) ≈ 3.0 * logpdf(d, 1.0) atol = 1.0e-8
     @test get_dist(wd) === d
 end
 
@@ -357,15 +365,15 @@ end
     # Analytic path: logcdf/ccdf agree with the convolved reference.
     da = convolve_distributions(Normal(0.0, 1.0), Normal(1.0, 2.0))
     refa = convolve(Normal(0.0, 1.0), Normal(1.0, 2.0))
-    @test logcdf(da, 2.0) ≈ logcdf(refa, 2.0) atol=1e-10
-    @test ccdf(da, 2.0) ≈ ccdf(refa, 2.0) atol=1e-10
-    @test logccdf(da, 2.0) ≈ logccdf(refa, 2.0) atol=1e-8
+    @test logcdf(da, 2.0) ≈ logcdf(refa, 2.0) atol = 1.0e-10
+    @test ccdf(da, 2.0) ≈ ccdf(refa, 2.0) atol = 1.0e-10
+    @test logccdf(da, 2.0) ≈ logccdf(refa, 2.0) atol = 1.0e-8
 
     # Numeric path: logcdf matches log of cdf and ccdf = 1 - cdf.
     dn = convolve_distributions(Gamma(2.0, 1.0), LogNormal(0.5, 0.4))
-    @test logcdf(dn, 3.0) ≈ log(cdf(dn, 3.0)) atol=1e-10
-    @test ccdf(dn, 3.0) ≈ 1 - cdf(dn, 3.0) atol=1e-10
-    @test logccdf(dn, 3.0) ≈ log1p(-cdf(dn, 3.0)) atol=1e-6
+    @test logcdf(dn, 3.0) ≈ log(cdf(dn, 3.0)) atol = 1.0e-10
+    @test ccdf(dn, 3.0) ≈ 1 - cdf(dn, 3.0) atol = 1.0e-10
+    @test logccdf(dn, 3.0) ≈ log1p(-cdf(dn, 3.0)) atol = 1.0e-6
 
     # logccdf edge cases via a bounded numeric-path distribution where
     # the support endpoints give exact CDF 0 and 1.
@@ -399,7 +407,7 @@ end
     @test cb[1] == 0.0
     @test cb[end] == 1.0
     @test all(0.0 .<= cb .<= 1.0)
-    @test cb ≈ [cdf(d, x) for x in xs] rtol=1e-3
+    @test cb ≈ [cdf(d, x) for x in xs] rtol = 1.0e-3
 
     # logpdf batched outside-support entry returns -Inf.
     lp = logpdf(d, xs)
@@ -413,7 +421,7 @@ end
     @test pb[1] == 0.0
     @test pb[end] == 0.0
     @test pb[3] > 0
-    @test pb ≈ [pdf(d, x) for x in xs] rtol=1e-2
+    @test pb ≈ [pdf(d, x) for x in xs] rtol = 1.0e-2
 
     # All-below-support batches collapse the shared window, hitting the
     # per-point scalar fallback (every entry is 0).

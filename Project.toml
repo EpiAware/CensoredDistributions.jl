@@ -2,9 +2,10 @@ name = "CensoredDistributions"
 uuid = "b2eeebe4-5992-4301-9193-7ebc9f62c855"
 license = "MIT"
 authors = ["Sam Abbott", "Damon Bayer", "Sam Brand", "Michael DeWitt", "Joseph Lemaitre"]
-version = "0.2.22"
+version = "0.3.0"
 
 [deps]
+ConvolvedDistributions = "f5b942c9-bc5b-4664-8486-7f531bb06742"
 Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
 DocStringExtensions = "ffbed154-4ef7-542d-bbb7-c09d3a79fcae"
 EpiAwareADTools = "908e2895-a690-4874-a954-ca006cb9734d"
@@ -19,25 +20,23 @@ Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
 
 [weakdeps]
 ChainRulesCore = "d360d2e6-b24c-11e9-a2a3-2a2ae2dbcce4"
-ConvolvedDistributions = "f5b942c9-bc5b-4664-8486-7f531bb06742"
 Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
 Integrals = "de52edbc-65ea-441a-8357-d3a637375a31"
 Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
 
 [extensions]
 CensoredDistributionsChainRulesCoreExt = "ChainRulesCore"
-CensoredDistributionsConvolvedDistributionsExt = "ConvolvedDistributions"
 CensoredDistributionsEnzymeExt = "Enzyme"
 CensoredDistributionsIntegralsExt = "Integrals"
 CensoredDistributionsMooncakeExt = "Mooncake"
 
 [compat]
 ChainRulesCore = "1"
-ConvolvedDistributions = "0.2, 0.3, 0.4"
+ConvolvedDistributions = "0.5"
 Distributions = "0.25"
 DocStringExtensions = "0.9, 0.10"
 Enzyme = "0.13"
-EpiAwareADTools = "0.1, 0.2.4"
+EpiAwareADTools = "0.2.4"
 FastGaussQuadrature = "1"
 Integrals = "4, 5.1"
 LogExpFunctions = "0.3, 1.0"
@@ -48,7 +47,13 @@ PrecompileTools = "1"
 Random = "1"
 SpecialFunctions = "2"
 Statistics = "1"
-julia = "1.10, 1.11, 1.12"
+julia = "1.12"
+
+# Git pins for unregistered releases: remove each once ConvolvedDistributions
+# 0.5.0 and EpiAwareADTools 0.2.5 (and ModifiedDistributions) are registered.
+[sources]
+ConvolvedDistributions = {url = "https://github.com/EpiAware/ConvolvedDistributions.jl", rev = "3f655ad56adce15c43d64288c28725676dc8746c"}  # pragma: allowlist secret
+EpiAwareADTools = {url = "https://github.com/EpiAware/EpiAwareADTools.jl", rev = "0369a684bc7cc733f53a404d01b2ec9d98d24858"}  # pragma: allowlist secret
 
 [workspace]
 projects = ["test", "docs"]

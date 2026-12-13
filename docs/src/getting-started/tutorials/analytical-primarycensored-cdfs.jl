@@ -85,7 +85,7 @@ pc_gamma_numerical = primary_censored(
 ## Store solver types for display
 solver_types = (
     analytical = typeof(pc_gamma_analytical.method),
-    numerical = typeof(pc_gamma_numerical.method)
+    numerical = typeof(pc_gamma_numerical.method),
 )
 
 md"""
@@ -117,8 +117,8 @@ cdf_compare_df = vcat(
 
 fig_cdf_compare = draw(
     data(cdf_compare_df) *
-    mapping(:x, :cdf => "CDF", color = :method => "Method") *
-    visual(Lines, linewidth = 2);
+        mapping(:x, :cdf => "CDF", color = :method => "Method") *
+        visual(Lines, linewidth = 2);
     axis = (title = "CDF Comparison: Analytical vs Numerical",)
 );
 
@@ -144,7 +144,7 @@ weibull_delay = Weibull(2.0, 1.5)
 function benchmark_cdf_methods(
         dist, primary, name;
         x_values = [0.5, 1.0, 2.0, 5.0, 10.0, 20.0]
-)
+    )
     ## Create both versions
     d_analytical = primary_censored(dist, primary)
     d_numerical = primary_censored(
@@ -157,8 +157,8 @@ function benchmark_cdf_methods(
     numerical_times = Float64[]
 
     for x in x_values
-        bench_analytical = @benchmark(cdf($d_analytical, $x), samples=100)
-        bench_numerical = @benchmark(cdf($d_numerical, $x), samples=100)
+        bench_analytical = @benchmark(cdf($d_analytical, $x), samples = 100)
+        bench_numerical = @benchmark(cdf($d_numerical, $x), samples = 100)
 
         ## Extract times in microseconds
         time_analytical = median(
@@ -184,7 +184,7 @@ function benchmark_cdf_methods(
         mean_speedup = mean(speedups),
         median_speedup = median(speedups),
         min_speedup = minimum(speedups),
-        max_speedup = maximum(speedups)
+        max_speedup = maximum(speedups),
     )
 end
 
@@ -198,7 +198,7 @@ benchmark_results = [
     ),
     benchmark_cdf_methods(
         weibull_delay, primary_uniform, "Weibull"
-    )
+    ),
 ];
 
 md"""
@@ -221,28 +221,32 @@ summary_df = DataFrame(
 )
 
 speedup_long_df = vcat(
-    [DataFrame(
-         distribution = r.name,
-         x = r.x_values,
-         speedup = r.speedups
-     ) for r in benchmark_results]...
+    [
+        DataFrame(
+            distribution = r.name,
+            x = r.x_values,
+            speedup = r.speedups
+        ) for r in benchmark_results
+    ]...
 )
 
 times_long_df = vcat(
-    [vcat(
-         DataFrame(
-             distribution = r.name,
-             x = r.x_values,
-             time_us = r.analytical_μs,
-             method = "Analytical"
-         ),
-         DataFrame(
-             distribution = r.name,
-             x = r.x_values,
-             time_us = r.numerical_μs,
-             method = "Numerical"
-         )
-     ) for r in benchmark_results]...
+    [
+        vcat(
+            DataFrame(
+                distribution = r.name,
+                x = r.x_values,
+                time_us = r.analytical_μs,
+                method = "Analytical"
+            ),
+            DataFrame(
+                distribution = r.name,
+                x = r.x_values,
+                time_us = r.numerical_μs,
+                method = "Numerical"
+            )
+        ) for r in benchmark_results
+    ]...
 )
 
 fig_benchmarks = Figure(size = (700, 900))
@@ -275,16 +279,18 @@ end
 draw!(
     fig_benchmarks[2, 1],
     data(speedup_long_df) *
-    mapping(
+        mapping(
         :x,
         :speedup => "Speedup Factor",
         color = :distribution => "Distribution"
     ) *
-    (visual(Lines, linewidth = 2) +
-     visual(Scatter, markersize = 8));
+        (
+        visual(Lines, linewidth = 2) +
+            visual(Scatter, markersize = 8)
+    );
     axis = (
         title = "Speedup Factor by x Value",
-        xscale = log10
+        xscale = log10,
     )
 )
 
@@ -292,17 +298,17 @@ draw!(
 draw!(
     fig_benchmarks[3, 1],
     data(times_long_df) *
-    mapping(
+        mapping(
         :x,
         :time_us => "Time (microseconds)",
         color = :distribution => "Distribution",
         linestyle = :method => "Method"
     ) *
-    visual(Lines, linewidth = 2);
+        visual(Lines, linewidth = 2);
     axis = (
         title = "Computation Time Comparison",
         xscale = log10,
-        yscale = log10
+        yscale = log10,
     )
 );
 
@@ -340,7 +346,7 @@ function compare_accuracy(dist, primary, name, x_range)
         analytical = cdf_analytical,
         numerical = cdf_numerical,
         errors = abs_errors,
-        max_error = maximum(abs_errors)
+        max_error = maximum(abs_errors),
     )
 end
 
@@ -362,7 +368,7 @@ accuracy_weibull = compare_accuracy(
 max_errors = (
     gamma = accuracy_gamma.max_error,
     lognormal = accuracy_lognormal.max_error,
-    weibull = accuracy_weibull.max_error
+    weibull = accuracy_weibull.max_error,
 )
 
 md"""
@@ -393,17 +399,17 @@ cdf_accuracy_df = vcat(
 error_df = vcat(
     DataFrame(
         x = collect(accuracy_gamma.x),
-        err = accuracy_gamma.errors .+ 1e-17,
+        err = accuracy_gamma.errors .+ 1.0e-17,
         distribution = "Gamma"
     ),
     DataFrame(
         x = collect(accuracy_lognormal.x),
-        err = accuracy_lognormal.errors .+ 1e-17,
+        err = accuracy_lognormal.errors .+ 1.0e-17,
         distribution = "LogNormal"
     ),
     DataFrame(
         x = collect(accuracy_weibull.x),
-        err = accuracy_weibull.errors .+ 1e-17,
+        err = accuracy_weibull.errors .+ 1.0e-17,
         distribution = "Weibull"
     )
 )
@@ -413,12 +419,12 @@ fig_acc = Figure(size = (700, 600))
 draw!(
     fig_acc[1, 1],
     data(cdf_accuracy_df) *
-    mapping(
+        mapping(
         :x,
         :cdf => "CDF",
         color = :distribution => "Distribution"
     ) *
-    visual(Lines, linewidth = 2);
+        visual(Lines, linewidth = 2);
     axis = (
         title = "CDF Comparison: Analytical vs Numerical",
     )
@@ -427,16 +433,16 @@ draw!(
 draw!(
     fig_acc[2, 1],
     data(error_df) *
-    mapping(
+        mapping(
         :x,
         :err => "Absolute Error",
         color = :distribution => "Distribution"
     ) *
-    visual(Lines, linewidth = 2);
+        visual(Lines, linewidth = 2);
     axis = (
         title = "Absolute Error: |Analytical - Numerical|",
         yscale = log10,
-        limits = (nothing, (1e-17, 1e-13))
+        limits = (nothing, (1.0e-17, 1.0e-13)),
     )
 );
 
@@ -460,7 +466,7 @@ analytical_methods = methods(
     CensoredDistributions.primarycensored_cdf,
     (
         Any, Any, Real,
-        CensoredDistributions.AnalyticalSolver
+        CensoredDistributions.AnalyticalSolver,
     )
 )
 
@@ -503,7 +509,7 @@ pc_gamma_custom = primary_censored(
 ## Store solver information for display
 solver_info = (
     default = typeof(pc_default.method.solver),
-    custom = typeof(pc_custom.method.solver)
+    custom = typeof(pc_custom.method.solver),
 )
 
 md"""

@@ -159,9 +159,11 @@ end
     # Samples should be discretized versions of the underlying distribution
     # Test by checking that sample mean is close to discretized mean
     continuous_samples = rand(MersenneTwister(123), d, n_samples)
-    discretized_samples = [CensoredDistributions.floor_to_interval(s, interval)
-                           for s in continuous_samples]
-    @test mean(samples)≈mean(discretized_samples) rtol=0.1
+    discretized_samples = [
+        CensoredDistributions.floor_to_interval(s, interval)
+            for s in continuous_samples
+    ]
+    @test mean(samples) ≈ mean(discretized_samples) rtol = 0.1
 end
 
 @testitem "Test IntervalCensored sampling - arbitrary intervals" begin
@@ -288,10 +290,10 @@ end
     # Test out-of-support values for underlying distribution
     # For Normal distribution, all real values are technically in support
     # but we can test extreme values
-    @test logpdf(ic, -1e10) ≠ NaN  # Very large negative value
-    @test logpdf(ic, 1e10) ≠ NaN   # Very large positive value
-    @test isfinite(logpdf(ic, -1e10)) || logpdf(ic, -1e10) == -Inf
-    @test isfinite(logpdf(ic, 1e10)) || logpdf(ic, 1e10) == -Inf
+    @test logpdf(ic, -1.0e10) ≠ NaN  # Very large negative value
+    @test logpdf(ic, 1.0e10) ≠ NaN   # Very large positive value
+    @test isfinite(logpdf(ic, -1.0e10)) || logpdf(ic, -1.0e10) == -Inf
+    @test isfinite(logpdf(ic, 1.0e10)) || logpdf(ic, 1.0e10) == -Inf
 
     # Test with bounded distribution
     bounded_dist = truncated(Exponential(1.0), 0.0, 10.0)
@@ -322,11 +324,11 @@ end
 
     # Test with very small intervals that might cause numerical issues
     d = Normal(0, 1)
-    tiny_interval = 1e-10
+    tiny_interval = 1.0e-10
     ic_tiny = interval_censored(d, tiny_interval)
 
     # Test values that should have very small probability mass
-    test_vals = [0.0, 1e-11, 5.0, -3.0]
+    test_vals = [0.0, 1.0e-11, 5.0, -3.0]
     for x in test_vals
         logpdf_val = logpdf(ic_tiny, x)
         @test logpdf_val ≠ NaN
@@ -335,7 +337,7 @@ end
     end
 
     # Test with very wide intervals
-    huge_interval = 1e10
+    huge_interval = 1.0e10
     ic_huge = interval_censored(d, huge_interval)
 
     for x in test_vals
@@ -346,11 +348,11 @@ end
     end
 
     # Test with extreme distribution parameters
-    extreme_dist = Normal(1e6, 1e-6)  # Very concentrated distribution
+    extreme_dist = Normal(1.0e6, 1.0e-6)  # Very concentrated distribution
     ic_extreme = interval_censored(extreme_dist, 1.0)
 
     # Test near the distribution centre
-    centre = 1e6
+    centre = 1.0e6
     nearby_vals = [centre - 1.0, centre, centre + 1.0]
     for x in nearby_vals
         logpdf_val = logpdf(ic_extreme, x)
@@ -404,8 +406,8 @@ end
         logpdf_val = logpdf(ic, x)
 
         if pdf_val > 0
-            @test logpdf_val≈log(pdf_val) rtol=1e-12
-            @test pdf_val≈exp(logpdf_val) rtol=1e-12
+            @test logpdf_val ≈ log(pdf_val) rtol = 1.0e-12
+            @test pdf_val ≈ exp(logpdf_val) rtol = 1.0e-12
         else
             @test logpdf_val == -Inf
             @test pdf_val == 0.0
@@ -440,7 +442,7 @@ end
         (Gamma(2, 1), [0.0, 1.0, 3.0, 6.0]),  # Arbitrary intervals
         (Exponential(2), 1.0),         # Regular interval
         (Weibull(1.5, 2), [0.0, 0.5, 2.0]),   # Arbitrary intervals
-        (truncated(Normal(0, 1), -2, 2), 0.25)  # Truncated underlying dist
+        (truncated(Normal(0, 1), -2, 2), 0.25),  # Truncated underlying dist
     ]
 
     for (dist, intervals) in test_distributions
@@ -451,7 +453,8 @@ end
             # Test a range of values
             if isa(intervals, AbstractVector)
                 test_range = range(
-                    minimum(intervals) - 1, maximum(intervals) + 1, length = 10)
+                    minimum(intervals) - 1, maximum(intervals) + 1, length = 10
+                )
             else
                 test_range = range(-3, 10, length = 10)
             end
@@ -486,7 +489,7 @@ end
     @test logpdf(ic, 2.0) == -Inf  # Upper boundary of last interval (no mass)
 
     # Test values just inside/outside boundaries
-    ε = 1e-12
+    ε = 1.0e-12
     @test logpdf(ic, -2.0 + ε) > -Inf  # Just inside first interval
     @test logpdf(ic, -2.0 - ε) == -Inf # Just outside first interval
     @test logpdf(ic, 2.0 - ε) > -Inf   # Just inside last interval
@@ -512,8 +515,10 @@ end
     # integration), so boundary caching provides real speedup
     # We force numerical integration here to ensure the CDF is expensive enough
     # for the caching overhead to be worthwhile in this benchmark.
-    d = primary_censored(LogNormal(1.0, 0.5), Uniform(0, 1);
-        method = NumericSolver())
+    d = primary_censored(
+        LogNormal(1.0, 0.5), Uniform(0, 1);
+        method = NumericSolver()
+    )
     ic_regular = interval_censored(d, 1.0)
     ic_arbitrary = interval_censored(
         d, [0.0, 2.0, 4.0, 6.0, 8.0, 10.0]
@@ -542,11 +547,11 @@ end
     )
     speedup_regular = time_broadcast_reg / time_vectorised_reg
     @info "Regular intervals speedup:" *
-          " $(round(speedup_regular, digits=1))x" *
-          " (vectorised=" *
-          "$(round(time_vectorised_reg*1000, digits=3)) ms" *
-          " vs broadcast=" *
-          "$(round(time_broadcast_reg*1000, digits=3)) ms)"
+        " $(round(speedup_regular, digits = 1))x" *
+        " (vectorised=" *
+        "$(round(time_vectorised_reg * 1000, digits = 3)) ms" *
+        " vs broadcast=" *
+        "$(round(time_broadcast_reg * 1000, digits = 3)) ms)"
     @test speedup_regular > 1.0
 
     # Test arbitrary intervals
@@ -558,11 +563,11 @@ end
     )
     speedup_arbitrary = time_broadcast_arb / time_vectorised_arb
     @info "Arbitrary intervals speedup:" *
-          " $(round(speedup_arbitrary, digits=1))x" *
-          " (vectorised=" *
-          "$(round(time_vectorised_arb*1000, digits=3)) ms" *
-          " vs broadcast=" *
-          "$(round(time_broadcast_arb*1000, digits=3)) ms)"
+        " $(round(speedup_arbitrary, digits = 1))x" *
+        " (vectorised=" *
+        "$(round(time_vectorised_arb * 1000, digits = 3)) ms" *
+        " vs broadcast=" *
+        "$(round(time_broadcast_arb * 1000, digits = 3)) ms)"
     @test speedup_arbitrary > 1.0
 
     # Test correctness for both approaches
@@ -613,10 +618,10 @@ end
     @test logpdf_vectorised_edge[end] == -Inf  # 5.0 outside intervals
 
     # Test with extreme distribution parameters
-    extreme_d = Normal(1e6, 1e-3)  # Very concentrated distribution
+    extreme_d = Normal(1.0e6, 1.0e-3)  # Very concentrated distribution
     ic_extreme = interval_censored(extreme_d, 1.0)
 
-    x_extreme = [1e6 - 1, 1e6, 1e6 + 1]
+    x_extreme = [1.0e6 - 1, 1.0e6, 1.0e6 + 1]
 
     pdf_broadcast_extreme = pdf.(ic_extreme, x_extreme)
     pdf_vectorised_extreme = pdf(ic_extreme, x_extreme)
@@ -635,7 +640,8 @@ end
     x_regular = [2.0, 2.3, 2.7, 3.0, 3.2]
 
     boundaries_regular = CensoredDistributions._collect_unique_boundaries(
-        ic_regular, x_regular)
+        ic_regular, x_regular
+    )
 
     @test issorted(boundaries_regular)
     @test length(unique(boundaries_regular)) == length(boundaries_regular)  # All unique
@@ -650,7 +656,8 @@ end
     x_arbitrary = [1.0, 3.0, 6.0, 9.0]  # One in each interval, one outside
 
     boundaries_arbitrary = CensoredDistributions._collect_unique_boundaries(
-        ic_arbitrary, x_arbitrary)
+        ic_arbitrary, x_arbitrary
+    )
 
     @test issorted(boundaries_arbitrary)
     @test length(unique(boundaries_arbitrary)) == length(boundaries_arbitrary)
@@ -662,10 +669,12 @@ end
     # Test _compute_pdfs_with_cache with the parallel sorted-boundary /
     # cdf-value arrays (replaces the old `Dict` cache, #699).
     cdf_values_regular = CensoredDistributions._compute_boundary_cdfs(
-        ic_regular, boundaries_regular)
+        ic_regular, boundaries_regular
+    )
 
     pdfs_cached = CensoredDistributions._compute_pdfs_with_cache(
-        ic_regular, x_regular, boundaries_regular, cdf_values_regular)
+        ic_regular, x_regular, boundaries_regular, cdf_values_regular
+    )
     pdfs_direct = pdf.(ic_regular, x_regular)
 
     @test pdfs_cached ≈ pdfs_direct
@@ -675,7 +684,8 @@ end
     # Test type promotion in helper functions
     x_int = [2, 3, 4]  # Integer array
     boundaries_promoted = CensoredDistributions._collect_unique_boundaries(
-        ic_regular, x_int)
+        ic_regular, x_int
+    )
     @test eltype(boundaries_promoted) == promote_type(Int, Float64)  # Should be Float64
 end
 

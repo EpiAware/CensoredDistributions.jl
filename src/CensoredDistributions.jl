@@ -2,23 +2,22 @@ module CensoredDistributions
 
 # Non-submodule imports
 using DocStringExtensions: @template, DOCSTRING, EXPORTS, IMPORTS, TYPEDEF, TYPEDFIELDS,
-                           TYPEDSIGNATURES
+    TYPEDSIGNATURES
 using Random: AbstractRNG
 
 # Explicit imports approach for issue #121
 # Import functions that we extend (for method extension)
 import Distributions: params, insupport, pdf, logpdf, cdf, logcdf,
-                      ccdf, logccdf, quantile, mean, var, std, median, sampler,
-                      loglikelihood
+    ccdf, logccdf, quantile, mean, var, std, median, sampler
 # Import from Base for functions we extend that are re-exported by Distributions
 import Base: minimum, maximum
 # Use explicit using for types, constructors, and utility functions (no method extension)
 using Distributions: Distributions, Distribution, UnivariateDistribution,
-                     Continuous,
-                     ValueSupport, Truncated, Product, Censored, truncated,
-                     product_distribution, Exponential, Gamma, LogNormal, Uniform,
-                     Weibull, Normal, shape, scale, meanlogx, stdlogx,
-                     _in_closed_interval
+    Continuous,
+    ValueSupport, Truncated, truncated,
+    Exponential, Gamma, LogNormal, Uniform,
+    Weibull, Normal, shape, scale, meanlogx, stdlogx,
+    _in_closed_interval
 
 using PrecompileTools: @setup_workload, @compile_workload
 
@@ -26,13 +25,18 @@ using LogExpFunctions: logsubexp, log1mexp
 
 using SpecialFunctions: gamma
 
-# Shared AD-safety machinery (EpiAware/CensoredDistributions.jl#850): the
-# gamma-CDF helper carrying the shape-parameter derivative and the AD-safe
-# cdf/logcdf hooks, formerly duplicated in `src/utils/gamma_ad.jl`. `_gamma_cdf`
-# is EpiAwareADTools-internal (its per-backend rules key on it) but reached
-# directly by the analytical Weibull/Gamma path, the same as the sibling
-# ConvolvedDistributions.jl.
-using EpiAwareADTools: _gamma_cdf, cdf_ad_safe, logcdf_ad_safe
+# Shared AD-safety machinery from EpiAwareADTools
+# (EpiAware/CensoredDistributions.jl#850): the AD-safe cdf/logcdf hooks, which
+# route a `Gamma` through the gamma CDF whose per-backend rules the analytical
+# Weibull/Gamma path relies on.
+using EpiAwareADTools: cdf_ad_safe, logcdf_ad_safe
+
+# Shared vocabulary owned by ConvolvedDistributions: the cdf-bracketing
+# quantile for duck-typed inputs, and `get_dist`/`get_dist_recursive`, which
+# this package extends for its own wrappers and re-exports so
+# `using CensoredDistributions` still provides them.
+using ConvolvedDistributions: ConvolvedDistributions, cdf_bracket_quantile
+import ConvolvedDistributions: get_dist, get_dist_recursive
 
 import FastGaussQuadrature  # provides Gauss-Legendre nodes for the default solver
 
@@ -56,7 +60,7 @@ export ExponentiallyTilted
 export convolve_distributions
 
 # Exported utilities
-export weight, get_dist, get_dist_recursive
+export get_dist, get_dist_recursive
 
 include("docstrings.jl")
 
@@ -72,7 +76,6 @@ include("censoring/double_interval_censored.jl")
 include("distributions/ExponentiallyTilted.jl")
 include("distributions/Convolved.jl")
 
-include("utils/Weighted.jl")
 include("utils/get_dist.jl")
 include("utils/quantile_optimization.jl")
 
@@ -92,7 +95,7 @@ end
         Gamma(2.0, 1.5),
         LogNormal(1.5, 0.75),
         Weibull(2.0, 1.5),
-        Exponential(1.5)
+        Exponential(1.5),
     )
     primary = Uniform(0.0, 1.0)
     x = 2.5
@@ -102,7 +105,8 @@ end
             for method in (AnalyticalSolver(), NumericSolver())
                 dic = double_interval_censored(
                     d; primary_event = primary, upper = 10.0,
-                    interval = 1.0, method = method)
+                    interval = 1.0, method = method
+                )
                 cdf(dic, x)
                 logcdf(dic, x)
                 pdf(dic, x)
