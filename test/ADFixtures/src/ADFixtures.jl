@@ -142,6 +142,17 @@ function backend_broken_scenarios()
 end
 
 """
+    gradient_tolerance()
+
+Tolerance for every backend's gradient against the ForwardDiff reference.
+`PrimaryCensored.logpdf` is a central difference of `logcdf` with step
+`1e-8` (see the module docstring), so backends agree with the reference to
+about `1e-6` relative rather than to machine precision; `rtol = 1e-5` sits
+just above that.
+"""
+gradient_tolerance() = (; rtol = 1.0e-5, atol = 1.0e-6)
+
+"""
     scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
 
 Return a `Vector{DIT.Scenario{:gradient, :out}}`. When
