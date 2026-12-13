@@ -28,14 +28,15 @@ using SpecialFunctions: gamma
 # Shared AD-safety machinery from EpiAwareADTools
 # (EpiAware/CensoredDistributions.jl#850): the AD-safe cdf/logcdf hooks, which
 # route a `Gamma` through the gamma CDF whose per-backend rules the analytical
-# Weibull/Gamma path relies on, and the cdf-bracketing quantile for duck-typed
-# inputs.
-using EpiAwareADTools: cdf_ad_safe, logcdf_ad_safe,
-    cdf_bracket_quantile
+# Weibull/Gamma path relies on.
+using EpiAwareADTools: cdf_ad_safe, logcdf_ad_safe
 
-# Shared wrapper vocabulary: methods for this package's types are added here
-# and re-exported so `using CensoredDistributions` still provides them.
-import EpiAwareADTools: get_dist, get_dist_recursive
+# Shared vocabulary owned by ConvolvedDistributions: the cdf-bracketing
+# quantile for duck-typed inputs, and `get_dist`/`get_dist_recursive`, which
+# this package extends for its own wrappers and re-exports so
+# `using CensoredDistributions` still provides them.
+using ConvolvedDistributions: ConvolvedDistributions, cdf_bracket_quantile
+import ConvolvedDistributions: get_dist, get_dist_recursive
 
 import FastGaussQuadrature  # provides Gauss-Legendre nodes for the default solver
 

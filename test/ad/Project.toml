@@ -24,8 +24,7 @@ TestItems = "1c621080-faea-4a02-84b6-bbd5e436b8fe"
 [sources]
 ADFixtures = {path = "../ADFixtures"}
 CensoredDistributions = {path = "../.."}
-EpiAwareADTools = {url = "https://github.com/EpiAware/EpiAwareADTools.jl", rev = "4e572c52291ec6af3bb4de6fc60b9042c80e6d5a"}  # pragma: allowlist secret
-ModifiedDistributions = {url = "https://github.com/EpiAware/ModifiedDistributions.jl", rev = "b0a02c8afb7007b0cb1cc8a387104bf76906cb85"}  # pragma: allowlist secret
+ModifiedDistributions = {url = "https://github.com/EpiAware/ModifiedDistributions.jl", rev = "0c22aa9d77242116da8690c203b076d72c3701f2"}  # pragma: allowlist secret
 
 [compat]
 EpiAwarePackageTools = "0.5.3"

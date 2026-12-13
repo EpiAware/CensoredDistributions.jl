@@ -1,6 +1,6 @@
-# `get_dist` and `get_dist_recursive` are the shared EpiAwareADTools
+# `get_dist` and `get_dist_recursive` are the shared ConvolvedDistributions
 # generics. This package adds `get_dist` methods for its own wrappers;
-# EpiAwareADTools' `get_dist_recursive` unwraps through them.
+# ConvolvedDistributions' `get_dist_recursive` unwraps through them.
 
 @doc raw"""
 

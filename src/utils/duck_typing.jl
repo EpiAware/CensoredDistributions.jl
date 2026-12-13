@@ -119,7 +119,7 @@ end
 
 Compute an initial quantile guess for `d` at probability `p`, using
 `quantile(d, p)` for `UnivariateDistribution` and
-`EpiAwareADTools.cdf_bracket_quantile` otherwise.
+`ConvolvedDistributions.cdf_bracket_quantile` otherwise.
 """
 @inline _initial_quantile(d::UnivariateDistribution, p::Real) = float(quantile(d, p))
 @inline _initial_quantile(d, p::Real) = cdf_bracket_quantile(d, p)
