@@ -29,11 +29,11 @@ function _make_weibull_g(k::Real, λ::Real)
     function weibull_g_specialized(t::Real)
         t <= 0 && return zero(t)
         x = (t / λ)^k
-        # γ(a, x) = Γ(a) · P(a, x). Routes through _gamma_cdf so each
-        # AD backend's rule on _gamma_cdf intercepts (ChainRules rrule
-        # for Mooncake/ReverseDiff/Zygote; explicit Dual methods for
-        # ForwardDiff).
-        return Γa * _gamma_cdf(a, one_a, x)
+        # γ(a, x) = Γ(a) · P(a, x). `cdf_ad_safe` routes a `Gamma` through
+        # EpiAwareADTools' gamma CDF, so each AD backend's rule on it
+        # intercepts (ChainRules rrule for Mooncake/ReverseDiff/Zygote;
+        # explicit Dual methods for ForwardDiff).
+        return Γa * cdf_ad_safe(Gamma(a, one_a), x)
     end
     return weibull_g_specialized
 end
@@ -341,19 +341,19 @@ function primarycensored_cdf(
 
     # F_T(y; k+1) via the recursion P(k+1, y) = P(k, y) - y^k e^{-y} / Γ(k+1)
     # so each endpoint pays one regularised-lower-incomplete-gamma call,
-    # not two. _gamma_cdf carries the ChainRules + Mooncake AD machinery
-    # for the shape-parameter derivative; the correction term is plain
+    # not two. `cdf_ad_safe` on a `Gamma` carries the ChainRules + Mooncake AD
+    # machinery for the shape-parameter derivative; the correction term is plain
     # arithmetic and differentiates trivially.
     inv_gamma_kp1 = inv(gamma(k + 1))
     E_T = k * θ
 
     yd = d / θ
-    F_T_d = _gamma_cdf(k, θ, d)
+    F_T_d = cdf_ad_safe(Gamma(k, θ), d)
     M_T_d = E_T * (F_T_d - yd^k * exp(-yd) * inv_gamma_kp1)
 
     if q > 0
         yq = q / θ
-        F_T_q = _gamma_cdf(k, θ, q)
+        F_T_q = cdf_ad_safe(Gamma(k, θ), q)
         M_T_q = E_T * (F_T_q - yq^k * exp(-yq) * inv_gamma_kp1)
     else
         F_T_q = 0.0

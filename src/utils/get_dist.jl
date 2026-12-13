@@ -1,210 +1,51 @@
-@doc "
+# `get_dist` and `get_dist_recursive` are the shared EpiAwareADTools
+# generics; this package adds `get_dist` methods for its own wrappers, and
+# `get_dist_recursive` unwraps through them.
 
-Extract the underlying distribution from a wrapped distribution type.
+@doc raw"""
 
-This utility function provides a consistent interface for extracting the core
-distribution from various wrapper types in the CensoredDistributions ecosystem.
-For unwrapped distributions, it returns the distribution unchanged.
+The delay distribution of a primary-censored distribution.
 
-# Arguments
-- `d`: A distribution or wrapped distribution
-
-# Returns
-The underlying distribution. For base distributions, returns `d` unchanged.
+Returns the distribution of times from the primary event to observation.
 
 # Examples
 ```julia
 using CensoredDistributions, Distributions
 
-# Base distribution - returns unchanged
-d1 = Normal(0, 1)
-get_dist(d1)
-
-# Primary censored distribution
-delay = LogNormal(1.5, 0.75)
-window = Uniform(0, 1)
-pc = primary_censored(delay, window)
-get_dist(pc)
-
-# Interval censored distribution
-continuous = Normal(5, 2)
-ic = interval_censored(continuous, 1.0)
-get_dist(ic)
+get_dist(primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1)))
 ```
-"
-function get_dist(d)
-    return d
-end
+"""
+get_dist(d::PrimaryCensored) = d.dist
 
-@doc "
+@doc raw"""
 
-Extract the delay distribution from a primary censored distribution.
-
-Returns the underlying delay distribution (the distribution of times from
-primary event to observation).
-"
-function get_dist(d::PrimaryCensored)
-    return d.dist
-end
-
-@doc "
-
-Extract the underlying continuous distribution from an interval censored
-distribution.
-
-Returns the continuous distribution that was discretised into intervals.
-"
-function get_dist(d::IntervalCensored)
-    return d.dist
-end
-
-@doc "
-
-Extract the underlying distribution from a weighted distribution.
-
-Returns the base distribution before weighting was applied.
-"
-function get_dist(d::Weighted)
-    return d.dist
-end
-
-@doc "
-
-Extract the component distributions from a convolved distribution.
-
-Returns a vector of the independent component distributions being summed.
-Like the `Product` method, this returns a vector rather than a single
-distribution.
-"
-function get_dist(d::Convolved)
-    return collect(d.components)
-end
-
-@doc "
-
-Extract the untruncated distribution from a truncated distribution.
-
-Returns the underlying continuous distribution before truncation bounds
-were applied.
-
-# Examples
-```julia
-using Distributions
-
-# Extract Normal from truncated Normal
-base = Normal(0, 1)
-trunc_dist = truncated(base, -2, 2)
-get_dist(trunc_dist)
-
-# Works with any truncated distribution
-gamma_base = Gamma(2, 1)
-trunc_gamma = truncated(gamma_base, 0.1, 5.0)
-get_dist(trunc_gamma)
-```
-"
-function get_dist(d::Truncated)
-    return d.untruncated
-end
-
-@doc "
-
-Extract the component distributions from a product distribution.
-
-Returns a vector containing the underlying distributions for each component
-of the product distribution. This is useful when working with vectorised
-distributions or multiple independent observations.
-
-# Note
-This method has different behaviour from other `get_dist` methods as it
-returns a vector of distributions rather than a single distribution.
-"
-function get_dist(d::Product)
-    return d.v
-end
-
-@doc "
-
-Extract the underlying distribution from a censored distribution.
-
-Returns the uncensored distribution before censoring bounds were applied.
-This method supports the `Censored` type from Distributions.jl created by
-the `censored()` function.
-
-# Examples
-```julia
-using Distributions
-
-# Extract Normal from censored Normal
-base = Normal(0, 1)
-censored_dist = censored(base, -2, 2)
-get_dist(censored_dist)
-
-# Works with any censored distribution
-gamma_base = Gamma(2, 1)
-censored_gamma = censored(gamma_base, 0.1, 5.0)
-get_dist(censored_gamma)
-```
-"
-function get_dist(d::Censored)
-    return d.uncensored
-end
-
-@doc "
-
-Recursively extract the underlying distribution from nested wrapper types.
-
-This function keeps applying `get_dist` until it reaches a distribution that
-doesn't have a specialised method, meaning no further unwrapping is possible.
-This is useful for deeply nested distributions like
-`IntervalCensored{Truncated{PrimaryCensored{...}}}`.
-
-# Arguments
-- `d`: A distribution or nested wrapped distribution
-
-# Returns
-The deeply underlying distribution after all unwrapping is complete.
+The continuous distribution an interval-censored distribution discretises.
 
 # Examples
 ```julia
 using CensoredDistributions, Distributions
 
-# Single wrapper - same as get_dist
-delay = LogNormal(1.5, 0.75)
-window = Uniform(0, 1)
-pc = primary_censored(delay, window)
-get_dist_recursive(pc)
-
-# Nested wrappers
-continuous = Normal(5, 2)
-ic = interval_censored(continuous, 1.0)
-weighted = weight(ic, 2.0)
-get_dist_recursive(weighted)
-
-# Double interval censored distributions (fully recursive)
-delay = LogNormal(1.5, 0.75)
-full_double = double_interval_censored(delay; upper=10, interval=1)
-get_dist_recursive(full_double)
-
-# Base distribution - returns unchanged
-d = Normal(0, 1)
-get_dist_recursive(d)
+get_dist(interval_censored(Normal(5, 2), 1.0))
 ```
+"""
+get_dist(d::IntervalCensored) = d.dist
 
-# Note
-For `Product` distributions, this function applies recursive extraction
-to each component, potentially returning mixed types of underlying
-distributions.
-"
-function get_dist_recursive(d)
-    next = get_dist(d)
-    # If get_dist returns the same object, we've reached the end
-    if next === d
-        return d
-    end
-    # For Product distributions, recursively unwrap components
-    if next isa AbstractVector
-        return [get_dist_recursive(component) for component in next]
-    end
-    # Otherwise, recursively unwrap the next level
-    return get_dist_recursive(next)
+@doc raw"""
+
+The component distributions of a convolved distribution, as a vector.
+
+# Examples
+```julia
+using CensoredDistributions, Distributions
+
+get_dist(convolve_distributions(Gamma(2, 1), LogNormal(0, 1)))
+```
+"""
+get_dist(d::Convolved) = collect(d.components)
+
+# Unwrap this package's wrappers all the way down. A `Convolved` maps over its
+# components, so the result is a vector, as for `get_dist`.
+function get_dist_recursive(d::Union{PrimaryCensored, IntervalCensored})
+    return get_dist_recursive(get_dist(d))
 end
+get_dist_recursive(d::Convolved) = map(get_dist_recursive, get_dist(d))
