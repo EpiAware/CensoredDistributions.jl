@@ -512,3 +512,24 @@ end
         @test @inferred(logcdf(dist_i, Inf32)) === zero(T_logcdf)
     end
 end
+
+@testitem "solver keyword sets the default AnalyticalSolver payload (#930)" begin
+    using Distributions
+    using Integrals
+
+    dist = Gamma(2.0, 1.5)
+    primary = truncated(Normal(0.5, 0.3), 0.0, 1.0)
+    d = primary_censored(dist, primary; solver = QuadGKJL())
+    @test CensoredDistributions.solver_method(d) isa AnalyticalSolver
+    @test CensoredDistributions.solver_method(d).solver isa QuadGKJL
+    ref = primary_censored(dist, primary; method = NumericSolver())
+    @test cdf(d, 2.0) ≈ cdf(ref, 2.0) atol = 1.0e-8
+
+    dic = double_interval_censored(dist; interval = 1.0, solver = QuadGKJL())
+    @test pdf(dic, 2.0) > 0
+
+    @test_throws ArgumentError primary_censored(
+        dist, primary; method = NumericSolver(), solver = QuadGKJL()
+    )
+    @test_throws ArgumentError primary_censored(dist, primary; method = :numeric)
+end

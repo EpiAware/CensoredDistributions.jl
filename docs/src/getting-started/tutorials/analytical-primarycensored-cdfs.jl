@@ -87,8 +87,8 @@ pc_gamma_numerical = primary_censored(
 
 ## Store solver types for display
 solver_types = (
-    analytical = typeof(pc_gamma_analytical.method),
-    numerical = typeof(pc_gamma_numerical.method),
+    analytical = typeof(CensoredDistributions.solver_method(pc_gamma_analytical)),
+    numerical = typeof(CensoredDistributions.solver_method(pc_gamma_numerical)),
 )
 
 md"""
@@ -506,7 +506,8 @@ New closed forms for a delay and a `Uniform` primary event belong in
 ConvolvedDistributions, which `PrimaryCensored` uses automatically.
 Derive the formula following the
 [primarycensored R package vignette](https://primarycensored.epinowcast.org/articles/analytic-solutions.html),
-then add it there with tests against numerical integration.
+then add it there as a `ConvolvedDistributions.convolved_cdf` method with
+tests against numerical integration.
 """
 
 md"""

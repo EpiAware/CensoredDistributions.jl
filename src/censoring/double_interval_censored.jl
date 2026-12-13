@@ -68,8 +68,6 @@ function double_interval_censored(
         interval::Union{Real, Nothing} = nothing,
         method = nothing, solver = nothing
     )
-    _check_dist(dist, "dist")
-    _check_dist(primary_event, "primary_event")
     # Start with primary censoring (always applied)
     result = primary_censored(
         dist, primary_event; method = method, solver = solver

@@ -103,3 +103,19 @@ end
         end
     end
 end
+
+@testitem "PrimaryCensored matches the legacy support, moments and truncation" setup = [PrimaryCensoredParity] begin
+    for delay in PARITY_DELAYS, pe in PARITY_WINDOWS
+        new, old = pair(delay, pe)
+        @test minimum(new) == minimum(old)
+        @test maximum(new) == maximum(old)
+        @test mean(new) ≈ mean(old)
+        @test var(new) ≈ var(old)
+        @test params(new) == params(old)
+        tnew = truncated(new; upper = 15.0)
+        told = truncated(old; upper = 15.0)
+        for x in (0.5, 2.0, 5.0, 10.0)
+            @test cdf(tnew, x) ≈ cdf(told, x) atol = 1.0e-8
+        end
+    end
+end

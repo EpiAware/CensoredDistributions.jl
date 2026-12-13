@@ -65,8 +65,6 @@ d_numeric = primary_censored(incubation, infection_window;
 function primary_censored(
         dist, primary_event; method = nothing, solver = nothing
     )
-    _check_dist(dist, "dist")
-    _check_dist(primary_event, "primary_event")
     return PrimaryCensored(dist, primary_event, _resolve_method(method, solver))
 end
 
@@ -74,6 +72,14 @@ end
 _resolve_method(::Nothing, ::Nothing) = AnalyticalSolver()
 _resolve_method(::Nothing, solver) = AnalyticalSolver(solver)
 _resolve_method(method::AbstractSolverMethod, ::Nothing) = method
+function _resolve_method(method, ::Nothing)
+    throw(
+        ArgumentError(
+            "`method` must be an AnalyticalSolver or NumericSolver, got " *
+                repr(method)
+        )
+    )
+end
 function _resolve_method(method, solver)
     throw(
         ArgumentError(
