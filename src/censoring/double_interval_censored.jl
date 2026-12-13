@@ -25,7 +25,7 @@ The order of operations ensures mathematical correctness, particularly that trun
 A composed distribution that can be used with all standard `Distributions.jl` methods (`rand`, `pdf`, `cdf`, etc.).
 
 # Examples
-```@example
+```julia
 using CensoredDistributions, Distributions
 
 # Basic primary censoring only (uses default Uniform(0, 1))

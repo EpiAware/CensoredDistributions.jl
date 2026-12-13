@@ -13,7 +13,7 @@ For unwrapped distributions, it returns the distribution unchanged.
 The underlying distribution. For base distributions, returns `d` unchanged.
 
 # Examples
-```@example
+```julia
 using CensoredDistributions, Distributions
 
 # Base distribution - returns unchanged
@@ -88,7 +88,7 @@ Returns the underlying continuous distribution before truncation bounds
 were applied.
 
 # Examples
-```@example
+```julia
 using Distributions
 
 # Extract Normal from truncated Normal
@@ -131,7 +131,7 @@ This method supports the `Censored` type from Distributions.jl created by
 the `censored()` function.
 
 # Examples
-```@example
+```julia
 using Distributions
 
 # Extract Normal from censored Normal
@@ -165,7 +165,7 @@ This is useful for deeply nested distributions like
 The deeply underlying distribution after all unwrapping is complete.
 
 # Examples
-```@example
+```julia
 using CensoredDistributions, Distributions
 
 # Single wrapper - same as get_dist

@@ -57,7 +57,7 @@ For r > 0, the distribution is tilted towards higher values; for r < 0, towards
 lower values. When r ≈ 0, it approaches a uniform distribution.
 
 # Examples
-```@example
+```julia
 using CensoredDistributions, Distributions
 
 # Exponentially increasing distribution
