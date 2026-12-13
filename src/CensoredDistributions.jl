@@ -8,14 +8,13 @@ using Random: AbstractRNG, default_rng, Xoshiro
 # Explicit imports approach for issue #121
 # Import functions that we extend (for method extension)
 import Distributions: params, insupport, pdf, logpdf, cdf, logcdf,
-    ccdf, logccdf, quantile, mean, var, std, median, sampler,
-    loglikelihood
+    ccdf, logccdf, quantile, mean, var, std, median, sampler
 # Import from Base for functions we extend that are re-exported by Distributions
 import Base: minimum, maximum
 # Use explicit using for types, constructors, and utility functions (no method extension)
 using Distributions: Distributions, Distribution, UnivariateDistribution,
-    Continuous, Discrete, Multivariate,
-    ValueSupport, Truncated, Product, truncated,
+    Continuous, Multivariate,
+    ValueSupport, Truncated, truncated,
     product_distribution, Exponential, Gamma, LogNormal, Uniform,
     Weibull, _in_closed_interval
 
@@ -26,21 +25,21 @@ using LogExpFunctions: log1mexp
 # Shared AD-safety machinery from EpiAwareADTools
 # (EpiAware/CensoredDistributions.jl#850): the AD-safe cdf/logcdf hooks, which
 # route a `Gamma` through the gamma CDF whose per-backend rules the analytical
-# Weibull/Gamma path relies on, and the cdf-bracketing quantile for duck-typed
-# inputs.
-using EpiAwareADTools: cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_safe,
-    cdf_bracket_quantile
+# Weibull/Gamma path relies on.
+using EpiAwareADTools: cdf_ad_safe, logcdf_ad_safe
 
-# Shared wrapper vocabulary: methods for this package's types are added here
-# and re-exported so `using CensoredDistributions` still provides them.
-import EpiAwareADTools: get_dist, get_dist_recursive
-
-# Primary censoring is a convolution of the primary event and the delay, so
-# its evaluation, solver methods and quantile inversion come from
+# Shared vocabulary owned by ConvolvedDistributions: the cdf-bracketing
+# quantile for duck-typed inputs, and `get_dist`/`get_dist_recursive`, which
+# this package extends for its own wrappers and re-exports so
+# `using CensoredDistributions` still provides them.
+#
+# Primary censoring is also a convolution of the primary event and the delay,
+# so its evaluation, solver methods and quantile inversion come from
 # ConvolvedDistributions (#928, #912, #919).
 using ConvolvedDistributions: ConvolvedDistributions, Convolved,
     AbstractSolverMethod, AnalyticalSolver, NumericSolver,
-    quantile_by_optimization
+    quantile_by_optimization, cdf_bracket_quantile
+import ConvolvedDistributions: get_dist, get_dist_recursive
 
 # Loaded so ConvolvedDistributions' Optimization extension, which supplies
 # `quantile_by_optimization`, is always active.
@@ -63,7 +62,7 @@ export latent, marginal
 export PrimaryEvent, PrimaryConditional
 
 # Exported utilities
-export weight, get_dist, get_dist_recursive
+export get_dist, get_dist_recursive
 
 include("docstrings.jl")
 
@@ -82,7 +81,6 @@ include("censoring/latent_observations.jl")
 
 include("distributions/ExponentiallyTilted.jl")
 
-include("utils/Weighted.jl")
 include("utils/get_dist.jl")
 
 # Public API - functions that are part of public interface but not exported

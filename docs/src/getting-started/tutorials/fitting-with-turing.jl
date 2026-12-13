@@ -49,6 +49,7 @@ using StatsBase
 using FlexiChains
 using FlexiChains: Parameter, Prefixed, parameters
 using CensoredDistributions
+using ModifiedDistributions: weight
 using ADTypes: AutoMooncakeForward, AutoMooncake
 import Mooncake
 

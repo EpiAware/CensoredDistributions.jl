@@ -18,6 +18,7 @@ module ADFixtures
 __precompile__(false)
 
 using CensoredDistributions
+using ModifiedDistributions: weight
 using Distributions: Distributions, Gamma, LogNormal, Weibull, Uniform, Normal,
     truncated, pdf, logpdf, logccdf, cdf
 using ADTypes: ADTypes, AutoForwardDiff, AutoReverseDiff, AutoMooncake,
