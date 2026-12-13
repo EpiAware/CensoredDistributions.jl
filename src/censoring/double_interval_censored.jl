@@ -68,12 +68,14 @@ function double_interval_censored(
         interval::Union{Real, Nothing} = nothing,
         method::Union{AbstractSolverMethod, Nothing} = nothing,
         force_numeric = nothing
-)
+    )
     _check_dist(dist, "dist")
     _check_dist(primary_event, "primary_event")
     # Start with primary censoring (always applied)
-    result = primary_censored(dist, primary_event; method = method,
-        force_numeric = force_numeric)
+    result = primary_censored(
+        dist, primary_event; method = method,
+        force_numeric = force_numeric
+    )
 
     # Apply truncation if specified
     if !isnothing(lower) || !isnothing(upper)

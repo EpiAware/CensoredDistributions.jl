@@ -9,7 +9,7 @@ Supports both:
 
 "
 struct IntervalCensored{D, T} <:
-       UnivariateDistribution{ValueSupport}
+    UnivariateDistribution{ValueSupport}
     "The underlying continuous distribution"
     dist::D
     "Either a scalar (regular intervals) or vector (boundaries for arbitrary intervals)"
@@ -18,7 +18,7 @@ struct IntervalCensored{D, T} <:
     function IntervalCensored(dist::D, interval::Real) where {D}
         _check_dist(dist, "dist")
         interval > 0 || throw(ArgumentError("Interval width must be positive"))
-        new{D, typeof(interval)}(dist, interval)
+        return new{D, typeof(interval)}(dist, interval)
     end
 
     function IntervalCensored(dist::D, boundaries::AbstractVector{<:Real}) where {D}
@@ -29,10 +29,10 @@ struct IntervalCensored{D, T} <:
             throw(ArgumentError("Interval boundaries must be sorted"))
         all(diff(boundaries) .> 0) ||
             throw(
-                ArgumentError("Interval boundaries must be strictly increasing")
-            )
+            ArgumentError("Interval boundaries must be strictly increasing")
+        )
 
-        new{D, typeof(boundaries)}(dist, boundaries)
+        return new{D, typeof(boundaries)}(dist, boundaries)
     end
 end
 
@@ -86,7 +86,8 @@ q75 = quantile(age_dist, 0.75)     # 75th percentile (boundary value)
 ```
 "
 function interval_censored(
-        dist, boundaries::AbstractVector{<:Real})
+        dist, boundaries::AbstractVector{<:Real}
+    )
     return IntervalCensored(dist, boundaries)
 end
 
@@ -221,7 +222,7 @@ function maximum(d::IntervalCensored)
         # Find last interval that could contain values
         idx = find_interval_index(cont_max, d.boundaries)
         return idx < length(d.boundaries) ? d.boundaries[idx] :
-               d.boundaries[end - 1]
+            d.boundaries[end - 1]
     end
 end
 
@@ -361,7 +362,8 @@ Uses the same boundary case handling as the scalar method.
 """
 function _compute_pdfs_with_cache(
         d::IntervalCensored, x::AbstractVector{<:Real},
-        boundaries::AbstractVector, cdf_values::AbstractVector)
+        boundaries::AbstractVector, cdf_values::AbstractVector
+    )
     # Get distribution bounds once for boundary case handling
     dist_min = minimum(get_dist(d))
     dist_max = maximum(get_dist(d))
@@ -376,11 +378,11 @@ function _compute_pdfs_with_cache(
         # Handle boundary cases for distributions with bounded support
         # For lower bound at or below distribution minimum, CDF is 0
         cdf_lower = lower <= dist_min ? zero(promote_type(eltype(x), eltype(d))) :
-                    _lookup_boundary_cdf(boundaries, cdf_values, lower)
+            _lookup_boundary_cdf(boundaries, cdf_values, lower)
 
         # For upper bound at or above distribution maximum, CDF is 1
         cdf_upper = upper >= dist_max ? one(promote_type(eltype(x), eltype(d))) :
-                    _lookup_boundary_cdf(boundaries, cdf_values, upper)
+            _lookup_boundary_cdf(boundaries, cdf_values, upper)
 
         return max(cdf_upper - cdf_lower, zero(cdf_upper))
     end
@@ -555,9 +557,11 @@ function quantile(d::IntervalCensored, p::Real)
         end
     end
 
-    return _quantile_optimization(d, p;
+    return _quantile_optimization(
+        d, p;
         result_postprocess_fn = result_postprocess_fn,
-        check_nan = true)
+        check_nan = true
+    )
 end
 
 # Sampler method for efficient sampling

@@ -50,13 +50,17 @@ struct Convolved{C <: Tuple} <: UnivariateDistribution{Continuous}
     force_numeric::Bool
 
     function Convolved(components::C; force_numeric::Bool = false) where {
-            C <: Tuple}
+            C <: Tuple,
+        }
         length(components) >= 1 ||
             throw(ArgumentError("Convolved needs at least one component"))
         all(c -> c isa UnivariateDistribution, components) ||
-            throw(ArgumentError(
-                "All components must be UnivariateDistributions"))
-        new{C}(components, force_numeric)
+            throw(
+            ArgumentError(
+                "All components must be UnivariateDistributions"
+            )
+        )
+        return new{C}(components, force_numeric)
     end
 end
 
@@ -99,7 +103,8 @@ cdf_numeric = cdf(dn, 2.0)
 "
 function convolve_distributions(
         components::AbstractVector{<:UnivariateDistribution};
-        force_numeric::Bool = false)
+        force_numeric::Bool = false
+    )
     length(components) >= 2 ||
         throw(ArgumentError("convolve_distributions needs at least two components"))
     return Convolved(Tuple(components); force_numeric = force_numeric)
@@ -107,7 +112,8 @@ end
 
 function convolve_distributions(
         c1::UnivariateDistribution, c2::UnivariateDistribution,
-        rest::UnivariateDistribution...; force_numeric::Bool = false)
+        rest::UnivariateDistribution...; force_numeric::Bool = false
+    )
     return Convolved((c1, c2, rest...); force_numeric = force_numeric)
 end
 
@@ -190,7 +196,7 @@ end
 
 # Fraction of probability trimmed from each tail of an unbounded
 # integration component when clamping an infinite quadrature window.
-const _CONVOLVED_TAIL = 1e-8
+const _CONVOLVED_TAIL = 1.0e-8
 
 # Clamp an integration window to a finite range. Both the integrand's
 # `f_C(t)` factor and (for the CDF) the transition of `F_R(x - t)` are
@@ -242,9 +248,11 @@ _convolution_pdf(d::Convolved, x::Real) = _convolved_numeric_pdf(d, x)
 # `kernel` is `_convolution_cdf` (CDF) or `_convolution_pdf` (PDF).
 # Returns the bare integral; callers add any saturated constant and clamp.
 function _convolved_quadrature(
-        last_comp, rest, kernel::F, x::Real, lower, upper) where {F}
+        last_comp, rest, kernel::F, x::Real, lower, upper
+    ) where {F}
     return gl_integrate(
-        t -> kernel(rest, x - t) * pdf(last_comp, t), lower, upper)
+        t -> kernel(rest, x - t) * pdf(last_comp, t), lower, upper
+    )
 end
 
 # Vector-valued companion: one quadrature pass for a batch of points. Each
@@ -253,7 +261,8 @@ end
 # node's contribution so `Dual`s propagate (mirroring `_gl_reduce`).
 function _convolved_quadrature_batched(
         last_comp, rest, kernel::F,
-        x::AbstractVector{<:Real}, lower, upper) where {F}
+        x::AbstractVector{<:Real}, lower, upper
+    ) where {F}
     if upper <= lower
         z = zero(kernel(rest, first(x) - lower) * pdf(last_comp, lower))
         return fill(z, length(x))
@@ -304,14 +313,15 @@ function _convolved_numeric_cdf(d::Convolved, x::Real)
     # Mass of C below the saturated cut (where F_R = 1). Guard the
     # support boundary, where cdf at minimum is 0 by construction.
     saturated = cut > cmin ? cdf_ad_safe(last_comp, cut) :
-                zero(float(typeof(x)))
+        zero(float(typeof(x)))
 
     upper <= lower && return clamp(saturated, zero(saturated), one(saturated))
 
     lower, upper = _finite_window(last_comp, lower, upper)
     result = saturated +
-             _convolved_quadrature(
-        last_comp, rest, _convolution_cdf, x, lower, upper)
+        _convolved_quadrature(
+        last_comp, rest, _convolution_cdf, x, lower, upper
+    )
     return clamp(result, zero(result), one(result))
 end
 
@@ -335,7 +345,8 @@ function _convolved_numeric_pdf(d::Convolved, x::Real)
 
     lower, upper = _finite_window(last_comp, lower, upper)
     result = _convolved_quadrature(
-        last_comp, rest, _convolution_pdf, x, lower, upper)
+        last_comp, rest, _convolution_pdf, x, lower, upper
+    )
     return max(result, zero(result))
 end
 
@@ -475,7 +486,8 @@ function _convolved_numeric_cdf_batched(d::Convolved, x::AbstractVector{<:Real})
 
     saturated = lower > cmin ? T(cdf_ad_safe(last_comp, lower)) : zero(T)
     raw = _convolved_quadrature_batched(
-        last_comp, rest, _convolution_cdf, x, lower, upper)
+        last_comp, rest, _convolution_cdf, x, lower, upper
+    )
 
     return map(zip(x, raw)) do (xi, ri)
         if xi <= dmin
@@ -508,7 +520,8 @@ function _convolved_numeric_pdf_batched(d::Convolved, x::AbstractVector{<:Real})
     end
 
     raw = _convolved_quadrature_batched(
-        last_comp, rest, _convolution_pdf, x, lower, upper)
+        last_comp, rest, _convolution_pdf, x, lower, upper
+    )
 
     return map(zip(x, raw)) do (xi, ri)
         (xi <= dmin || xi >= dmax) ? zero(T) : max(T(ri), zero(T))

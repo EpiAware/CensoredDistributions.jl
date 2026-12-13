@@ -86,15 +86,15 @@
     Base.rand(rng::AbstractRNG, d::DuckExponential) = randexp(rng) / d.rate
 end
 
-@testitem "Duck-typed PrimaryCensored parity and Distributions interface" setup=[
-    DuckCensoringHelpers
+@testitem "Duck-typed PrimaryCensored parity and Distributions interface" setup = [
+    DuckCensoringHelpers,
 ] begin
     ref = primary_censored(Exponential(2.0), Uniform(0.0, 1.0); force_numeric = true)
     cases = [
         primary_censored(DuckFixedExp(), Uniform(0.0, 1.0)),
         primary_censored(DuckFixedExp(), DuckUniform(0.0, 1.0)),
         primary_censored(Exponential(2.0), DuckUniform(0.0, 1.0)),
-        primary_censored(DuckExponential(0.5), DuckUniform(0.0, 1.0))
+        primary_censored(DuckExponential(0.5), DuckUniform(0.0, 1.0)),
     ]
 
     for pc in cases
@@ -107,32 +107,32 @@ end
         @test params(pc) == params(cases[end]) || params(pc) isa Tuple
 
         for x in (-0.5, 0.0, 0.5, 1.5, 4.0)
-            @test cdf(pc, x) ≈ cdf(ref, x) atol = 1e-10
-            @test ccdf(pc, x) ≈ ccdf(ref, x) atol = 1e-10
-            @test pdf(pc, x) ≈ pdf(ref, x) atol = 1e-10
+            @test cdf(pc, x) ≈ cdf(ref, x) atol = 1.0e-10
+            @test ccdf(pc, x) ≈ ccdf(ref, x) atol = 1.0e-10
+            @test pdf(pc, x) ≈ pdf(ref, x) atol = 1.0e-10
             if x > 0
-                @test logcdf(pc, x) ≈ logcdf(ref, x) atol = 1e-10
-                @test logpdf(pc, x) ≈ logpdf(ref, x) atol = 1e-10
+                @test logcdf(pc, x) ≈ logcdf(ref, x) atol = 1.0e-10
+                @test logpdf(pc, x) ≈ logpdf(ref, x) atol = 1.0e-10
             end
-            @test logccdf(pc, x) ≈ logccdf(ref, x) atol = 1e-10
+            @test logccdf(pc, x) ≈ logccdf(ref, x) atol = 1.0e-10
         end
 
-        @test quantile(pc, 0.5) ≈ quantile(ref, 0.5) atol = 1e-6
+        @test quantile(pc, 0.5) ≈ quantile(ref, 0.5) atol = 1.0e-6
         samps = rand(MersenneTwister(1), pc, 25)
         @test length(samps) == 25
         @test all(>=(0.0), samps)
 
         tpc = truncated(pc, 0.5, 4.0)
         tref = truncated(ref, 0.5, 4.0)
-        @test cdf(tpc, 1.5) ≈ cdf(tref, 1.5) atol = 1e-10
+        @test cdf(tpc, 1.5) ≈ cdf(tref, 1.5) atol = 1.0e-10
     end
     @test params(cases[1]) == (0.0, 1.0)
     @test params(cases[2]) == (0.0, 1.0)
     @test params(cases[4]) == (0.5, 0.0, 1.0)
 end
 
-@testitem "Duck-typed IntervalCensored parity and interface" setup=[
-    DuckCensoringHelpers
+@testitem "Duck-typed IntervalCensored parity and interface" setup = [
+    DuckCensoringHelpers,
 ] begin
     for boundaries in (1.0, [0.0, 1.0, 3.0, 7.0])
         ref = interval_censored(Exponential(2.0), boundaries)
@@ -147,22 +147,22 @@ end
             @test params(ic) == (duck isa DuckFixedExp ? (boundaries,) : (0.5, boundaries))
 
             xs = boundaries isa Real ? [0.0, 1.0, 2.0, 5.0] : [0.0, 1.0, 3.0]
-            @test pdf(ic, xs) ≈ pdf(ref, xs) atol = 1e-12
-            @test logpdf(ic, xs) ≈ logpdf(ref, xs) atol = 1e-12
+            @test pdf(ic, xs) ≈ pdf(ref, xs) atol = 1.0e-12
+            @test logpdf(ic, xs) ≈ logpdf(ref, xs) atol = 1.0e-12
 
             for x in xs
-                @test pdf(ic, x) ≈ pdf(ref, x) atol = 1e-12
-                @test logpdf(ic, x) ≈ logpdf(ref, x) atol = 1e-12
-                @test cdf(ic, x) ≈ cdf(ref, x) atol = 1e-12
-                @test logcdf(ic, x) ≈ logcdf(ref, x) atol = 1e-12
-                @test ccdf(ic, x) ≈ ccdf(ref, x) atol = 1e-12
-                @test logccdf(ic, x) ≈ logccdf(ref, x) atol = 1e-12
+                @test pdf(ic, x) ≈ pdf(ref, x) atol = 1.0e-12
+                @test logpdf(ic, x) ≈ logpdf(ref, x) atol = 1.0e-12
+                @test cdf(ic, x) ≈ cdf(ref, x) atol = 1.0e-12
+                @test logcdf(ic, x) ≈ logcdf(ref, x) atol = 1.0e-12
+                @test ccdf(ic, x) ≈ ccdf(ref, x) atol = 1.0e-12
+                @test logccdf(ic, x) ≈ logccdf(ref, x) atol = 1.0e-12
             end
 
             @test quantile(ic, 0.4) == quantile(ref, 0.4)
             @test rand(MersenneTwister(2), ic, 10) isa Vector{Float64}
             @test cdf(truncated(ic, 0.0, 3.0), 1.0) ≈
-                  cdf(truncated(ref, 0.0, 3.0), 1.0) atol = 1e-12
+                cdf(truncated(ref, 0.0, 3.0), 1.0) atol = 1.0e-12
         end
     end
 
@@ -171,8 +171,8 @@ end
     @test Distributions.partype(ic_f32) === Float32
 end
 
-@testitem "Duck-typed double_interval_censored parity and input validation" setup=[
-    DuckCensoringHelpers
+@testitem "Duck-typed double_interval_censored parity and input validation" setup = [
+    DuckCensoringHelpers,
 ] begin
     ref = double_interval_censored(
         Exponential(2.0);
@@ -189,9 +189,9 @@ end
     )
 
     xs = 0.0:1.0:7.0
-    @test pdf(dic, xs) ≈ pdf(ref, xs) atol = 1e-10
-    @test logpdf(dic, xs) ≈ logpdf(ref, xs) atol = 1e-10
-    @test cdf(dic, 2.0) ≈ cdf(ref, 2.0) atol = 1e-10
+    @test pdf(dic, xs) ≈ pdf(ref, xs) atol = 1.0e-10
+    @test logpdf(dic, xs) ≈ logpdf(ref, xs) atol = 1.0e-10
+    @test cdf(dic, 2.0) ≈ cdf(ref, 2.0) atol = 1.0e-10
 
     # Primary-only pass-through when no interval/bounds are given
     dic_primary = double_interval_censored(

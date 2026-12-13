@@ -4,22 +4,22 @@ getting_started_pages = Any[
     "Tutorials" => [
         "Analytical CDF solutions" => "getting-started/tutorials/analytical-primarycensored-cdfs.md",
         "Exponentially tilted primary events" => "getting-started/tutorials/exponentially-tilted-primary-events.md",
-        "Fitting with Turing.jl" => "getting-started/tutorials/fitting-with-turing.md"
+        "Fitting with Turing.jl" => "getting-started/tutorials/fitting-with-turing.md",
     ],
     "Julia" => "getting-started/julia.md",
-    "FAQ" => "getting-started/faq.md"
+    "FAQ" => "getting-started/faq.md",
 ]
 
 module_pages = [
     "Public API" => "lib/public.md",
-    "Internal API" => "lib/internals.md"
+    "Internal API" => "lib/internals.md",
 ]
 
 dev_pages = [
     "Overview" => "developer/index.md",
     "Contributing" => "developer/contributing.md",
     "Developer FAQ" => "developer/faq.md",
-    "Release process" => "developer/release-process.md"
+    "Release process" => "developer/release-process.md",
 ]
 
 pages = [
@@ -29,5 +29,5 @@ pages = [
         "AD comparison" => "benchmarks/ad-comparison.md",
     ],
     "Development" => dev_pages,
-    "Release notes" => "release-notes.md"
+    "Release notes" => "release-notes.md",
 ]

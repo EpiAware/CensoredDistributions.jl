@@ -15,6 +15,7 @@ using Mooncake: Mooncake
 # `EpiAwareADToolsMooncakeExt` (EpiAware/CensoredDistributions.jl#850); only
 # this censoring-specific boundary rule stays local.
 Mooncake.@zero_derivative Mooncake.DefaultCtx Tuple{
-    typeof(_collect_unique_boundaries), IntervalCensored, AbstractVector}
+    typeof(_collect_unique_boundaries), IntervalCensored, AbstractVector,
+}
 
 end
