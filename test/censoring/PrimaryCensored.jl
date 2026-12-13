@@ -533,3 +533,24 @@ end
     )
     @test_throws ArgumentError primary_censored(dist, primary; method = :numeric)
 end
+
+@testitem "Censored distributions preserve Float32" begin
+    using Distributions
+
+    pe = Uniform(0.0f0, 1.0f0)
+    for delay in (Gamma(2.0f0, 1.5f0), LogNormal(1.5f0, 0.75f0))
+        d = primary_censored(delay, pe)
+        for f in (cdf, logcdf, pdf, logpdf)
+            @test f(d, 2.5f0) isa Float32
+        end
+    end
+    ic = interval_censored(Gamma(2.0f0, 1.5f0), 1.0f0)
+    @test cdf(ic, 2.5f0) isa Float32
+    @test pdf(ic, 2.0f0) isa Float32
+    @test logpdf(ic, 2.0f0) isa Float32
+    dic = double_interval_censored(
+        Gamma(2.0f0, 1.5f0); primary_event = pe, upper = 10.0f0, interval = 1.0f0
+    )
+    @test pdf(dic, 2.0f0) isa Float32
+    @test logpdf(dic, 2.0f0) isa Float32
+end
