@@ -4,7 +4,6 @@ getting_started_pages = Any[
     "Tutorials" => [
         "Analytical CDF solutions" => "getting-started/tutorials/analytical-primarycensored-cdfs.md",
         "Exponentially tilted primary events" => "getting-started/tutorials/exponentially-tilted-primary-events.md",
-        "Automatic differentiation backends" => "getting-started/tutorials/ad-backends.md",
         "Fitting with Turing.jl" => "getting-started/tutorials/fitting-with-turing.md"
     ],
     "Julia" => "getting-started/julia.md",
@@ -26,6 +25,9 @@ dev_pages = [
 pages = [
     "Getting started" => getting_started_pages,
     "Modules" => module_pages,
+    "Benchmarks" => [
+        "AD comparison" => "benchmarks/ad-comparison.md",
+    ],
     "Development" => dev_pages,
     "Release notes" => "release-notes.md"
 ]
