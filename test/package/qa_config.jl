@@ -9,14 +9,11 @@ const QA_CONFIG = (
     jet_env = joinpath(@__DIR__, "..", "jet"),
     aqua = (;),
     # Non-public names the package imports on purpose:
-    # - Censored: Distributions.jl compatibility in get_dist.jl.
     # - _in_closed_interval: Distributions' bounds-check utility.
-    # - _gamma_cdf: EpiAwareADTools' AD-safe gamma CDF, called directly so the
-    #   per-backend rules keyed on it fire (#850).
     # - _collect_unique_boundaries: internal boundary builder the AD
     #   extensions mark non-differentiable.
     ei_ignore = (
-        :Censored, :_in_closed_interval, :_gamma_cdf,
+        :_in_closed_interval,
         :_collect_unique_boundaries,
     ),
     crossref_ignore = (),
