@@ -150,20 +150,6 @@ end
 
 @doc raw"""
 
-The primary event time distribution of `d`.
-
-# Examples
-```julia
-using CensoredDistributions, Distributions
-
-d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1))
-CensoredDistributions.get_primary_event(d)
-```
-"""
-get_primary_event(d::PrimaryCensored) = d.primary_event
-
-@doc raw"""
-
 The solver method `d` uses to compute its CDF.
 
 Returns an [`AnalyticalSolver`](@ref) or a [`NumericSolver`](@ref).
