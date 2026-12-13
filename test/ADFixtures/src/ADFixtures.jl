@@ -132,13 +132,15 @@ function backend_broken_scenarios()
 end
 
 """
-    scenarios(; with_reference::Bool = false)
+    scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
 
 Return a `Vector{DIT.Scenario{:gradient, :out}}`. When
 `with_reference = true`, each scenario's `res1` is populated with a
 ForwardDiff reference gradient (see module docstring for rationale).
+All scenarios sit in one group, so `category` is accepted for the
+EpiAwarePackageTools AD harness contract but unused.
 """
-function scenarios(; with_reference::Bool = false)
+function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     obs = [0.5, 1.2, 2.5, 3.8, 5.1]
     obs_int = [0.0, 1.0, 2.0, 3.0, 4.0]
     boundaries = [0.0, 1.5, 3.0, 5.0, 10.0]
