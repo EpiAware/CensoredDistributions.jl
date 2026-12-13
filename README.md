@@ -108,7 +108,8 @@ CensoredDistributions.jl also works well with `truncated()` from Distributions.j
 ## Related packages
 
 - [ComposedDistributions.jl](https://composeddistributions.epiaware.org/dev/) is the general composition layer split out of this package, building event trees from chains, branches and competing outcomes, with a censored delay usable as one leaf.
-- [ConvolvedDistributions.jl](https://convolveddistributions.epiaware.org/dev/) convolves independent delays into sums, differences and products, and its `convolve_series` deliberately leaves discretisation to this package rather than binning a continuous delay itself.
+- [ComposableRecurrences.jl](https://github.com/EpiAware/ComposableRecurrences.jl) provides discrete renewal recurrences and count-series convolutions (`Convolution`, `Recurrence`), accepting regular-grid interval-censored delays from this package via `delay_masses`.
+- [ConvolvedDistributions.jl](https://convolveddistributions.epiaware.org/dev/) convolves independent delays into sums, differences and products.
 - [ModifiedDistributions.jl](https://modifieddistributions.epiaware.org/dev/) rescales, weights and hazard-modifies a distribution, and those modifiers wrap a censored distribution the same way they wrap any other.
 
 ## Where to learn more
