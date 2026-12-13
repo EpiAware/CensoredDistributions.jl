@@ -26,7 +26,7 @@ jobs:
       # jet/ad/docs/benchmark environments that do need the pin are separate
       # jobs on the current release. A package pinning an unregistered
       # dependency by git [sources] is seeded without lts instead.
-      julia_versions: '["1", "lts", "pre"]'
+      julia_versions: '["1", "pre"]'
       # Collect coverage on the ubuntu leg that already runs the whole
       # suite and upload it, rather than running a second full suite just
       # for coverage. The reusable's `fail_ci_if_error` defaults to true,
