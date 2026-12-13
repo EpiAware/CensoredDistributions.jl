@@ -118,7 +118,7 @@ even when analytical solutions exist (useful for testing and validation).
 The cumulative probability P(X ≤ x) where X is the observed delay time.
 
 # Examples
-```@example
+```julia
 using CensoredDistributions, Distributions
 
 # Analytical solution for Gamma with Uniform primary event. The default
@@ -284,7 +284,7 @@ The primary-censored CDF `F_{S+}(x)`.
 
 Reproduces the built-in Gamma analytical pair from first principles:
 
-```@example
+```julia
 using CensoredDistributions, Distributions
 
 dist = Gamma(2.0, 1.5)
@@ -483,7 +483,7 @@ Returns -Inf when the probability is zero or when numerical issues occur.
 - `method`: Solver method (`AnalyticalSolver` or `NumericSolver`)
 
 # Examples
-```@example
+```julia
 using CensoredDistributions, Distributions
 
 # Create a Gamma delay with uniform primary event

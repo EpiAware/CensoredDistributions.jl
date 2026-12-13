@@ -43,7 +43,7 @@ This is useful for modeling:
 - Any process where the initiating event time has uncertainty
 
 # Examples
-```@example
+```julia
 using CensoredDistributions, Distributions
 
 # Incubation period (delay) with uncertain infection time (primary event)
@@ -84,7 +84,7 @@ for consistency with `double_interval_censored`. The primary event distribution
 defaults to `Uniform(0, 1)`.
 
 # Examples
-```@example
+```julia
 using CensoredDistributions, Distributions
 
 # Using default Uniform(0, 1) primary event
@@ -153,7 +153,7 @@ end
 The primary event time distribution of `d`.
 
 # Examples
-```@example
+```julia
 using CensoredDistributions, Distributions
 
 d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1))
@@ -169,7 +169,7 @@ The solver method `d` uses to compute its CDF.
 Returns an [`AnalyticalSolver`](@ref) or a [`NumericSolver`](@ref).
 
 # Examples
-```@example
+```julia
 using CensoredDistributions, Distributions
 
 d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1))

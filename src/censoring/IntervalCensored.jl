@@ -49,7 +49,7 @@ fall into [0,1), [1,2), [2,3), etc.
 - `interval`: Width of regular intervals (must be positive)
 
 # Examples
-```@example
+```julia
 using CensoredDistributions, Distributions
 
 # Daily reporting intervals
@@ -77,7 +77,7 @@ observations fall into [0,2), [2,5), or [5,10).
 - `boundaries`: Vector of interval boundaries (must be sorted and strictly increasing, minimum length 2)
 
 # Examples
-```@example
+```julia
 using CensoredDistributions, Distributions
 
 # Age groups: 0-18, 18-65, 65+
@@ -99,7 +99,7 @@ Returns `true` when `d` was built from a single interval width and `false` when
 it was built from a vector of boundaries.
 
 # Examples
-```@example
+```julia
 using CensoredDistributions, Distributions
 
 d = interval_censored(Normal(5, 2), 1.0)
@@ -116,7 +116,7 @@ The width of the regular intervals `d` censors to.
 Only defined when [`is_regular_intervals`](@ref) is `true`.
 
 # Examples
-```@example
+```julia
 using CensoredDistributions, Distributions
 
 d = interval_censored(Normal(5, 2), 0.5)
@@ -133,7 +133,7 @@ Returns the interval width for regular intervals and the boundary vector for
 arbitrary intervals, exactly as passed to [`interval_censored`](@ref).
 
 # Examples
-```@example
+```julia
 using CensoredDistributions, Distributions
 
 d = interval_censored(Normal(40, 20), [0, 18, 65, 100])
