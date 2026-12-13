@@ -21,9 +21,12 @@ Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 TestItemRunner = "f8b46487-2199-4994-9208-9a1283c18c0a"
 TestItems = "1c621080-faea-4a02-84b6-bbd5e436b8fe"
 
+# Git pins for unregistered releases: remove each once ConvolvedDistributions
+# 0.5.0 and EpiAwareADTools 0.2.5 (and ModifiedDistributions) are registered.
 [sources]
 ADFixtures = {path = "../ADFixtures"}
 CensoredDistributions = {path = "../.."}
+EpiAwareADTools = {url = "https://github.com/EpiAware/EpiAwareADTools.jl", rev = "0369a684bc7cc733f53a404d01b2ec9d98d24858"}  # pragma: allowlist secret
 ModifiedDistributions = {url = "https://github.com/EpiAware/ModifiedDistributions.jl", rev = "0c22aa9d77242116da8690c203b076d72c3701f2"}  # pragma: allowlist secret
 
 [compat]
