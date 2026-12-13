@@ -65,9 +65,12 @@ d_numeric = primary_censored(incubation, infection_window;
 - [`primarycensored_cdf`](@ref): The underlying CDF computation with method dispatch
 "
 function primary_censored(
-        dist::UnivariateDistribution, primary_event::UnivariateDistribution;
+        dist, primary_event;
         method::Union{AbstractSolverMethod, Nothing} = nothing,
-        solver = GaussLegendre(; n = 64), force_numeric = nothing)
+        solver = GaussLegendre(; n = 64), force_numeric = nothing
+    )
+    _check_dist(dist, "dist")
+    _check_dist(primary_event, "primary_event")
     resolved = _resolve_solver_method(method, solver, force_numeric)
     return PrimaryCensored(dist, primary_event, resolved)
 end
@@ -92,12 +95,15 @@ d2 = primary_censored(LogNormal(1.5, 0.75); primary_event=Uniform(0, 2))
 ```
 "
 function primary_censored(
-        dist::UnivariateDistribution;
-        primary_event::UnivariateDistribution = Uniform(0, 1),
+        dist;
+        primary_event = Uniform(0, 1),
         method::Union{AbstractSolverMethod, Nothing} = nothing,
-        solver = GaussLegendre(; n = 64), force_numeric = nothing)
-    return primary_censored(dist, primary_event; method = method,
-        solver = solver, force_numeric = force_numeric)
+        solver = GaussLegendre(; n = 64), force_numeric = nothing
+    )
+    return primary_censored(
+        dist, primary_event; method = method,
+        solver = solver, force_numeric = force_numeric
+    )
 end
 
 @doc "
@@ -116,10 +122,8 @@ The `method` field determines computation strategy:
 - [`primary_censored`](@ref): Constructor function
 - [`primarycensored_cdf`](@ref): CDF computation with method dispatch
 "
-struct PrimaryCensored{
-    D1 <: UnivariateDistribution, D2 <: UnivariateDistribution,
-    M <: AbstractSolverMethod} <:
-       UnivariateDistribution{Continuous}
+struct PrimaryCensored{D1, D2, M <: AbstractSolverMethod} <:
+    UnivariateDistribution{Continuous}
     "The delay distribution from primary event to observation."
     dist::D1
     "The primary event time distribution."
@@ -128,22 +132,64 @@ struct PrimaryCensored{
     method::M
 
     function PrimaryCensored(
-            dist::D1, primary_event::D2, method::M) where {
-            D1, D2, M <: AbstractSolverMethod}
-        new{D1, D2, M}(dist, primary_event, method)
+            dist::D1, primary_event::D2, method::M
+        ) where {
+            D1, D2, M <: AbstractSolverMethod,
+        }
+        _check_dist(dist, "dist")
+        _check_dist(primary_event, "primary_event")
+        return new{D1, D2, M}(dist, primary_event, method)
     end
 end
 
 function params(d::PrimaryCensored)
-    d0params = params(get_dist(d))
-    d1params = params(d.primary_event)
+    d0params = _params(get_dist(d))
+    d1params = _params(d.primary_event)
     return (d0params..., d1params...)
 end
 
-Base.eltype(::Type{<:PrimaryCensored{D}}) where {D} = promote_type(eltype(D), eltype(D))
-minimum(d::PrimaryCensored) = minimum(get_dist(d))
-maximum(d::PrimaryCensored) = maximum(get_dist(d))
-insupport(d::PrimaryCensored, x::Real) = insupport(get_dist(d), x)
+@doc raw"""
+
+The primary event time distribution of `d`.
+
+# Examples
+```@example
+using CensoredDistributions, Distributions
+
+d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1))
+CensoredDistributions.primary_event(d)
+```
+"""
+primary_event(d::PrimaryCensored) = d.primary_event
+
+@doc raw"""
+
+The solver method `d` uses to compute its CDF.
+
+Returns an [`AnalyticalSolver`](@ref) or a [`NumericSolver`](@ref).
+
+# Examples
+```@example
+using CensoredDistributions, Distributions
+
+d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1))
+CensoredDistributions.solver_method(d)
+```
+"""
+solver_method(d::PrimaryCensored) = d.method
+
+function Base.eltype(::Type{<:PrimaryCensored{D1, D2}}) where {D1, D2}
+    return promote_type(_dist_eltype(D1), _dist_eltype(D2))
+end
+function Distributions.partype(d::PrimaryCensored)
+    return promote_type(_partype(get_dist(d)), _partype(d.primary_event))
+end
+minimum(d::PrimaryCensored) = minimum(get_dist(d)) + minimum(d.primary_event)
+maximum(d::PrimaryCensored) = maximum(get_dist(d)) + maximum(d.primary_event)
+insupport(d::PrimaryCensored, x::Real) = minimum(d) <= x <= maximum(d)
+# Independent sum S = T + P
+mean(d::PrimaryCensored) = mean(get_dist(d)) + mean(d.primary_event)
+var(d::PrimaryCensored) = var(get_dist(d)) + var(d.primary_event)
 
 @doc "
 
@@ -152,7 +198,7 @@ Compute the cumulative distribution function.
 See also: [`logcdf`](@ref)
 "
 function cdf(d::PrimaryCensored, x::Real)
-    primarycensored_cdf(get_dist(d), d.primary_event, x, d.method)
+    return primarycensored_cdf(get_dist(d), d.primary_event, x, d.method)
 end
 
 @doc "
@@ -162,7 +208,7 @@ Compute the log cumulative distribution function.
 See also: [`cdf`](@ref)
 "
 function logcdf(d::PrimaryCensored, x::Real)
-    primarycensored_logcdf(get_dist(d), d.primary_event, x, d.method)
+    return primarycensored_logcdf(get_dist(d), d.primary_event, x, d.method)
 end
 
 function ccdf(d::PrimaryCensored, x::Real)
@@ -208,9 +254,9 @@ function logpdf(d::PrimaryCensored, x::Real)
     end
 
     # Use central difference for numerical differentiation
-    h = 1e-8  # Small step size for differentiation
-    x_lower = max(x - h/2, minimum(d))
-    x_upper = min(x + h/2, maximum(d))
+    h = 1.0e-8  # Small step size for differentiation
+    x_lower = max(x - h / 2, minimum(d))
+    x_upper = min(x + h / 2, maximum(d))
 
     # Handle edge cases where we can't center the difference
     # Guard logsubexp: numerical noise in the CDF can make
@@ -234,7 +280,7 @@ function logpdf(d::PrimaryCensored, x::Real)
         logcdf_lower = logcdf(d, x_lower)
         logcdf_upper <= logcdf_lower && return -Inf
         return logsubexp(logcdf_upper, logcdf_lower) -
-               log(x_upper - x_lower)
+            log(x_upper - x_lower)
     end
 end
 
@@ -249,8 +295,8 @@ See also: [`cdf`](@ref)
 function quantile(d::PrimaryCensored, p::Real)
     # Custom initial guess: underlying quantile + mean of primary event
     initial_guess_fn = function (d, p)
-        underlying_quantile = quantile(get_dist(d), p)
-        primary_mean = mean(d.primary_event)
+        underlying_quantile = _initial_quantile(get_dist(d), p)
+        primary_mean = _initial_mean(d.primary_event)
         return [underlying_quantile + primary_mean]
     end
 
@@ -267,11 +313,12 @@ distributions.
 See also: [`quantile`](@ref)
 "
 function Base.rand(rng::AbstractRNG, d::PrimaryCensored)
-    rand(rng, get_dist(d)) + rand(rng, d.primary_event)
+    return rand(rng, get_dist(d)) + rand(rng, d.primary_event)
 end
 
 function Base.rand(
-        rng::AbstractRNG, d::Truncated{<:PrimaryCensored})
+        rng::AbstractRNG, d::Truncated{<:PrimaryCensored}
+    )
     d0 = d.untruncated
     lower = d.lower
     upper = d.upper
@@ -281,6 +328,7 @@ function Base.rand(
             return r
         end
     end
+    return
 end
 
 # Sampler method for efficient sampling

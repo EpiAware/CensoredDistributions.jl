@@ -1,15 +1,26 @@
+# MANAGED by EpiAwarePackageTools.scaffold — do not edit by hand.
 name: AD
+
+# Drives the per-backend AD gradient matrix (the shipped `test/ad/` harness).
+# Per-flag coverage upload and job mechanics live in the reusable; this is
+# the thin caller.
+#
+# `backends` is passed explicitly (built from `_AD_BACKENDS`, the kit's
+# single source of truth) rather than left to the reusable's own default,
+# so the CI matrix can never drift from the badges/codecov flags this
+# package generates.
+#
+# `timeout_minutes` is passed only when the package sets `ad_timeout`, so a
+# package whose slowest backend runs close to the reusable's own cap can
+# raise it while every other package keeps the default.
 
 on:
   push:
     branches: [main]
-    # Don't fire the 6-backend AD sweep (the heaviest, slowest matrix)
-    # for changes that cannot alter a gradient result. Only clearly
-    # AD-irrelevant paths are ignored: prose docs and markdown. Anything
-    # touching src/, ext/, test/, Project.toml, benchmark/ or the
-    # workflow itself still triggers the full matrix. paths-ignore only
-    # skips when EVERY changed file matches, so a mixed docs+src PR still
-    # runs.
+    # Skip the heavy 7-backend sweep only for changes that cannot alter a
+    # gradient result (prose docs, markdown); everything else — src/, ext/,
+    # test/, Project.toml, benchmark/, the workflow itself — still triggers
+    # it. Only skips when EVERY changed file matches.
     paths-ignore:
       - 'docs/**'
       - '**/*.md'
@@ -22,10 +33,16 @@ on:
   merge_group:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # A pull request keeps one group, so a new push cancels its superseded
+  # run. Every other run (each merge to `main`) gets its own group and
+  # completes.
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
   ad:
-    uses: EpiAware/.github/.github/workflows/ad.yml@4ade02869137af2a1799c704df8a0256ef5b5de6
-    secrets: inherit  # pragma: allowlist secret
+    uses: EpiAware/.github/.github/workflows/ad.yml@25424fb7f3b6bec94209bab86a42971bd01621ea
+    with:
+      backends: '[{"name":"ForwardDiff","tag":"forwarddiff","flag":"ad-forwarddiff"},{"name":"ReverseDiff (tape)","tag":"reversediff","flag":"ad-reversediff"},{"name":"ReverseDiff (compiled)","tag":"reversediff_compiled","flag":"ad-reversediff-compiled"},{"name":"Enzyme forward","tag":"enzyme_forward","flag":"ad-enzyme-forward"},{"name":"Enzyme reverse","tag":"enzyme_reverse","flag":"ad-enzyme-reverse"},{"name":"Mooncake reverse","tag":"mooncake_reverse","flag":"ad-mooncake-reverse"},{"name":"Mooncake forward","tag":"mooncake_forward","flag":"ad-mooncake-forward"}]'
+    secrets:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}

@@ -1,3 +1,4 @@
+# MANAGED by EpiAwarePackageTools.scaffold — do not edit by hand.
 name: TagBot
 
 on:
@@ -12,7 +13,8 @@ on:
 jobs:
   TagBot:
     if: github.event_name == 'workflow_dispatch' || github.actor == 'JuliaTagBot'
-    uses: EpiAware/.github/.github/workflows/tagbot.yml@4ade02869137af2a1799c704df8a0256ef5b5de6
+    uses: EpiAware/.github/.github/workflows/tagbot.yml@25424fb7f3b6bec94209bab86a42971bd01621ea
     with:
       lookback: ${{ github.event.inputs.lookback || '3' }}
-    secrets: inherit  # pragma: allowlist secret
+    secrets:
+      DOCUMENTER_KEY: ${{ secrets.DOCUMENTER_KEY }}

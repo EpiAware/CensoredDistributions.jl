@@ -1,3 +1,4 @@
+# MANAGED by EpiAwarePackageTools.scaffold — do not edit by hand.
 name: Version On Demand
 
 on:
@@ -16,11 +17,16 @@ jobs:
     steps:
       - name: Parse version command
         id: parse-command
+        # Pass the untrusted comment body through an env var, never inline
+        # via ${{ }}: interpolating it directly is a script-injection vector
+        # (`$(...)`/backticks would execute) and breaks on shell-special
+        # characters (a codecov comment like `91% <100%> (+0.01%)` produced a
+        # syntax error). Every use below quotes "$COMMENT".
+        env:
+          COMMENT: ${{ github.event.comment.body }}
         run: |
-          COMMENT="${{ github.event.comment.body }}"
           echo "Comment: $COMMENT"
 
-          # Check if comment contains version increment command
           if echo "$COMMENT" | grep -qE "^/version\s+(major|minor|patch)\s*$"; then
             INCREMENT_TYPE=$(echo "$COMMENT" | sed -E 's#^/version\s+(major|minor|patch)\s*$#\1#')
             echo "Valid version command found: $INCREMENT_TYPE"
@@ -35,11 +41,9 @@ jobs:
         if: steps.parse-command.outputs.should_increment == 'true'
         id: check-permissions
         run: |
-          # Get user's permission level in the repository
           PERMISSION=$(gh api repos/${{ github.repository }}/collaborators/${{ github.event.comment.user.login }}/permission --jq '.permission')
           echo "User ${{ github.event.comment.user.login }} has permission: $PERMISSION"
 
-          # Allow admin, write, or maintain permissions
           if [[ "$PERMISSION" == "admin" || "$PERMISSION" == "write" || "$PERMISSION" == "maintain" ]]; then
             echo "User has sufficient permissions"
             echo "has_permission=true" >> $GITHUB_OUTPUT
@@ -53,7 +57,6 @@ jobs:
       - name: React to comment
         if: steps.parse-command.outputs.should_increment == 'true' && steps.check-permissions.outputs.has_permission == 'true'
         run: |
-          # Add a reaction to show the command was received
           gh api repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions \
             --method POST \
             --field content='rocket'
@@ -79,7 +82,6 @@ jobs:
         uses: actions/checkout@v7
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          # Checkout the PR head ref
           ref: ${{ steps.pr-details.outputs.head_ref }}
           repository: ${{ steps.pr-details.outputs.head_repo }}
 
@@ -89,7 +91,7 @@ jobs:
         uses: ./.github/actions/increment-version
         with:
           increment-type: ${{ steps.parse-command.outputs.increment_type }}
-          create-pr: 'false'  # Don't create PR, commit directly to current branch
+          create-pr: 'false'
           pr-title-prefix: "feat: increment version"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

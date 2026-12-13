@@ -1,0 +1,110 @@
+# MANAGED by EpiAwarePackageTools.scaffold — do not edit by hand.
+#
+# Labels each issue and pull request by who wrote it, so exactly one of
+# `bot`, `ai-supported` and `human` applies:
+#
+#   - `bot` when the author is a bot account (GitHub type `Bot`, or a login
+#     ending in `[bot]` or `-bot`) or the body says "This was opened by a bot".
+#   - `ai-supported` when the issue form's "How was this issue written?"
+#     answer is the AI-supported option, or the pull request template's
+#     "AI tools were used" box is ticked.
+#   - `human` otherwise.
+#
+# `pull_request_target` lets a pull request from a fork be labelled. It runs
+# with a write token, so this workflow never checks out or runs the pull
+# request's code: it reads only the event payload and calls the labels API.
+
+name: Authorship labels
+
+on:
+  issues:
+    types: [opened, edited]
+  pull_request_target:
+    types: [opened, edited]
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Label by authorship
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const LABELS = {
+              'bot': {
+                color: 'ededed',
+                description: 'Opened by a bot account',
+              },
+              'ai-supported': {
+                color: 'c5def5',
+                description: 'Written by a person with AI support',
+              },
+              'human': {
+                color: 'bfdadc',
+                description: 'Written by a person without AI tools',
+              },
+            };
+
+            // classify:start
+            // Which authorship label applies. Pure, so the kit's tests run
+            // the same rules against sample payloads.
+            function classify({ user, body, isPullRequest }) {
+              const AI_ANSWER =
+                'By me, with AI support (I have read and understood it)';
+              const login = (user && user.login) || '';
+              const lines = (body || '').split(/\r?\n/).map((l) => l.trim());
+              if ((user && user.type === 'Bot') ||
+                  /(\[bot\]|-bot)$/i.test(login) ||
+                  lines.some((l) => l.includes('This was opened by a bot'))) {
+                return 'bot';
+              }
+              if (isPullRequest) {
+                const ticked = lines.some(
+                  (l) => /^[-*]\s*\[[xX]\]\s*AI tools were used/.test(l)
+                );
+                return ticked ? 'ai-supported' : 'human';
+              }
+              // An issue form renders each answer as the first non-empty
+              // line under its `### <label>` heading.
+              const at = lines.findIndex(
+                (l) => /^#+\s*How was this issue written\?$/.test(l)
+              );
+              const answer = at < 0 ? undefined :
+                lines.slice(at + 1).find((l) => l !== '');
+              return answer === AI_ANSWER ? 'ai-supported' : 'human';
+            }
+            // classify:end
+
+            const item = context.payload.pull_request || context.payload.issue;
+            const isPullRequest = Boolean(context.payload.pull_request);
+            const want = classify({
+              user: item.user, body: item.body, isPullRequest,
+            });
+            const { owner, repo } = context.repo;
+            const issue_number = item.number;
+
+            try {
+              await github.rest.issues.createLabel({
+                owner, repo, name: want, ...LABELS[want],
+              });
+            } catch (e) {
+              // 422: the label already exists.
+              if (e.status !== 422) throw e;
+            }
+            const have = (item.labels || []).map((l) => l.name);
+            for (const name of Object.keys(LABELS)) {
+              if (name === want || !have.includes(name)) continue;
+              await github.rest.issues.removeLabel({
+                owner, repo, issue_number, name,
+              }).catch((e) => { if (e.status !== 404) throw e; });
+            }
+            if (!have.includes(want)) {
+              await github.rest.issues.addLabels({
+                owner, repo, issue_number, labels: [want],
+              });
+            }
+            core.info(`#${issue_number} labelled ${want}`);
