@@ -20,7 +20,7 @@ no observation to branch on, so they delegate directly to the wrapped
 `dist`, exactly as if no indicator had been supplied.
 
 # Examples
-```@example
+```julia
 using CensoredDistributions, Distributions
 
 # A LogNormal delay, interval-censored to whole-day bins.
@@ -62,7 +62,7 @@ sync by the caller.
 - `dist`: The (typically censored/truncated) distribution to wrap.
 
 # Examples
-```@example
+```julia
 using CensoredDistributions, Distributions
 
 ic = interval_censored(LogNormal(1.5, 0.75), 1.0)
