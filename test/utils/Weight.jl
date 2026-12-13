@@ -98,10 +98,10 @@ end
     samples_wd = rand(MersenneTwister(123), wd, 10000)
 
     # Check that samples follow the underlying distribution
-    @test mean(samples_wd) ≈ mean(d) atol=0.1
-    @test std(samples_wd) ≈ std(d) atol=0.1
-    @test mean(samples_d) ≈ mean(samples_wd) atol=0.1
-    @test std(samples_d) ≈ std(samples_wd) atol=0.1
+    @test mean(samples_wd) ≈ mean(d) atol = 0.1
+    @test std(samples_wd) ≈ std(d) atol = 0.1
+    @test mean(samples_d) ≈ mean(samples_wd) atol = 0.1
+    @test std(samples_d) ≈ std(samples_wd) atol = 0.1
 end
 
 @testitem "Test Weight batch sampling for sampler-object bases (#835)" begin
@@ -120,7 +120,7 @@ end
 
         # Weighting must not perturb the sampling distribution.
         many = rand(Xoshiro(2), wd, 20_000)
-        @test mean(many)≈mean(d) rtol=0.05
+        @test mean(many) ≈ mean(d) rtol = 0.05
     end
 end
 
@@ -307,8 +307,12 @@ end
     joint_obs = (values = values, weights = obs_weights)
 
     # Expected: sum of (constructor_weight * obs_weight * logpdf(dist, value))
-    expected = sum([constructor_weights[i] * obs_weights[i] * logpdf(dists[i], values[i])
-                    for i in 1:3])
+    expected = sum(
+        [
+            constructor_weights[i] * obs_weights[i] * logpdf(dists[i], values[i])
+                for i in 1:3
+        ]
+    )
 
     @test logpdf(weighted_dists, joint_obs) ≈ expected
 end
@@ -326,8 +330,12 @@ end
     joint_obs = (values = values, weights = obs_weights)
 
     # Expected: sum of (obs_weight * logpdf(dist, value)) since constructor weights are missing
-    expected = sum([obs_weights[i] * logpdf(dists[i], values[i])
-                    for i in 1:3])
+    expected = sum(
+        [
+            obs_weights[i] * logpdf(dists[i], values[i])
+                for i in 1:3
+        ]
+    )
 
     @test logpdf(weighted_dists, joint_obs) ≈ expected
 end
@@ -447,8 +455,12 @@ end
 
     # Test with missing constructor weight
     wd_missing = CensoredDistributions.Weighted(d, missing)
-    expected_missing = sum([logpdf(wd_missing, (value = v, weight = w))
-                            for (v, w) in zip(values, weights)])
+    expected_missing = sum(
+        [
+            logpdf(wd_missing, (value = v, weight = w))
+                for (v, w) in zip(values, weights)
+        ]
+    )
     result_missing = loglikelihood(wd_missing, obs)
 
     @test result_missing ≈ expected_missing
@@ -524,9 +536,13 @@ end
     @test result == expected
 
     # Verify the actual computation
-    expected_manual = sum([constructor_weights[i] * obs_weights[i] *
-                           logpdf(dists[i], values[i])
-                           for i in 1:3])
+    expected_manual = sum(
+        [
+            constructor_weights[i] * obs_weights[i] *
+                logpdf(dists[i], values[i])
+                for i in 1:3
+        ]
+    )
     @test result ≈ expected_manual
 
     # Test with missing constructor weights

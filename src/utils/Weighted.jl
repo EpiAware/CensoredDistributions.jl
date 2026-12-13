@@ -35,19 +35,21 @@ manual_logpdf = 10.0 * logpdf(d, observed_value)
 ```
 "
 struct Weighted{D <: UnivariateDistribution, T <: Union{Real, Missing}} <:
-       UnivariateDistribution{ValueSupport}
+    UnivariateDistribution{ValueSupport}
     "The underlying distribution being weighted."
     dist::D
     "The weight to apply to log-probabilities."
     weight::T
 
     function Weighted(
-            dist::D, weight::T) where {
-            D <: UnivariateDistribution, T <: Union{Real, Missing}}
+            dist::D, weight::T
+        ) where {
+            D <: UnivariateDistribution, T <: Union{Real, Missing},
+        }
         if !ismissing(weight) && weight < 0
             throw(ArgumentError("Weight must be non-negative"))
         end
-        new{D, T}(dist, weight)
+        return new{D, T}(dist, weight)
     end
 end
 
@@ -132,13 +134,14 @@ weighted_dists = weight(dists, n_counts)
 "
 function weight(
         dists::AbstractVector{<:UnivariateDistribution},
-        weights::AbstractVector{<:Real})
+        weights::AbstractVector{<:Real}
+    )
     length(dists) == length(weights) ||
         throw(
-            ArgumentError(
+        ArgumentError(
             "Number of distributions must equal number of weights"
         )
-        )
+    )
     return product_distribution(
         [Weighted(d, w) for (d, w) in zip(dists, weights)]
     )
@@ -263,7 +266,8 @@ end
 # Helper function for Product logpdf computation
 function _logpdf_product(
         d::Product{<:ValueSupport, <:Weighted, <:AbstractVector{<:Weighted}},
-        values, obs_weights)
+        values, obs_weights
+    )
     # Compute base logpdfs and extract constructor weights
     logpdfs = [logpdf(wd.dist, v) for (wd, v) in zip(d.v, values)]
     constructor_weights = [wd.weight for wd in d.v]
@@ -289,7 +293,8 @@ See also: [`logpdf`](@ref)
 "
 function logpdf(
         d::Product{<:ValueSupport, <:Weighted, <:AbstractVector{<:Weighted}},
-        obs::NamedTuple{(:values, :weights)})
+        obs::NamedTuple{(:values, :weights)}
+    )
     return _logpdf_product(d, obs.values, obs.weights)
 end
 
@@ -302,7 +307,8 @@ See also: [`logpdf`](@ref)
 "
 function logpdf(
         d::Product{<:ValueSupport, <:Weighted, <:AbstractVector{<:Weighted}},
-        x::AbstractVector{<:Real})
+        x::AbstractVector{<:Real}
+    )
     return _logpdf_product(d, x, missing)  # No observation weights
 end
 
@@ -335,8 +341,10 @@ See also: [`logpdf`](@ref)
 "
 function loglikelihood(d::Weighted, obs::NamedTuple{(:values, :weights)})
     # For single distribution with multiple observations, sum logpdf results
-    return sum(logpdf(d, (value = v, weight = w))
-    for (v, w) in zip(obs.values, obs.weights))
+    return sum(
+        logpdf(d, (value = v, weight = w))
+            for (v, w) in zip(obs.values, obs.weights)
+    )
 end
 
 @doc "
@@ -350,7 +358,8 @@ See also: [`logpdf`](@ref)
 "
 function loglikelihood(
         d::Product{<:ValueSupport, <:Weighted, <:AbstractVector{<:Weighted}},
-        obs::NamedTuple{(:values, :weights)})
+        obs::NamedTuple{(:values, :weights)}
+    )
     return logpdf(d, obs)
 end
 
@@ -474,7 +483,8 @@ end
 
 # Vector extensions for Product distributions
 function combine_weights(
-        constructor_weights::AbstractVector, obs_weights::AbstractVector)
+        constructor_weights::AbstractVector, obs_weights::AbstractVector
+    )
     return combine_weights.(constructor_weights, obs_weights)
 end
 

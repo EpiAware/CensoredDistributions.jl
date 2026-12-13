@@ -90,9 +90,10 @@ _resolve_solver_method(::Nothing, solver, ::Nothing) = AnalyticalSolver(solver)
 function _resolve_solver_method(::Nothing, solver, force_numeric::Bool)
     Base.depwarn(
         "`force_numeric` is deprecated; pass `method = NumericSolver()` to " *
-        "force numeric integration or `method = AnalyticalSolver()` for the " *
-        "analytical path (each optionally takes a quadrature solver).",
-        :primary_censored)
+            "force numeric integration or `method = AnalyticalSolver()` for the " *
+            "analytical path (each optionally takes a quadrature solver).",
+        :primary_censored
+    )
     return force_numeric ? NumericSolver(solver) : AnalyticalSolver(solver)
 end
 
@@ -141,7 +142,7 @@ function primarycensored_cdf(
         dist::D1, primary_event::D2,
         x::Real,
         method::AbstractSolverMethod
-) where {D1, D2}
+    ) where {D1, D2}
     error("primarycensored_cdf not implemented for method type $(typeof(method))")
 end
 
@@ -163,9 +164,9 @@ function primarycensored_cdf(
         dist::D1, primary_event::D2,
         x::Real,
         method::AnalyticalSolver
-) where {D1, D2}
+    ) where {D1, D2}
     # Default behavior: use numerical integration
-    primarycensored_cdf(dist, primary_event, x, NumericSolver(method.solver))
+    return primarycensored_cdf(dist, primary_event, x, NumericSolver(method.solver))
 end
 
 @inline function _cdf_return_type(dist, primary_event, x::Real)
@@ -189,7 +190,7 @@ function primarycensored_cdf(
         dist::D1, primary_event::D2,
         x::Real,
         method::NumericSolver
-) where {D1, D2}
+    ) where {D1, D2}
     T = _cdf_return_type(dist, primary_event, x)
     # Edge cases
     if isnan(x)
@@ -201,8 +202,10 @@ function primarycensored_cdf(
     end
 
     function integrand(u, x)
-        return exp(_logcdf_ad_safe(dist, u) +
-                   logpdf(primary_event, x - u))
+        return exp(
+            _logcdf_ad_safe(dist, u) +
+                logpdf(primary_event, x - u)
+        )
     end
 
     # Compute integration bounds
@@ -308,7 +311,8 @@ CensoredDistributions.primarycensored_uniform_cdf_formula(
 ```
 "
 function primarycensored_uniform_cdf_formula(
-        d, q, F_T_d, F_T_q, M_T_d, M_T_q, pwindow)
+        d, q, F_T_d, F_T_q, M_T_d, M_T_q, pwindow
+    )
     return (d * F_T_d - q * F_T_q - (M_T_d - M_T_q)) / pwindow
 end
 
@@ -327,7 +331,7 @@ between ``F_T`` and ``M_T`` at each endpoint.
 "
 function primarycensored_cdf(
         dist::Gamma, primary_event::Uniform, x::Real, ::AnalyticalSolver
-)
+    )
     T = _cdf_return_type(dist, primary_event, x)
     isnan(x) && return convert(T, NaN)
     x == Inf && return one(T)
@@ -366,7 +370,8 @@ function primarycensored_cdf(
     end
 
     return primarycensored_uniform_cdf_formula(
-        d, q, F_T_d, F_T_q, M_T_d, M_T_q, pwindow)
+        d, q, F_T_d, F_T_q, M_T_d, M_T_q, pwindow
+    )
 end
 
 @doc "
@@ -381,7 +386,7 @@ for the derivation.
 "
 function primarycensored_cdf(
         dist::LogNormal, primary_event::Uniform, x::Real, ::AnalyticalSolver
-)
+    )
     T = _cdf_return_type(dist, primary_event, x)
     isnan(x) && return convert(T, NaN)
     x == Inf && return one(T)
@@ -427,7 +432,7 @@ for the derivation.
 "
 function primarycensored_cdf(
         dist::Weibull, primary_event::Uniform, x::Real, ::AnalyticalSolver
-)
+    )
     T = _cdf_return_type(dist, primary_event, x)
     isnan(x) && return convert(T, NaN)
     x == Inf && return one(T)
@@ -499,7 +504,7 @@ function primarycensored_logcdf(
         dist::D1, primary_event::D2,
         x::Real,
         method::AbstractSolverMethod
-) where {D1, D2}
+    ) where {D1, D2}
     T = _cdf_return_type(dist, primary_event, x)
     # Check support first for type stability
     if isnan(x)
@@ -512,7 +517,8 @@ function primarycensored_logcdf(
 
     # Compute CDF and take log directly for type stability
     cdf_val = primarycensored_cdf(
-        dist, primary_event, x, method)
+        dist, primary_event, x, method
+    )
 
     # Handle numerical precision issues where cdf_val might
     # be slightly negative

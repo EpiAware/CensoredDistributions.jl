@@ -78,7 +78,7 @@ end
 
     use_dist_trunc = truncated(use_dist, 3, 10)
     use_dist_trunc_rn = rand(use_dist_trunc, 1000000)
-    @test length(use_dist_trunc_rn) ≈ 1e6
+    @test length(use_dist_trunc_rn) ≈ 1.0e6
     @test maximum(use_dist_trunc_rn) <= 10
     @test minimum(use_dist_trunc_rn) >= 3
 end
@@ -96,7 +96,7 @@ end
     using Distributions
 
     use_dist = primary_censored(LogNormal(3.5, 1.5), Uniform(1, 2))
-    @test cdf(use_dist, 1e8) ≈ 1.0
+    @test cdf(use_dist, 1.0e8) ≈ 1.0
     @test logcdf(use_dist, -Inf) ≈ -Inf
 end
 
@@ -106,8 +106,10 @@ end
     dist = Exponential(1.0)
     use_dist = primary_censored(dist, Uniform(0, 1))
     # Analytical solution for the pmf of observation in [0,1], [1,2], ...
-    expected_pmf_uncond = [exp(-1)
-                           [(1 - exp(-1)) * (exp(1) - 1) * exp(-s) for s in 1:9]]
+    expected_pmf_uncond = [
+        exp(-1)
+        [(1 - exp(-1)) * (exp(1) - 1) * exp(-s) for s in 1:9]
+    ]
     # Analytical solution for the cdf
     expected_cdf = [0.0; cumsum(expected_pmf_uncond)]
     # Calculated cdf
@@ -120,7 +122,7 @@ end
 @testitem "Test ccdf" begin
     using Distributions
     use_dist = primary_censored(LogNormal(3.5, 1.5), Uniform(1, 2))
-    @test ccdf(use_dist, 1e8) ≈ 0.0
+    @test ccdf(use_dist, 1.0e8) ≈ 0.0
     @test ccdf(use_dist, 0.0) ≈ 1
     @test logccdf(use_dist, 0.0) ≈ 0.0
 end
@@ -152,7 +154,7 @@ end
         (LogNormal(1.5, 0.75), Uniform(0, 1)),
         (Gamma(2.0, 3.0), Uniform(0.5, 1.5)),
         (Exponential(2.0), Uniform(0, 2)),
-        (Weibull(1.5, 2.0), Uniform(0, 0.5))
+        (Weibull(1.5, 2.0), Uniform(0, 0.5)),
     ]
 
     for (dist, primary) in test_distributions
@@ -168,8 +170,8 @@ end
             @testset "Extreme value handling" begin
                 # Test extreme input values
                 @test logpdf(d, 0.0) ≠ NaN  # Should handle zero
-                @test logpdf(d, 1e-10) ≠ NaN  # Very small positive value
-                @test logpdf(d, 1e10) ≠ NaN  # Very large value
+                @test logpdf(d, 1.0e-10) ≠ NaN  # Very small positive value
+                @test logpdf(d, 1.0e10) ≠ NaN  # Very large value
             end
 
             @testset "In-support values" begin
@@ -190,13 +192,13 @@ end
                 max_val = maximum(d)
 
                 if isfinite(min_val)
-                    @test logpdf(d, min_val - 1e-10) == -Inf  # Just outside minimum
+                    @test logpdf(d, min_val - 1.0e-10) == -Inf  # Just outside minimum
                     logpdf_min = logpdf(d, min_val)
                     @test logpdf_min ≠ NaN  # At minimum should be well-defined
                 end
 
                 if isfinite(max_val)
-                    @test logpdf(d, max_val + 1e-10) == -Inf  # Just outside maximum
+                    @test logpdf(d, max_val + 1.0e-10) == -Inf  # Just outside maximum
                     logpdf_max = logpdf(d, max_val)
                     @test logpdf_max ≠ NaN  # At maximum should be well-defined
                 end
@@ -214,7 +216,7 @@ end
     d = primary_censored(dist, primary)
 
     # Test extreme values that might cause numerical differentiation to fail
-    extreme_values = [1e-15, 1e15, -1e10]
+    extreme_values = [1.0e-15, 1.0e15, -1.0e10]
 
     for x in extreme_values
         logpdf_val = logpdf(d, x)
@@ -249,16 +251,16 @@ end
             logpdf_val = logpdf(d, x)
 
             if pdf_val > 0
-                @test logpdf_val ≈ log(pdf_val) rtol=1e-10
+                @test logpdf_val ≈ log(pdf_val) rtol = 1.0e-10
             else
                 @test logpdf_val == -Inf
             end
 
             # Also test consistency: pdf(d, x) ≈ exp(logpdf(d, x))
             if isfinite(logpdf_val)
-                @test pdf_val ≈ exp(logpdf_val) rtol=1e-10
+                @test pdf_val ≈ exp(logpdf_val) rtol = 1.0e-10
             else
-                @test pdf_val ≈ 0.0 atol=1e-15
+                @test pdf_val ≈ 0.0 atol = 1.0e-15
             end
         end
     end
@@ -354,7 +356,7 @@ end
     delay_distributions = [
         Gamma(2.0, 1.0),
         LogNormal(1.0, 0.5),
-        Exponential(1.5)
+        Exponential(1.5),
     ]
 
     for delay_dist in delay_distributions
@@ -374,7 +376,7 @@ end
         pdf_val = pdf(d, 1.0)
         logpdf_val = logpdf(d, 1.0)
         if pdf_val > 0
-            @test abs(log(pdf_val) - logpdf_val) < 1e-10
+            @test abs(log(pdf_val) - logpdf_val) < 1.0e-10
         else
             @test logpdf_val == -Inf
         end
@@ -401,7 +403,7 @@ end
 
     # Test CDF roundtrip accuracy
     for (p, q) in zip(test_probs, quantiles)
-        @test cdf(d, q) ≈ p rtol=1e-3  # Relaxed for numerical optimization
+        @test cdf(d, q) ≈ p rtol = 1.0e-3  # Relaxed for numerical optimization
     end
 
     # Test boundary cases
@@ -417,13 +419,13 @@ end
     truncated_dist = truncated(primary_censored(Gamma(2.0, 1.0), Uniform(0, 1)), 1.0, 10.0)
 
     # Test boundary cases
-    @test quantile(truncated_dist, 0.0) ≈ 1.0 atol=1e-3
-    @test quantile(truncated_dist, 1.0) ≈ 10.0 atol=1e-1
+    @test quantile(truncated_dist, 0.0) ≈ 1.0 atol = 1.0e-3
+    @test quantile(truncated_dist, 1.0) ≈ 10.0 atol = 1.0e-1
 
     # Test quantile within bounds
     q50 = quantile(truncated_dist, 0.5)
     @test 1.0 ≤ q50 ≤ 10.0
-    @test cdf(truncated_dist, q50) ≈ 0.5 rtol=1e-4
+    @test cdf(truncated_dist, q50) ≈ 0.5 rtol = 1.0e-4
 end
 
 @testitem "PrimaryCensored support includes primary_event bounds (#911)" begin
@@ -450,7 +452,8 @@ end
 
     for solver in (AnalyticalSolver(), NumericSolver())
         d_neg = primary_censored(
-            Gamma(2.0, 1.0), Uniform(-2.0, 0.0); method = solver)
+            Gamma(2.0, 1.0), Uniform(-2.0, 0.0); method = solver
+        )
         @test minimum(d_neg) == -2.0
         @test maximum(d_neg) == Inf
         @test !insupport(d_neg, -2.5)
@@ -472,7 +475,7 @@ end
         primary_censored(Gamma(2.0, 1.5), Uniform(0.0, 1.0)),
         primary_censored(LogNormal(1.0, 0.5), Uniform(2.0, 5.0)),
         primary_censored(Weibull(2.0, 1.5), Uniform(-2.0, 0.0)),
-        primary_censored(Uniform(0.0, 1.0), Uniform(2.0, 5.0))
+        primary_censored(Uniform(0.0, 1.0), Uniform(2.0, 5.0)),
     ]
     for d in dists
         @test mean(d) ≈ mean(d.dist) + mean(d.primary_event)
@@ -482,31 +485,37 @@ end
 
     # Check exact analytical sum moments against piecewise CDF quadrature for finite support
     d_fin = primary_censored(
-        Uniform(0.0, 1.0), Uniform(2.0, 5.0); method = NumericSolver(QuadGKJL()))
+        Uniform(0.0, 1.0), Uniform(2.0, 5.0); method = NumericSolver(QuadGKJL())
+    )
     gl = CensoredDistributions.GaussLegendre(; n = 64)
     lo = minimum(d_fin)
     knots = (2.0, 3.0, 5.0, 6.0)
     q_ex = lo + sum(
         CensoredDistributions.integrate(
-            gl, x -> 1.0 - cdf(d_fin, x), knots[i], knots[i + 1])
-    for i in 1:3)
+            gl, x -> 1.0 - cdf(d_fin, x), knots[i], knots[i + 1]
+        )
+            for i in 1:3
+    )
     q_ex2 = lo^2 + sum(
         CensoredDistributions.integrate(
-            gl, x -> 2.0 * x * (1.0 - cdf(d_fin, x)), knots[i], knots[i + 1])
-    for i in 1:3)
-    @test mean(d_fin) ≈ q_ex atol=1e-6
-    @test var(d_fin) ≈ q_ex2 - q_ex^2 atol=1e-6
+            gl, x -> 2.0 * x * (1.0 - cdf(d_fin, x)), knots[i], knots[i + 1]
+        )
+            for i in 1:3
+    )
+    @test mean(d_fin) ≈ q_ex atol = 1.0e-6
+    @test var(d_fin) ≈ q_ex2 - q_ex^2 atol = 1.0e-6
 
     # Check empirical mean/var parity for unbounded shifted Gamma
     rng = MersenneTwister(42)
     samples = rand(rng, dists[3], 50_000)
-    @test mean(dists[3]) ≈ mean(samples) atol=0.05
-    @test var(dists[3]) ≈ var(samples) atol=0.1
+    @test mean(dists[3]) ≈ mean(samples) atol = 0.05
+    @test var(dists[3]) ≈ var(samples) atol = 0.1
 
     # Boundary returns must match interior return type (no Union{Float64, Dual} or Inf->NaN)
     d_f32 = primary_censored(Gamma(2.0f0, 1.5f0), Uniform(1.0f0, 2.0f0))
     d_num_f32 = primary_censored(
-        Gamma(2.0f0, 1.5f0), Uniform(1.0f0, 2.0f0); method = NumericSolver())
+        Gamma(2.0f0, 1.5f0), Uniform(1.0f0, 2.0f0); method = NumericSolver()
+    )
     for dist_i in (d_f32, d_num_f32)
         T_cdf = typeof(cdf(dist_i, 2.5f0))
         T_logcdf = typeof(logcdf(dist_i, 2.5f0))

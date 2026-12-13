@@ -1,4 +1,4 @@
-@testitem "Turing.jl prior sampling" tags=[:turing] begin
+@testitem "Turing.jl prior sampling" tags = [:turing] begin
     using Turing
     using DynamicPPL
     using Distributions
@@ -32,7 +32,7 @@
     @test all(sigma_samples .> 0)
 end
 
-@testitem "Turing.jl naive model sampling" tags=[:turing] begin
+@testitem "Turing.jl naive model sampling" tags = [:turing] begin
     using Turing
     using DynamicPPL
     using Distributions
@@ -57,7 +57,7 @@ end
     test_obs = [2.0, 3.0, 4.0, 5.0, 3.5, 2.5]
     conditioned_model = condition(
         naive_model(),
-        obs = (values = test_obs .+ 1e-6, weights = ones(length(test_obs)))
+        obs = (values = test_obs .+ 1.0e-6, weights = ones(length(test_obs)))
     )
 
     # Test MCMC sampling (short chain for speed)
@@ -76,7 +76,7 @@ end
     @test all(sigma_samples .> 0)
 end
 
-@testitem "Turing.jl interval-only model sampling" tags=[:turing] begin
+@testitem "Turing.jl interval-only model sampling" tags = [:turing] begin
     using Turing
     using DynamicPPL
     using Distributions
@@ -119,7 +119,7 @@ end
         model,
         (
             @varname(swindows) => test_swindows,
-            @varname(obs_times) => test_obs_times
+            @varname(obs_times) => test_obs_times,
         )
     )
     conditioned_model = condition(
@@ -143,7 +143,7 @@ end
     @test all(sigma_samples .> 0)
 end
 
-@testitem "Turing.jl double censored model sampling" tags=[:turing] begin
+@testitem "Turing.jl double censored model sampling" tags = [:turing] begin
     using Turing
     using DynamicPPL
     using Distributions
@@ -158,12 +158,24 @@ end
     end
 
     @model function double_censored_model(pwindow_bounds, swindow_bounds, obs_time_bounds)
-        pwindows ~ product_distribution([DiscreteUniform(pw[1], pw[2])
-                              for pw in pwindow_bounds])
-        swindows ~ product_distribution([DiscreteUniform(sw[1], sw[2])
-                              for sw in swindow_bounds])
-        obs_times ~ product_distribution([DiscreteUniform(ot[1], ot[2])
-                              for ot in obs_time_bounds])
+        pwindows ~ product_distribution(
+            [
+                DiscreteUniform(pw[1], pw[2])
+                    for pw in pwindow_bounds
+            ]
+        )
+        swindows ~ product_distribution(
+            [
+                DiscreteUniform(sw[1], sw[2])
+                    for sw in swindow_bounds
+            ]
+        )
+        obs_times ~ product_distribution(
+            [
+                DiscreteUniform(ot[1], ot[2])
+                    for ot in obs_time_bounds
+            ]
+        )
 
         dist ~ to_submodel(latent_delay_dist())
 
@@ -194,7 +206,7 @@ end
         (
             @varname(pwindows) => test_pwindows,
             @varname(swindows) => test_swindows,
-            @varname(obs_times) => test_obs_times
+            @varname(obs_times) => test_obs_times,
         )
     )
     conditioned_model = condition(
@@ -218,7 +230,7 @@ end
     @test all(sigma_samples .> 0)
 end
 
-@testitem "Turing.jl simulation from double censored model" tags=[:turing] begin
+@testitem "Turing.jl simulation from double censored model" tags = [:turing] begin
     using Turing
     using DynamicPPL
     using Distributions
@@ -231,12 +243,24 @@ end
     end
 
     @model function double_censored_model(pwindow_bounds, swindow_bounds, obs_time_bounds)
-        pwindows ~ product_distribution([DiscreteUniform(pw[1], pw[2])
-                              for pw in pwindow_bounds])
-        swindows ~ product_distribution([DiscreteUniform(sw[1], sw[2])
-                              for sw in swindow_bounds])
-        obs_times ~ product_distribution([DiscreteUniform(ot[1], ot[2])
-                              for ot in obs_time_bounds])
+        pwindows ~ product_distribution(
+            [
+                DiscreteUniform(pw[1], pw[2])
+                    for pw in pwindow_bounds
+            ]
+        )
+        swindows ~ product_distribution(
+            [
+                DiscreteUniform(sw[1], sw[2])
+                    for sw in swindow_bounds
+            ]
+        )
+        obs_times ~ product_distribution(
+            [
+                DiscreteUniform(ot[1], ot[2])
+                    for ot in obs_time_bounds
+            ]
+        )
 
         dist ~ to_submodel(latent_delay_dist())
 
@@ -265,7 +289,7 @@ end
         base_model,
         (
             @varname(dist.mu) => meanlog,
-            @varname(dist.sigma) => sdlog
+            @varname(dist.sigma) => sdlog,
         )
     )
 
@@ -288,7 +312,7 @@ end
     @test all(simulated_data[@varname(obs_times)] .<= 12)
 end
 
-@testitem "Turing.jl double_interval_censored logpdf is valid" tags=[:turing] begin
+@testitem "Turing.jl double_interval_censored logpdf is valid" tags = [:turing] begin
     using Distributions
     using Random
 
@@ -315,7 +339,7 @@ end
     @test lp <= 0.0
 end
 
-@testitem "Turing.jl weighted observations" tags=[:turing] begin
+@testitem "Turing.jl weighted observations" tags = [:turing] begin
     using Turing
     using DynamicPPL
     using Distributions
@@ -343,7 +367,7 @@ end
     # Condition naive model with weights
     conditioned_model = condition(
         naive_model(),
-        obs = (values = test_obs .+ 1e-6, weights = weights)
+        obs = (values = test_obs .+ 1.0e-6, weights = weights)
     )
 
     # Test MCMC sampling (verifies weighted likelihood works)

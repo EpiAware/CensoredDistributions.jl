@@ -12,11 +12,14 @@ let
     d_analytical = primary_censored(delay, primary)
     SUITE["PrimaryCensored"]["Gamma+Uniform"]["analytical"] = BenchmarkGroup()
     SUITE["PrimaryCensored"]["Gamma+Uniform"]["analytical"]["cdf"] = @benchmarkable cdf.(
-        $d_analytical, $TEST_XS)
+        $d_analytical, $TEST_XS
+    )
     SUITE["PrimaryCensored"]["Gamma+Uniform"]["analytical"]["pdf"] = @benchmarkable pdf.(
-        $d_analytical, $TEST_XS)
+        $d_analytical, $TEST_XS
+    )
     SUITE["PrimaryCensored"]["Gamma+Uniform"]["analytical"]["logpdf"] = @benchmarkable logpdf.(
-        $d_analytical, $TEST_XS)
+        $d_analytical, $TEST_XS
+    )
     SUITE["PrimaryCensored"]["Gamma+Uniform"]["analytical"]["rand"] = @benchmarkable rand($d_analytical, 100)
 
     # Numerical (force_numeric=true, deprecated; kept for main baseline)
@@ -25,7 +28,8 @@ let
     SUITE["PrimaryCensored"]["Gamma+Uniform"]["numerical"]["cdf"] = @benchmarkable cdf.($d_numeric, $TEST_XS)
     SUITE["PrimaryCensored"]["Gamma+Uniform"]["numerical"]["pdf"] = @benchmarkable pdf.($d_numeric, $TEST_XS)
     SUITE["PrimaryCensored"]["Gamma+Uniform"]["numerical"]["logpdf"] = @benchmarkable logpdf.(
-        $d_numeric, $TEST_XS)
+        $d_numeric, $TEST_XS
+    )
     SUITE["PrimaryCensored"]["Gamma+Uniform"]["numerical"]["rand"] = @benchmarkable rand($d_numeric, 100)
 end
 
@@ -41,23 +45,30 @@ let
     d_analytical = primary_censored(delay, primary)
     SUITE["PrimaryCensored"]["LogNormal+Uniform"]["analytical"] = BenchmarkGroup()
     SUITE["PrimaryCensored"]["LogNormal+Uniform"]["analytical"]["cdf"] = @benchmarkable cdf.(
-        $d_analytical, $TEST_XS)
+        $d_analytical, $TEST_XS
+    )
     SUITE["PrimaryCensored"]["LogNormal+Uniform"]["analytical"]["pdf"] = @benchmarkable pdf.(
-        $d_analytical, $TEST_XS)
+        $d_analytical, $TEST_XS
+    )
     SUITE["PrimaryCensored"]["LogNormal+Uniform"]["analytical"]["logpdf"] = @benchmarkable logpdf.(
-        $d_analytical, $TEST_XS)
+        $d_analytical, $TEST_XS
+    )
     SUITE["PrimaryCensored"]["LogNormal+Uniform"]["analytical"]["rand"] = @benchmarkable rand(
-        $d_analytical, 100)
+        $d_analytical, 100
+    )
 
     # Numerical (force_numeric=true, deprecated; kept for main baseline)
     d_numeric = primary_censored(delay, primary; force_numeric = true)
     SUITE["PrimaryCensored"]["LogNormal+Uniform"]["numerical"] = BenchmarkGroup()
     SUITE["PrimaryCensored"]["LogNormal+Uniform"]["numerical"]["cdf"] = @benchmarkable cdf.(
-        $d_numeric, $TEST_XS)
+        $d_numeric, $TEST_XS
+    )
     SUITE["PrimaryCensored"]["LogNormal+Uniform"]["numerical"]["pdf"] = @benchmarkable pdf.(
-        $d_numeric, $TEST_XS)
+        $d_numeric, $TEST_XS
+    )
     SUITE["PrimaryCensored"]["LogNormal+Uniform"]["numerical"]["logpdf"] = @benchmarkable logpdf.(
-        $d_numeric, $TEST_XS)
+        $d_numeric, $TEST_XS
+    )
     SUITE["PrimaryCensored"]["LogNormal+Uniform"]["numerical"]["rand"] = @benchmarkable rand($d_numeric, 100)
 end
 
@@ -73,11 +84,14 @@ let
     d_analytical = primary_censored(delay, primary)
     SUITE["PrimaryCensored"]["Weibull+Uniform"]["analytical"] = BenchmarkGroup()
     SUITE["PrimaryCensored"]["Weibull+Uniform"]["analytical"]["cdf"] = @benchmarkable cdf.(
-        $d_analytical, $TEST_XS)
+        $d_analytical, $TEST_XS
+    )
     SUITE["PrimaryCensored"]["Weibull+Uniform"]["analytical"]["pdf"] = @benchmarkable pdf.(
-        $d_analytical, $TEST_XS)
+        $d_analytical, $TEST_XS
+    )
     SUITE["PrimaryCensored"]["Weibull+Uniform"]["analytical"]["logpdf"] = @benchmarkable logpdf.(
-        $d_analytical, $TEST_XS)
+        $d_analytical, $TEST_XS
+    )
     SUITE["PrimaryCensored"]["Weibull+Uniform"]["analytical"]["rand"] = @benchmarkable rand($d_analytical, 100)
 
     # Numerical (force_numeric=true, deprecated; kept for main baseline)
@@ -86,7 +100,8 @@ let
     SUITE["PrimaryCensored"]["Weibull+Uniform"]["numerical"]["cdf"] = @benchmarkable cdf.($d_numeric, $TEST_XS)
     SUITE["PrimaryCensored"]["Weibull+Uniform"]["numerical"]["pdf"] = @benchmarkable pdf.($d_numeric, $TEST_XS)
     SUITE["PrimaryCensored"]["Weibull+Uniform"]["numerical"]["logpdf"] = @benchmarkable logpdf.(
-        $d_numeric, $TEST_XS)
+        $d_numeric, $TEST_XS
+    )
     SUITE["PrimaryCensored"]["Weibull+Uniform"]["numerical"]["rand"] = @benchmarkable rand($d_numeric, 100)
 end
 
@@ -103,7 +118,8 @@ let
     SUITE["PrimaryCensored"]["Exponential+Uniform"]["numerical"]["cdf"] = @benchmarkable cdf.($d, $TEST_XS)
     SUITE["PrimaryCensored"]["Exponential+Uniform"]["numerical"]["pdf"] = @benchmarkable pdf.($d, $TEST_XS)
     SUITE["PrimaryCensored"]["Exponential+Uniform"]["numerical"]["logpdf"] = @benchmarkable logpdf.(
-        $d, $TEST_XS)
+        $d, $TEST_XS
+    )
     SUITE["PrimaryCensored"]["Exponential+Uniform"]["numerical"]["rand"] = @benchmarkable rand($d, 100)
 end
 
@@ -136,6 +152,7 @@ let
     SUITE["PrimaryCensored"]["LogNormal+Exponential"]["numerical"]["cdf"] = @benchmarkable cdf.($d, $TEST_XS)
     SUITE["PrimaryCensored"]["LogNormal+Exponential"]["numerical"]["pdf"] = @benchmarkable pdf.($d, $TEST_XS)
     SUITE["PrimaryCensored"]["LogNormal+Exponential"]["numerical"]["logpdf"] = @benchmarkable logpdf.(
-        $d, $TEST_XS)
+        $d, $TEST_XS
+    )
     SUITE["PrimaryCensored"]["LogNormal+Exponential"]["numerical"]["rand"] = @benchmarkable rand($d, 100)
 end

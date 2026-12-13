@@ -8,12 +8,14 @@
 
     solver = GaussLegendre(; n = 64)
     # ∫ x^2 dx over [0, 1] = 1/3
-    @test integrate(solver, x -> x^2, 0.0, 1.0) ≈ 1 / 3 atol=1e-13
+    @test integrate(solver, x -> x^2, 0.0, 1.0) ≈ 1 / 3 atol = 1.0e-13
     # ∫ exp(x) dx over [0, 2] = e^2 - 1
-    @test integrate(solver, x -> exp(x), 0.0, 2.0) ≈ exp(2) - 1 atol=1e-12
+    @test integrate(solver, x -> exp(x), 0.0, 2.0) ≈ exp(2) - 1 atol = 1.0e-12
     # gl_integrate matches integrate through the default solver.
-    @test gl_integrate(x -> x^2, 0.0, 1.0,
-        CensoredDistributions._gl_rule(64)) ≈ integrate(solver, x -> x^2, 0.0, 1.0)
+    @test gl_integrate(
+        x -> x^2, 0.0, 1.0,
+        CensoredDistributions._gl_rule(64)
+    ) ≈ integrate(solver, x -> x^2, 0.0, 1.0)
     # Degenerate window returns a typed zero.
     @test integrate(solver, x -> x^2, 1.0, 1.0) == 0.0
 end
@@ -40,7 +42,7 @@ end
     primary = truncated(Normal(0.5, 0.3), 0.0, 1.0)
     d = primary_censored(dist, primary)
     for x in (1.0, 2.0, 3.0, 5.0)
-        @test cdf(d, x) ≈ reference_pc_cdf(dist, primary, x) atol=1e-13
+        @test cdf(d, x) ≈ reference_pc_cdf(dist, primary, x) atol = 1.0e-13
     end
 
     # Convolution numeric path: compare the package's `convolve_distributions`
@@ -62,7 +64,7 @@ end
     c2 = LogNormal(0.5, 0.4)
     dc = convolve_distributions(c1, c2)
     for x in (1.0, 2.0, 3.0, 5.0)
-        @test cdf(dc, x) ≈ reference_conv_cdf(c1, c2, x) atol=1e-13
+        @test cdf(dc, x) ≈ reference_conv_cdf(c1, c2, x) atol = 1.0e-13
     end
 end
 
@@ -74,8 +76,8 @@ end
     default = GaussLegendre(; n = 64)
     for f in (x -> x^2, x -> exp(x), x -> sin(x) + 1)
         ref = integrate(default, f, 0.0, 1.5)
-        @test integrate(QuadGKJL(), f, 0.0, 1.5) ≈ ref atol=1e-10
-        @test integrate(HCubatureJL(), f, 0.0, 1.5) ≈ ref atol=1e-10
+        @test integrate(QuadGKJL(), f, 0.0, 1.5) ≈ ref atol = 1.0e-10
+        @test integrate(HCubatureJL(), f, 0.0, 1.5) ≈ ref atol = 1.0e-10
     end
 end
 
@@ -91,6 +93,6 @@ end
     d_default = primary_censored(dist, primary)
     d_quadgk = primary_censored(dist, primary; solver = QuadGKJL())
     for x in (1.0, 2.0, 3.0, 5.0)
-        @test cdf(d_default, x) ≈ cdf(d_quadgk, x) atol=1e-8
+        @test cdf(d_default, x) ≈ cdf(d_quadgk, x) atol = 1.0e-8
     end
 end

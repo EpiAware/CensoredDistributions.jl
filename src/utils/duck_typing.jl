@@ -7,8 +7,11 @@ Validate that `d` is a distribution-like object rather than a scalar
 """
 function _check_dist(d, name::AbstractString = "dist")
     if d isa Number || d isa AbstractArray
-        throw(ArgumentError(
-            "$name must be a distribution-like object (not $(typeof(d)))"))
+        throw(
+            ArgumentError(
+                "$name must be a distribution-like object (not $(typeof(d)))"
+            )
+        )
     end
     return d
 end
@@ -133,7 +136,7 @@ function _bracket_quantile(d, anchor::Real, step0::Real, p::Real)
         val = cdf(d, x)
         if step0 > 0 ? val >= p : val <= p
             return step0 > 0 ? _bisect_quantile(d, prev, x, p) :
-                   _bisect_quantile(d, x, prev, p)
+                _bisect_quantile(d, x, prev, p)
         end
         prev = x
         step *= 2
@@ -157,5 +160,5 @@ otherwise.
     isfinite(lo) && return _bracket_quantile(d, lo, one(lo), p)
     isfinite(hi) && return _bracket_quantile(d, hi, -one(hi), p)
     return cdf(d, zero(lo)) < p ? _bracket_quantile(d, zero(lo), one(lo), p) :
-           _bracket_quantile(d, zero(lo), -one(lo), p)
+        _bracket_quantile(d, zero(lo), -one(lo), p)
 end

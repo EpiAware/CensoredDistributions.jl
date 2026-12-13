@@ -39,7 +39,7 @@
             for p in ps
                 q = quantile(d, p)
                 @test isfinite(q)
-                @test cdf(d, q) ≈ p atol=1e-3
+                @test cdf(d, q) ≈ p atol = 1.0e-3
             end
         end
     end
@@ -83,8 +83,10 @@ end
 
     for dist in delays
         # Un-truncated (lower=nothing)
-        d = double_interval_censored(dist; upper = 10.0, interval = 1.0,
-            primary_event = Uniform(0.0, 1.0), lower = nothing)
+        d = double_interval_censored(
+            dist; upper = 10.0, interval = 1.0,
+            primary_event = Uniform(0.0, 1.0), lower = nothing
+        )
 
         # Sampling within [L, D) is not natively bounded below for lower=nothing
         # but the sampler should not fail.

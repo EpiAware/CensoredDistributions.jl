@@ -108,7 +108,7 @@ models:
 """
 
 @model function latent_delay_dist()
-    mu ~ Normal(1.0, 2.0);
+    mu ~ Normal(1.0, 2.0)
     sigma ~ truncated(Normal(0.5, 1); lower = 0.0)
     return LogNormal(mu, sigma)
 end
@@ -168,7 +168,7 @@ each double censored and right truncated delay:
 
 @model function CensoredDistributions_model(
         pwindow_bounds, swindow_bounds, obs_time_bounds
-)
+    )
     pwindows ~ product_distribution(
         [DiscreteUniform(pw[1], pw[2]) for pw in pwindow_bounds]
     )
@@ -246,7 +246,7 @@ simulation_model = fix(
     base_model,
     (
         @varname(dist.mu) => meanlog,
-        @varname(dist.sigma) => sdlog
+        @varname(dist.sigma) => sdlog,
     )
 )
 
@@ -290,7 +290,7 @@ x_seq = @with simulated_counts begin
         minimum(:obs),
         stop = maximum(:obs) + 2,
         length = 100
-    );
+    )
 end;
 
 ## Calculate theoretical CDF using true log-normal distribution
@@ -372,7 +372,7 @@ enables joint observation conditioning.
 naive_mdl = @with simulated_counts begin
     condition(
         naive_model(),
-        obs = (values = :obs .+ 1e-6, weights = :n)
+        obs = (values = :obs .+ 1.0e-6, weights = :n)
     )
 end
 
@@ -417,7 +417,7 @@ and the full model.
 
 @model function interval_only_model(
         swindow_bounds, obs_time_bounds
-)
+    )
     swindows ~ product_distribution(
         [Uniform(sw[1], sw[2]) for sw in swindow_bounds]
     )
@@ -446,10 +446,12 @@ interval_only_mdl = @with simulated_counts begin
         bounds_df.swindow_bounds,
         bounds_df.obs_time_bounds
     ) begin
-        fix((
-            @varname(swindows) => :swindows,
-            @varname(obs_times) => :obs_times
-        ))
+        fix(
+            (
+                @varname(swindows) => :swindows,
+                @varname(obs_times) => :obs_times,
+            )
+        )
         condition(
             obs = (values = :obs, weights = :n)
         )
@@ -495,11 +497,13 @@ data and then condition on the weighted observations.
 
 CensoredDistributions_mdl = @with simulated_counts begin
     @chain base_model begin
-        fix((
-            @varname(pwindows) => :pwindows,
-            @varname(swindows) => :swindows,
-            @varname(obs_times) => :obs_times
-        ))
+        fix(
+            (
+                @varname(pwindows) => :pwindows,
+                @varname(swindows) => :swindows,
+                @varname(obs_times) => :obs_times,
+            )
+        )
         condition(
             obs = (values = :obs, weights = :n)
         )

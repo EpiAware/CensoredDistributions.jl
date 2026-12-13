@@ -17,7 +17,7 @@
     # Define a dummy analytical implementation that sets a flag
     function CensoredDistributions.primarycensored_cdf(
             ::TestDistribution, ::Uniform, x::Real, ::CensoredDistributions.AnalyticalSolver
-    )
+        )
         analytical_called[] = true
         return 0.12345  # Dummy value to verify it's being used
     end
@@ -26,13 +26,15 @@
     original_numerical = CensoredDistributions.primarycensored_cdf
     function CensoredDistributions.primarycensored_cdf(
             dist::TestDistribution, primary::Uniform, x::Real, method::CensoredDistributions.NumericSolver
-    )
+        )
         numerical_called[] = true
         # Call the original numerical implementation
         return invoke(
             CensoredDistributions.primarycensored_cdf,
-            Tuple{UnivariateDistribution, UnivariateDistribution,
-                Real, CensoredDistributions.NumericSolver},
+            Tuple{
+                UnivariateDistribution, UnivariateDistribution,
+                Real, CensoredDistributions.NumericSolver,
+            },
             dist, primary, x, method
         )
     end
@@ -91,15 +93,19 @@
         @test_throws MethodError cdf(d, 2.0)
 
         # For a distribution with analytical solution but forced numeric
-        d_forced = primary_censored(Gamma(2.0, 3.0), Uniform(0.0, 1.0);
-            method = NumericSolver(BrokenSolver()))
+        d_forced = primary_censored(
+            Gamma(2.0, 3.0), Uniform(0.0, 1.0);
+            method = NumericSolver(BrokenSolver())
+        )
 
         # This should also error because we're forcing numerical
         @test_throws MethodError cdf(d_forced, 2.0)
 
         # But with analytical solution and not forced, it should work
-        d_analytical = primary_censored(Gamma(2.0, 3.0), Uniform(0.0, 1.0);
-            solver = BrokenSolver())
+        d_analytical = primary_censored(
+            Gamma(2.0, 3.0), Uniform(0.0, 1.0);
+            solver = BrokenSolver()
+        )
 
         # This should work because analytical doesn't use the solver
         result = cdf(d_analytical, 2.0)
@@ -114,7 +120,7 @@ end
     Random.seed!(1234)
 
     # Test parameters
-    rtol = 1e-6
+    rtol = 1.0e-6
     x_vals = range(0.1, 20, 50)
 
     # Create distributions
@@ -147,7 +153,7 @@ end
     Random.seed!(1234)
 
     # Test parameters
-    rtol = 1e-6
+    rtol = 1.0e-6
     x_vals = range(0.1, 20, 50)
 
     # Create distributions
@@ -174,7 +180,7 @@ end
     Random.seed!(1234)
 
     # Test parameters
-    rtol = 1e-6
+    rtol = 1.0e-6
     x_vals = range(0.1, 20, 50)
 
     # Create distributions
@@ -201,7 +207,7 @@ end
     Random.seed!(1234)
 
     # Test parameters
-    rtol = 1e-6
+    rtol = 1.0e-6
 
     # Test with non-zero minimum for primary event
     dist = Gamma(2.0, 3.0)
@@ -227,7 +233,7 @@ end
     test_cases = [
         (Gamma(2.0, 3.0), "Gamma"),
         (LogNormal(1.5, 0.75), "LogNormal"),
-        (Weibull(2.0, 1.5), "Weibull")
+        (Weibull(2.0, 1.5), "Weibull"),
     ]
 
     @testset "Performance improvement" begin
@@ -265,7 +271,7 @@ end
                 # Analytical should be faster
                 speedup = numerical_time / analytical_time
                 @test speedup > 2  # More conservative threshold to account for variability
-                @info "$(name) speedup: $(round(speedup, digits=1))x ($(analytical_time/1e6) ms vs $(numerical_time/1e6) ms)"
+                @info "$(name) speedup: $(round(speedup, digits = 1))x ($(analytical_time / 1.0e6) ms vs $(numerical_time / 1.0e6) ms)"
             end
         end
     end
@@ -287,7 +293,7 @@ end
         @test cdf(d, -1.0) == 0.0
 
         # Test large x
-        @test cdf(d, 1000.0)≈1.0 atol=1e-6
+        @test cdf(d, 1000.0) ≈ 1.0 atol = 1.0e-6
 
         # Test log versions
         @test logcdf(d, 0.0) == -Inf
@@ -295,7 +301,7 @@ end
 
         # Test ccdf
         @test ccdf(d, 0.0) == 1.0
-        @test ccdf(d, 1000.0)≈0.0 atol=1e-6
+        @test ccdf(d, 1000.0) ≈ 0.0 atol = 1.0e-6
     end
 end
 
@@ -307,7 +313,8 @@ end
     # Test 1: Standard case with distributions starting at 0
     @testset "Standard distributions" begin
         pc = CensoredDistributions.primary_censored(
-            Exponential(1.0), Uniform(0.0, 1.0); force_numeric = true)
+            Exponential(1.0), Uniform(0.0, 1.0); force_numeric = true
+        )
 
         # Should work for various x values
         @test cdf(pc, 0.5) ≥ 0.0
@@ -331,7 +338,8 @@ end
     # Test 3: Edge case with small x values
     @testset "Small x values" begin
         pc = CensoredDistributions.primary_censored(
-            Gamma(2.0, 1.0), Uniform(0.0, 2.0); force_numeric = true)
+            Gamma(2.0, 1.0), Uniform(0.0, 2.0); force_numeric = true
+        )
 
         # Should handle small x gracefully
         @test cdf(pc, 0.1) ≥ 0.0
@@ -351,11 +359,12 @@ end
 
         pc_analytical = CensoredDistributions.primary_censored(delay_dist, primary_event)
         pc_numerical = CensoredDistributions.primary_censored(
-            delay_dist, primary_event; force_numeric = true)
+            delay_dist, primary_event; force_numeric = true
+        )
 
         x_values = [0.5, 1.0, 2.0, 5.0, 10.0]
         for x in x_values
-            @test cdf(pc_analytical, x) ≈ cdf(pc_numerical, x) rtol=1e-6
+            @test cdf(pc_analytical, x) ≈ cdf(pc_numerical, x) rtol = 1.0e-6
         end
     end
 end
@@ -387,9 +396,10 @@ end
             M_T_q = q > 0 ? E_T * cdf(dist_kp1, q) : 0.0
 
             via_formula = CensoredDistributions.primarycensored_uniform_cdf_formula(
-                d_adj, q, F_T_d, F_T_q, M_T_d, M_T_q, pwindow)
+                d_adj, q, F_T_d, F_T_q, M_T_d, M_T_q, pwindow
+            )
 
-            @test via_formula ≈ cdf(pc, x) rtol=1e-10
+            @test via_formula ≈ cdf(pc, x) rtol = 1.0e-10
         end
     end
 
@@ -401,14 +411,15 @@ end
         d_adj = 3.0  # d_adj <= pwindow, so q = 0
 
         F_T_d = cdf(dist, d_adj)
-        k = shape(dist);
+        k = shape(dist)
         θ = scale(dist)
         M_T_d = k * θ * cdf(Gamma(k + 1, θ), d_adj)
 
         full = CensoredDistributions.primarycensored_uniform_cdf_formula(
-            d_adj, 0.0, F_T_d, 0.0, M_T_d, 0.0, pwindow)
+            d_adj, 0.0, F_T_d, 0.0, M_T_d, 0.0, pwindow
+        )
         # Same as closed form (d · F_T(d) - M_T(d)) / pwindow
         expected = (d_adj * F_T_d - M_T_d) / pwindow
-        @test full ≈ expected rtol=1e-14
+        @test full ≈ expected rtol = 1.0e-14
     end
 end

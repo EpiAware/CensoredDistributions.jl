@@ -67,7 +67,8 @@ d_numeric = primary_censored(incubation, infection_window;
 function primary_censored(
         dist, primary_event;
         method::Union{AbstractSolverMethod, Nothing} = nothing,
-        solver = GaussLegendre(; n = 64), force_numeric = nothing)
+        solver = GaussLegendre(; n = 64), force_numeric = nothing
+    )
     _check_dist(dist, "dist")
     _check_dist(primary_event, "primary_event")
     resolved = _resolve_solver_method(method, solver, force_numeric)
@@ -97,9 +98,12 @@ function primary_censored(
         dist;
         primary_event = Uniform(0, 1),
         method::Union{AbstractSolverMethod, Nothing} = nothing,
-        solver = GaussLegendre(; n = 64), force_numeric = nothing)
-    return primary_censored(dist, primary_event; method = method,
-        solver = solver, force_numeric = force_numeric)
+        solver = GaussLegendre(; n = 64), force_numeric = nothing
+    )
+    return primary_censored(
+        dist, primary_event; method = method,
+        solver = solver, force_numeric = force_numeric
+    )
 end
 
 @doc "
@@ -119,7 +123,7 @@ The `method` field determines computation strategy:
 - [`primarycensored_cdf`](@ref): CDF computation with method dispatch
 "
 struct PrimaryCensored{D1, D2, M <: AbstractSolverMethod} <:
-       UnivariateDistribution{Continuous}
+    UnivariateDistribution{Continuous}
     "The delay distribution from primary event to observation."
     dist::D1
     "The primary event time distribution."
@@ -128,11 +132,13 @@ struct PrimaryCensored{D1, D2, M <: AbstractSolverMethod} <:
     method::M
 
     function PrimaryCensored(
-            dist::D1, primary_event::D2, method::M) where {
-            D1, D2, M <: AbstractSolverMethod}
+            dist::D1, primary_event::D2, method::M
+        ) where {
+            D1, D2, M <: AbstractSolverMethod,
+        }
         _check_dist(dist, "dist")
         _check_dist(primary_event, "primary_event")
-        new{D1, D2, M}(dist, primary_event, method)
+        return new{D1, D2, M}(dist, primary_event, method)
     end
 end
 
@@ -141,6 +147,36 @@ function params(d::PrimaryCensored)
     d1params = _params(d.primary_event)
     return (d0params..., d1params...)
 end
+
+@doc raw"""
+
+The primary event time distribution of `d`.
+
+# Examples
+```@example
+using CensoredDistributions, Distributions
+
+d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1))
+CensoredDistributions.primary_event(d)
+```
+"""
+primary_event(d::PrimaryCensored) = d.primary_event
+
+@doc raw"""
+
+The solver method `d` uses to compute its CDF.
+
+Returns an [`AnalyticalSolver`](@ref) or a [`NumericSolver`](@ref).
+
+# Examples
+```@example
+using CensoredDistributions, Distributions
+
+d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1))
+CensoredDistributions.solver_method(d)
+```
+"""
+solver_method(d::PrimaryCensored) = d.method
 
 function Base.eltype(::Type{<:PrimaryCensored{D1, D2}}) where {D1, D2}
     return promote_type(_dist_eltype(D1), _dist_eltype(D2))
@@ -162,7 +198,7 @@ Compute the cumulative distribution function.
 See also: [`logcdf`](@ref)
 "
 function cdf(d::PrimaryCensored, x::Real)
-    primarycensored_cdf(get_dist(d), d.primary_event, x, d.method)
+    return primarycensored_cdf(get_dist(d), d.primary_event, x, d.method)
 end
 
 @doc "
@@ -172,7 +208,7 @@ Compute the log cumulative distribution function.
 See also: [`cdf`](@ref)
 "
 function logcdf(d::PrimaryCensored, x::Real)
-    primarycensored_logcdf(get_dist(d), d.primary_event, x, d.method)
+    return primarycensored_logcdf(get_dist(d), d.primary_event, x, d.method)
 end
 
 function ccdf(d::PrimaryCensored, x::Real)
@@ -218,9 +254,9 @@ function logpdf(d::PrimaryCensored, x::Real)
     end
 
     # Use central difference for numerical differentiation
-    h = 1e-8  # Small step size for differentiation
-    x_lower = max(x - h/2, minimum(d))
-    x_upper = min(x + h/2, maximum(d))
+    h = 1.0e-8  # Small step size for differentiation
+    x_lower = max(x - h / 2, minimum(d))
+    x_upper = min(x + h / 2, maximum(d))
 
     # Handle edge cases where we can't center the difference
     # Guard logsubexp: numerical noise in the CDF can make
@@ -244,7 +280,7 @@ function logpdf(d::PrimaryCensored, x::Real)
         logcdf_lower = logcdf(d, x_lower)
         logcdf_upper <= logcdf_lower && return -Inf
         return logsubexp(logcdf_upper, logcdf_lower) -
-               log(x_upper - x_lower)
+            log(x_upper - x_lower)
     end
 end
 
@@ -277,11 +313,12 @@ distributions.
 See also: [`quantile`](@ref)
 "
 function Base.rand(rng::AbstractRNG, d::PrimaryCensored)
-    rand(rng, get_dist(d)) + rand(rng, d.primary_event)
+    return rand(rng, get_dist(d)) + rand(rng, d.primary_event)
 end
 
 function Base.rand(
-        rng::AbstractRNG, d::Truncated{<:PrimaryCensored})
+        rng::AbstractRNG, d::Truncated{<:PrimaryCensored}
+    )
     d0 = d.untruncated
     lower = d.lower
     upper = d.upper
@@ -291,6 +328,7 @@ function Base.rand(
             return r
         end
     end
+    return
 end
 
 # Sampler method for efficient sampling
