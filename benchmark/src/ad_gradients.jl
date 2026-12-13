@@ -3,7 +3,7 @@
 # Scenarios and the backend list are sourced from the `ADFixtures`
 # path package at `test/ADFixtures`, which also drives the test suite
 # (`test/ad/runtests.jl`) and the docs tutorial
-# (`docs/src/getting-started/tutorials/ad-backends.jl`). This keeps
+# (`docs/src/benchmarks/ad-comparison.jl`). This keeps
 # the three AD surfaces in lock-step.
 #
 # Each (scenario, backend) pair is first smoke-tested to make sure the

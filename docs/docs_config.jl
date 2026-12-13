@@ -19,5 +19,4 @@ const BENCHMARK_STUBS = [
 const LINKCHECK_IGNORE = [
     r"censoreddistributions\.epiaware\.org/stable",
 ]
-const BENCHMARK_PAGE = false
 const DEVELOPMENT_OWNED_PAGES = ["contributing.md", "release-process.md"]

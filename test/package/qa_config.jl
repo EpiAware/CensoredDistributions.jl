@@ -7,7 +7,6 @@ using CensoredDistributions
 const QA_CONFIG = (
     mod = CensoredDistributions,
     jet_env = joinpath(@__DIR__, "..", "jet"),
-    formatter_env = joinpath(@__DIR__, "..", "formatter"),
     aqua = (;),
     # Non-public names the package imports on purpose:
     # - Censored: Distributions.jl compatibility in get_dist.jl.
@@ -23,6 +22,8 @@ const QA_CONFIG = (
     crossref_ignore = (),
     docstring = (;),
     readme = (; path = joinpath(@__DIR__, "..", "..")),
+    # docs/pages.jl is package-owned (old layout, Modules group), so it
+    # is not regenerated from docs_config.jl.
     docs_pages_in_sync = false,
     extensions = (),
 )
