@@ -122,6 +122,12 @@ CensoredDistributions.jl also works well with `truncated()` from Distributions.j
 - Want to contribute to `CensoredDistributions`? Check out our [Developer Documentation](https://censoreddistributions.epiaware.org/stable/developer/).
 - Want to see our code? Check out our [GitHub Repository](https://github.com/EpiAware/CensoredDistributions.jl/).
 
+## Contributing
+
+We welcome contributions and new contributors!
+We particularly appreciate help on [identifying and identified issues](https://github.com/EpiAware/CensoredDistributions.jl/issues).
+Please check and add to the issues, and/or add a [pull request](https://github.com/EpiAware/CensoredDistributions.jl/pulls) and see our [developer documentation](https://censoreddistributions.epiaware.org/stable/developer/) for more information.
+
 ## Supporting and citing
 
 If you would like to help support CensoredDistributions.jl, please star the repository as such metrics may help us secure funding in the future.
@@ -137,12 +143,6 @@ If you use CensoredDistributions.jl in your work, please cite it:
   url          = {https://github.com/EpiAware/CensoredDistributions.jl}
 }
 ```
-
-## Contributing
-
-We welcome contributions and new contributors!
-We particularly appreciate help on [identifying and identified issues](https://github.com/EpiAware/CensoredDistributions.jl/issues).
-Please check and add to the issues, and/or add a [pull request](https://github.com/EpiAware/CensoredDistributions.jl/pulls) and see our [developer documentation](https://censoreddistributions.epiaware.org/stable/developer/) for more information.
 
 ## Code of conduct
 

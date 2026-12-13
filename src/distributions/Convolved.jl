@@ -82,7 +82,7 @@ distribution.
   `primary_censored`.
 
 # Examples
-```@example
+```julia
 using CensoredDistributions, Distributions
 
 # Sum of two delays

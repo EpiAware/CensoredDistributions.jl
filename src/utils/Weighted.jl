@@ -18,7 +18,7 @@ The `Weighted` struct supports three different weight scenarios:
    `0 * -Inf`
 
 # Examples
-```@example
+```julia
 using CensoredDistributions, Distributions
 
 # Single weighted observation
@@ -65,7 +65,7 @@ A `Weighted` distribution will contribute `w * logpdf(dist, x)` to the
 log-probability when evaluating `logpdf(weighted_dist, x)`.
 
 # Examples
-```@example
+```julia
 # For aggregated count data
 y_obs = 3.5  # Observed value
 n_count = 25  # Number of times this value was observed
@@ -95,7 +95,7 @@ observations.
 - `weights`: Vector of weights to apply to each copy of the distribution
 
 # Examples
-```@example
+```julia
 y_obs = [3.5, 4.2, 3.8]  # Observed values
 n_counts = [25, 10, 15]  # Counts for each observation
 
@@ -123,7 +123,7 @@ A `Product` distribution of `Weighted` distributions suitable for vectorized
 observations with different distributions.
 
 # Examples
-```@example
+```julia
 using CensoredDistributions, Distributions
 
 y_obs = [3.5, 4.2, 3.8]  # Observed values
@@ -156,7 +156,7 @@ time. Uses `missing` as constructor weight, enabling observation weight to be
 used directly.
 
 # Examples
-```@example
+```julia
 using CensoredDistributions, Distributions
 
 d = Normal(2.0, 0.5)
@@ -182,7 +182,7 @@ time. Each distribution uses `missing` as constructor weight, enabling
 observation weight to be used directly.
 
 # Examples
-```@example
+```julia
 using CensoredDistributions, Distributions
 
 y_obs = [3.5, 4.2, 3.8]  # Observed values
