@@ -465,6 +465,30 @@ end
     end
 end
 
+@testitem "PrimaryCensored daily masses are consistent with support (#911)" begin
+    using Distributions
+
+    L = 16
+    d = primary_censored(Gamma(2.0, 3.0), Uniform(0.0, 1.0))
+    raw = [cdf(d, k) - cdf(d, k - 1) for k in 1:L]
+    d_trunc = truncated(d; upper = L)
+    trunc_masses = [cdf(d_trunc, k) - cdf(d_trunc, k - 1) for k in 1:L]
+    @test maximum(d_trunc) == L
+    @test sum(trunc_masses) ≈ 1.0 atol = 1.0e-12
+    @test trunc_masses ≈ raw ./ cdf(d, L) atol = 1.0e-12
+
+    # A bounded delay extends past its own maximum by the primary window, so
+    # the final daily bin keeps only the mass not already counted below it.
+    d_bounded = primary_censored(
+        truncated(Gamma(2.0, 3.0); upper = L), Uniform(0.0, 1.0)
+    )
+    @test maximum(d_bounded) == L + 1
+    masses = [cdf(d_bounded, k) - cdf(d_bounded, k - 1) for k in 1:(L + 1)]
+    @test sum(masses) ≈ 1.0 atol = 1.0e-12
+    @test masses[end] ≈ 1 - cdf(d_bounded, L) atol = 1.0e-12
+    @test cdf(d_bounded, L) < 1
+end
+
 @testitem "PrimaryCensored moments match sum and quadrature" begin
     using Distributions
     using Integrals
