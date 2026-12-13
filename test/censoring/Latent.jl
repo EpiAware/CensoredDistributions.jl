@@ -918,7 +918,7 @@ end
     @test isapprox(int_u, pdf(marginal(neg_untrunc), -1.0); atol = 1.0e-8)
 
     # 3. Solver method is preserved through `_SecondaryConditional` and nested Truncated merges.
-    num_method = NumericSolver(CensoredDistributions.GaussLegendre(; n = 2))
+    num_method = NumericSolver(CensoredDistributions.ConvolvedDistributions.GaussLegendre(; n = 2))
     dic_num = double_interval_censored(
         LogNormal(1.5, 0.75);
         primary_event = Uniform(0, 1), upper = 10.0, interval = 1.0,
