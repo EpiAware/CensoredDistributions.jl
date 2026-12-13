@@ -61,7 +61,7 @@ wrappers down to the underlying [`PrimaryCensored`](@ref) node.
 - `d`: A primary-censored distribution (or pipeline over one).
 
 # Examples
-```@example
+```julia
 using CensoredDistributions, Distributions
 
 d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1))

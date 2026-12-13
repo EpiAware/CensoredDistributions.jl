@@ -20,7 +20,7 @@ feeds the delay distribution and `PrimaryEvent` pulls out the primary.
   [`latent`](@ref)-wrapped).
 
 # Examples
-```@example
+```julia
 using CensoredDistributions, Distributions
 
 dists = [double_interval_censored(LogNormal(1.5, 0.75);

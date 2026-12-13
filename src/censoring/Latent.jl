@@ -38,7 +38,7 @@ A draw is a labelled `NamedTuple` `(primary = ..., observed = ...)`.
   [`primary_censored`](@ref)).
 
 # Examples
-```@example
+```julia
 using CensoredDistributions, Distributions
 
 d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1))
@@ -72,7 +72,7 @@ from the per-event latent view back to the collapsed marginal observed view.
 - `d`: A [`Latent`](@ref) to unwrap, or any distribution (returned unchanged).
 
 # Examples
-```@example
+```julia
 using CensoredDistributions, Distributions
 
 d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1))
