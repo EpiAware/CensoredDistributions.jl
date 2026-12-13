@@ -39,7 +39,7 @@ logpdf(d, (value = 2.0, censored = false))
 ```
 "
 struct CensoringIndicator{D <: UnivariateDistribution} <:
-       UnivariateDistribution{ValueSupport}
+    UnivariateDistribution{ValueSupport}
     "The wrapped (censored, truncated, or interval-censored) distribution."
     dist::D
 end
@@ -268,9 +268,12 @@ index: the sum of each record's single-observation log density.
 See also: [`logpdf`](@ref)
 "
 function loglikelihood(
-        d::CensoringIndicator, obs::NamedTuple{(:values, :censored)})
-    return sum(logpdf(d, (value = v, censored = c))
-    for (v, c) in zip(obs.values, obs.censored))
+        d::CensoringIndicator, obs::NamedTuple{(:values, :censored)}
+    )
+    return sum(
+        logpdf(d, (value = v, censored = c))
+            for (v, c) in zip(obs.values, obs.censored)
+    )
 end
 
 @doc "
@@ -279,6 +282,7 @@ Score a single joint observation `(value, censored)` as a log-likelihood
 (identical to [`logpdf`](@ref) for a single record).
 "
 function loglikelihood(
-        d::CensoringIndicator, obs::NamedTuple{(:value, :censored)})
+        d::CensoringIndicator, obs::NamedTuple{(:value, :censored)}
+    )
     return logpdf(d, obs)
 end

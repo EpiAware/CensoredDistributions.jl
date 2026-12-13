@@ -74,7 +74,7 @@ end
     # censoring genuinely changes the density here), so the two branches
     # are not accidentally aliasing.
     @test logpdf(d, (value = x, censored = true)) !=
-          logpdf(d, (value = x, censored = false))
+        logpdf(d, (value = x, censored = false))
 end
 
 @testitem "Test CensoringIndicator joint observation dispatch for every scorer" begin
@@ -143,14 +143,17 @@ end
     censored_flags = [true, false, true]
     obs = (values = values, censored = censored_flags)
 
-    expected = sum(logpdf(d, (value = v, censored = c))
-    for (v, c) in zip(values, censored_flags))
+    expected = sum(
+        logpdf(d, (value = v, censored = c))
+            for (v, c) in zip(values, censored_flags)
+    )
     @test loglikelihood(d, obs) ≈ expected
 
     # Cross-check against manual per-row selection, tying the table form
     # back to the same invariant as the scalar joint-observation test.
     manual = sum(
-        c ? logpdf(ic, v) : logpdf(base, v) for (v, c) in zip(values, censored_flags))
+        c ? logpdf(ic, v) : logpdf(base, v) for (v, c) in zip(values, censored_flags)
+    )
     @test loglikelihood(d, obs) ≈ manual
 end
 
@@ -183,7 +186,7 @@ end
     d = indicate_censoring(ic)
 
     @test d isa
-          CensoredDistributions.CensoringIndicator{<:CensoredDistributions.IntervalCensored}
+        CensoredDistributions.CensoringIndicator{<:CensoredDistributions.IntervalCensored}
     @test logpdf(d, 0.5) isa Float64
     @test logpdf(d, (value = 0.5, censored = true)) isa Float64
     @test logpdf(d, (value = 0.5, censored = false)) isa Float64

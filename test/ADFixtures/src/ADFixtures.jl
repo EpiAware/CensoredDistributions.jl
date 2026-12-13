@@ -478,14 +478,20 @@ function scenarios(; with_reference::Bool = false)
     # other before assuming a backend bug.
     obs_indicator = [0.5, 1.5, 2.5, 3.5, 4.5]
     censored_flags = [false, true, false, true, false]
-    _push!("CensoringIndicator LogNormal mixed exact/censored",
-        (θ, obs,
-            flags) -> sum(
+    _push!(
+        "CensoringIndicator LogNormal mixed exact/censored",
+        (
+            θ, obs,
+            flags
+        ) -> sum(
             i -> logpdf(
                 indicate_censoring(interval_censored(LogNormal(θ[1], θ[2]), 1.0)),
-                (value = obs[i], censored = flags[i])),
-            eachindex(obs)),
-        [1.0, 0.75], (Constant(obs_indicator), Constant(censored_flags)))
+                (value = obs[i], censored = flags[i])
+            ),
+            eachindex(obs)
+        ),
+        [1.0, 0.75], (Constant(obs_indicator), Constant(censored_flags))
+    )
 
     # PrimaryCensored with a NON-Uniform primary event: a truncated Normal
     # whose mean is a differentiable parameter (θ[3]). No analytical
