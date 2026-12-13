@@ -1,4 +1,4 @@
-@doc "
+@doc raw"""
 
 A distribution wrapper that applies a weight to the log-probability of an
 underlying distribution.
@@ -37,7 +37,7 @@ weighted_logpdf ≈ manual_logpdf
 
 true
 ```
-"
+"""
 struct Weighted{D, T <: Union{Real, Missing}, S <: ValueSupport} <:
     UnivariateDistribution{S}
     "The underlying distribution being weighted."
@@ -58,7 +58,7 @@ end
 
 # Constructor functions.
 
-@doc "
+@doc raw"""
 
 Create a weighted distribution where the log-probability is scaled by `w`.
 
@@ -89,12 +89,12 @@ weighted_logpdf ≈ n_count * logpdf(d, y_obs)
 
 true
 ```
-"
+"""
 function weight(dist, w::Real)
     return Weighted(dist, w)
 end
 
-@doc "
+@doc raw"""
 
 Return the distribution unweighted when the weight is `nothing`.
 
@@ -112,12 +112,12 @@ weight(d, nothing) === d
 
 true
 ```
-"
+"""
 function weight(dist, ::Nothing)
     return dist
 end
 
-@doc "
+@doc raw"""
 
 Create a product distribution of weighted distributions, each with a different
 weight.
@@ -150,12 +150,12 @@ true
 
 # See also
 - [`Weighted`](@ref): The underlying weighted distribution type
-"
+"""
 function weight(dist, weights::AbstractVector{<:Real})
     return product_distribution([Weighted(dist, w) for w in weights])
 end
 
-@doc "
+@doc raw"""
 
 Create a product distribution of weighted distributions, where each
 distribution has its own weight.
@@ -177,7 +177,7 @@ length(weighted_dists)
 
 3
 ```
-"
+"""
 function weight(
         dists::AbstractVector,
         weights::AbstractVector{<:Real}
@@ -193,7 +193,7 @@ function weight(
     )
 end
 
-@doc "
+@doc raw"""
 
 Create a weighted distribution with missing constructor weight.
 
@@ -217,12 +217,12 @@ round(logpdf(weighted_dist, (value = 3.5, weight = 25)); digits = 4)
 
 -118.1448
 ```
-"
+"""
 function weight(dist)
     return Weighted(dist, missing)
 end
 
-@doc "
+@doc raw"""
 
 Create a product distribution of weighted distributions with missing constructor
 weights.
@@ -248,7 +248,7 @@ round(logpdf(weighted_dists, (values = y_obs, weights = [25, 10, 15])); digits =
 
 -237.1359
 ```
-"
+"""
 function weight(dists::AbstractVector)
     return product_distribution(
         [Weighted(d, missing) for d in dists]
@@ -266,12 +266,12 @@ params(d::Weighted) = (params(get_dist(d))..., d.weight)
 
 # Probability density functions.
 
-@doc "
+@doc raw"""
 
 Return the probability density from the underlying distribution (unweighted).
 
 See also: [`logpdf`](@ref)
-"
+"""
 function pdf(d::Weighted, x::Real)
     return pdf(get_dist(d), x)
 end
@@ -294,17 +294,17 @@ function _logpdf(dist, value, weight)
     return weight * logpdf(dist, value)
 end
 
-@doc "
+@doc raw"""
 
 Return the weighted log-probability for scalar observations.
 
 See also: [`pdf`](@ref)
-"
+"""
 function logpdf(d::Weighted, x::Real)
     return _logpdf(get_dist(d), x, d.weight)
 end
 
-@doc "
+@doc raw"""
 
 Return the weighted log-probability for a vector of observations, per point.
 
@@ -316,16 +316,16 @@ per-point (a vector result), unlike the `Product{<:Weighted}` joint-scalar
 convention.
 
 See also: [`pdf`](@ref)
-"
+"""
 function logpdf(d::Weighted, x::AbstractVector{<:Real})
     w = d.weight
     if ismissing(w) || w == 0
         return fill(_weight_sentinel(get_dist(d), w), length(x))
     end
-    return w .* _batched_eval(logpdf, get_dist(d), x)
+    return w .* map(Base.Fix1(logpdf, get_dist(d)), x)
 end
 
-@doc "
+@doc raw"""
 
 Return the weighted log-probability for joint observations as NamedTuple.
 
@@ -333,7 +333,7 @@ Combines constructor weight with observation weight via multiplication.
 Expected format: `(value = x, weight = w)`.
 
 See also: [`pdf`](@ref)
-"
+"""
 function logpdf(d::Weighted, obs::NamedTuple{(:value, :weight)})
     final_weight = combine_weights(d.weight, obs.weight)
     return _logpdf(get_dist(d), obs.value, final_weight)
@@ -341,59 +341,31 @@ end
 
 # Product distribution logpdf methods.
 
-# Product logpdf computation over a vector of `Weighted` components.
-function _logpdf_product(
-        d::Product{<:ValueSupport, <:Weighted, <:AbstractVector{<:Weighted}},
-        values, obs_weights
-    )
-    logpdfs = _weighted_base_logpdfs(d.v, values)
-    constructor_weights = [wd.weight for wd in d.v]
+# A product of `Weighted` components. `product_distribution` returns a
+# `Product` when every component shares one value support and a
+# `ProductDistribution` when the supports are mixed (e.g. a continuous and a
+# discrete law).
+const _WeightedProduct = Union{
+    Product{<:ValueSupport, <:Weighted, <:AbstractVector{<:Weighted}},
+    Distributions.ProductDistribution{1, 0, <:AbstractVector{<:Weighted}},
+}
+_weighted_components(d::Product) = d.v
+_weighted_components(d::Distributions.ProductDistribution) = d.dists
 
-    # Combine weights and compute final result.
-    final_weights = combine_weights(constructor_weights, obs_weights)
-    # Missing or zero weights return -Inf.
+# Product logpdf computation over a vector of `Weighted` components. Missing
+# or zero weights give the `-Inf` sentinel.
+function _logpdf_product(d::_WeightedProduct, values, obs_weights)
+    components = _weighted_components(d)
+    logpdfs = [logpdf(wd.dist, v) for (wd, v) in zip(components, values)]
+    final_weights = combine_weights([wd.weight for wd in components], obs_weights)
     if any(ismissing, final_weights) || any(w -> w == 0, final_weights)
-        return -Inf
+        # Seeded from the logpdf values so ForwardDiff Duals survive.
+        return isempty(logpdfs) ? -Inf : oftype(float(first(logpdfs)), -Inf)
     end
     return sum(final_weights .* logpdfs)
 end
 
-# The unweighted base logpdfs of a vector of `Weighted` components at `values`.
-# A single vectorised `logpdf(dist, values)` call is taken only when every
-# component wraps the same distribution and that distribution provides a
-# specialised batched `logpdf` (`_has_batched_logpdf`); otherwise the
-# per-component loop is used. Both conditions are on the data (the wrapped
-# distribution's type and object identity), never on a sampled parameter value,
-# so the branch is AD-safe.
-function _weighted_base_logpdfs(components, values)
-    shared = _shared_weighted_dist(components)
-    (shared === nothing || !_has_batched_logpdf(shared)) &&
-        return [logpdf(wd.dist, v) for (wd, v) in zip(components, values)]
-    return logpdf(shared, collect(values))
-end
-
-# Whether a distribution provides a specialised batched
-# `logpdf(d, ::AbstractVector{<:Real})` worth a single vectorised call. No plain
-# distribution does; a downstream package may add a method for a type that
-# caches shared work across a batch of observations. Also feeds the modifier
-# leaves' batched observation methods through `_has_batched_method` /
-# `_batched_eval` (see interface.jl).
-_has_batched_logpdf(d) = _has_batched_method(logpdf, d)
-
-# The single underlying distribution shared by every `Weighted` component, or
-# `nothing` when they are not all the same object. Identity (`===`) keeps the
-# branch data-driven, so it is AD-safe. An empty vector has no shared
-# distribution.
-function _shared_weighted_dist(components)
-    isempty(components) && return nothing
-    first_dist = first(components).dist
-    for wd in components
-        wd.dist === first_dist || return nothing
-    end
-    return first_dist
-end
-
-@doc "
+@doc raw"""
 
 Efficient vectorised log-probability computation for
 Product{<:ValueSupport, <:Weighted} with joint observations.
@@ -402,43 +374,37 @@ Handles joint observations and weight stacking.
 Expected format: `(values = [...], weights = [...])`.
 
 See also: [`logpdf`](@ref)
-"
-function logpdf(
-        d::Product{<:ValueSupport, <:Weighted, <:AbstractVector{<:Weighted}},
-        obs::NamedTuple{(:values, :weights)}
-    )
+"""
+function logpdf(d::_WeightedProduct, obs::NamedTuple{(:values, :weights)})
     return _logpdf_product(d, obs.values, obs.weights)
 end
 
-@doc "
+@doc raw"""
 
 Efficient vectorised log-probability computation for
 Product{<:ValueSupport, <:Weighted} with vector observations.
 
 See also: [`logpdf`](@ref)
-"
-function logpdf(
-        d::Product{<:ValueSupport, <:Weighted, <:AbstractVector{<:Weighted}},
-        x::AbstractVector{<:Real}
-    )
+"""
+function logpdf(d::_WeightedProduct, x::AbstractVector{<:Real})
     return _logpdf_product(d, x, missing)  # No observation weights
 end
 
 # Log-likelihood methods for weighted distributions.
 
-@doc "
+@doc raw"""
 
 Compute log-likelihood for single Weighted distribution with joint observations.
 
 Handles joint observations as NamedTuple: `(value = x, weight = w)`.
 
 See also: [`logpdf`](@ref)
-"
+"""
 function loglikelihood(d::Weighted, obs::NamedTuple{(:value, :weight)})
     return logpdf(d, obs)
 end
 
-@doc "
+@doc raw"""
 
 Compute log-likelihood for single Weighted distribution with vectorised joint
 observations.
@@ -448,7 +414,7 @@ This is useful when a single weighted distribution is used with multiple
 observations.
 
 See also: [`logpdf`](@ref)
-"
+"""
 function loglikelihood(d::Weighted, obs::NamedTuple{(:values, :weights)})
     # For single distribution with multiple observations, sum logpdf results.
     return sum(
@@ -457,7 +423,7 @@ function loglikelihood(d::Weighted, obs::NamedTuple{(:values, :weights)})
     )
 end
 
-@doc "
+@doc raw"""
 
 Compute log-likelihood for Product{<:ValueSupport, <:Weighted} with joint
 observations.
@@ -465,9 +431,9 @@ observations.
 Handles joint observations as NamedTuple: `(values = [...], weights = [...])`.
 
 See also: [`logpdf`](@ref)
-"
+"""
 function loglikelihood(
-        d::Product{<:ValueSupport, <:Weighted, <:AbstractVector{<:Weighted}},
+        d::_WeightedProduct,
         obs::NamedTuple{(:values, :weights)}
     )
     return logpdf(d, obs)
@@ -482,83 +448,82 @@ for f in (:mean, :var, :std, :mode, :median, :skewness, :kurtosis, :entropy)
     @eval Distributions.$f(d::Weighted) = Distributions.$f(get_dist(d))
 end
 
-@doc "
+@doc raw"""
 
 Compute the cumulative distribution function (delegates to underlying
 distribution).
 
 See also: [`logcdf`](@ref)
-"
+"""
 function cdf(d::Weighted, x::Real)
     return cdf_ad_safe(get_dist(d), x)
 end
 
-@doc "
+@doc raw"""
 
 Compute the log cumulative distribution function (delegates to underlying
 distribution).
 
 See also: [`cdf`](@ref)
-"
+"""
 function logcdf(d::Weighted, x::Real)
     return logcdf_ad_safe(get_dist(d), x)
 end
 
-@doc "
+@doc raw"""
 
 Compute the complementary cumulative distribution function (delegates to
 underlying distribution).
 
 See also: [`cdf`](@ref)
-"
+"""
 function ccdf(d::Weighted, x::Real)
     return ccdf_ad_safe(get_dist(d), x)
 end
 
-@doc "
+@doc raw"""
 
 Compute the log complementary cumulative distribution function (delegates to
 underlying distribution).
 
 See also: [`logcdf`](@ref)
-"
+"""
 function logccdf(d::Weighted, x::Real)
     return logccdf_ad_safe(get_dist(d), x)
 end
 
-# Vector observations delegate the whole batch to the base distribution
-# (the weight only touches `logpdf`), taking a single batched call when
-# the base provides one. Per-point results, unlike Product{<:Weighted}.
+# Vector observations evaluate the base distribution per point (the weight
+# only touches `logpdf`). Per-point results, unlike Product{<:Weighted}.
 for f in (:pdf, :cdf, :logcdf, :ccdf, :logccdf)
     @eval function Distributions.$f(d::Weighted, x::AbstractVector{<:Real})
-        return _batched_eval(Distributions.$f, get_dist(d), x)
+        return map(Base.Fix1(Distributions.$f, get_dist(d)), x)
     end
 end
 
-@doc "
+@doc raw"""
 
 Compute the quantile function (delegates to underlying distribution).
 
 See also: [`cdf`](@ref)
-"
+"""
 function quantile(d::Weighted, p::Real)
     return quantile(get_dist(d), p)
 end
 
-@doc "
+@doc raw"""
 
 Generate a random sample (delegates to underlying distribution).
 
 See also: [`quantile`](@ref)
-"
+"""
 Base.rand(rng::AbstractRNG, d::Weighted) = rand(rng, get_dist(d))
 
-@doc "
+@doc raw"""
 
 Create a sampler for efficient sampling (delegates to underlying distribution).
 
 See also: [`rand`](@ref)
-"
+"""
 # The weight never touches sampling, so batch sampling uses the base
 # distribution's specialised sampler directly. Re-wrapping it in `Weighted`
 # would crash for bases whose sampler is a dedicated sampler object rather
@@ -568,7 +533,7 @@ sampler(d::Weighted) = d
 
 # Helper functions for observation and weight processing.
 
-@doc "
+@doc raw"""
 
 Combine constructor weight with observation weight using dispatch-based rules.
 
@@ -588,7 +553,7 @@ combinations:
 - `Vector, scalar → [combine_weights(w, scalar) for w in Vector]` (broadcast
   scalar)
 
-"
+"""
 function combine_weights(::Missing, ::Missing)
     return missing
 end

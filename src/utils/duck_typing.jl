@@ -134,14 +134,3 @@ end
 _value_support(::Type{D}) where {D} = _duck_value_support(Base.eltype(D))
 _duck_value_support(::Type{<:Integer}) = Discrete
 _duck_value_support(::Type) = Continuous
-
-# Whether `dist` has a specialised batched `f(dist, ::AbstractVector{<:Real})`
-# worth one vectorised call; a type opts in with a method returning `true`.
-_has_batched_method(f, dist) = false
-
-# Evaluate `f` over a batch: one batched call when `dist` opts in, otherwise a
-# per-point map. The branch is on the type, never on a value, so it is AD-safe.
-function _batched_eval(f, dist, xs::AbstractVector{<:Real})
-    _has_batched_method(f, dist) || return map(Base.Fix1(f, dist), xs)
-    return f(dist, xs)
-end
