@@ -23,7 +23,7 @@
 
 ## Getting started
 
-For a detailed walkthrough of primary censoring, truncation, interval censoring, and all supported distribution operations (PDF, CDF, quantiles, moments, sampling, fitting), see the [Getting Started documentation](https://censoreddistributions.epiaware.org/stable/getting-started/).
+For a detailed walkthrough of primary censoring, truncation, interval censoring, and all supported distribution operations (PDF, CDF, quantiles, moments, sampling, fitting), see the [Getting Started documentation](https://censoreddistributions.epiaware.org/stable/tutorials/).
 
 The following example demonstrates how to create a double interval censored distribution (combines primary event, interval censoring, and right truncation (using `Distributions.truncated`)):
 
@@ -123,7 +123,7 @@ CensoredDistributions.jl also works well with `truncated()` from Distributions.j
 
 ## Where to learn more
 
-- Want to get started running code? Check out the [Getting started tutorials](https://censoreddistributions.epiaware.org/stable/getting-started/).
+- Want to get started running code? Check out the [Getting started tutorials](https://censoreddistributions.epiaware.org/stable/tutorials/).
 - Want to understand the API? Check out our [API Reference](https://censoreddistributions.epiaware.org/stable/lib/public).
 - Want to chat with someone about `CensoredDistributions`? Post on our [GitHub Discussions](https://github.com/EpiAware/CensoredDistributions.jl/discussions).
 - Want to contribute to `CensoredDistributions`? Check out our [Developer Documentation](https://censoreddistributions.epiaware.org/stable/developer/).

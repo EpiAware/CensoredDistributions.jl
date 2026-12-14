@@ -44,4 +44,4 @@ jobs:
       ad: true
       benchmarks: 'true'
       downgrade_compat: 'true'
-      unregistered_sources: 'false'
+      unregistered_sources: 'true'

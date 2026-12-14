@@ -8,7 +8,7 @@ This section contains guides and resources for contributors and maintainers.
 New to contributing? Start here:
 
 - **[Contributing Guide](@ref contributing)**: How to contribute code, documentation, and issues
-- **[Release Process](@ref release-process)**: How we manage releases and versioning
+- **[Release Process](@ref developer-release-process)**: How we manage releases and versioning
 
 For general Julia development setup, see [Getting Started with Julia](@ref julia) in the Getting Started section.
 

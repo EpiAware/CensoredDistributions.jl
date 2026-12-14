@@ -24,7 +24,11 @@ docs/src/lib/internals.md
 docs/src/release-notes.md
 # The bibliography page, written by docs/make.jl when docs/src/refs.bib exists.
 docs/src/reference/references.md
+docs/src/tutorials/analytical-primarycensored-cdfs.md
+docs/src/tutorials/exponentially-tilted-primary-events.md
+docs/src/tutorials/fitting-with-turing.md
 docs/src/benchmarks/over-time.md
+docs/src/benchmarks/ad-comparison.md
 # The performance-history page's Plots.jl chart is regenerated on
 # every docs build and sits beside that page.
 docs/src/benchmarks/overall_trend.png
