@@ -187,7 +187,7 @@ for f in (:cdf, :logcdf, :ccdf, :logccdf, :pdf, :logpdf)
     @eval $f(d::PrimaryCensored, x::Real) = $f(d.convolved, x)
 end
 
-# Invert the delegated cdf with the shared solve (#919), seeded at the delay
+# Invert the delegated cdf with the shared solve, seeded at the delay
 # quantile shifted by the mean primary event time. A `p` outside [0, 1] or
 # NaN falls through to the solve's own validation.
 function quantile(d::PrimaryCensored, p::Real)

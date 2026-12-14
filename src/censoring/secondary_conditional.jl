@@ -126,7 +126,7 @@ function minimum(d::_SecondaryConditional)
 end
 _interval_minimum(::Nothing, c_lo) = c_lo
 function _interval_minimum(width::Real, c_lo)
-    return isinf(c_lo) ? float(c_lo) : floor_to_interval(c_lo, width)
+    return isinf(c_lo) ? float(c_lo) : _floor_to_interval(c_lo, width)
 end
 function _interval_minimum(boundaries::AbstractVector, c_lo)
     for i in 1:(length(boundaries) - 1)
@@ -142,7 +142,7 @@ end
 _interval_maximum(::Nothing, c_hi) = c_hi
 function _interval_maximum(width::Real, c_hi)
     isinf(c_hi) && return float(c_hi)
-    fl = floor_to_interval(c_hi, width)
+    fl = _floor_to_interval(c_hi, width)
     return fl < c_hi ? fl : fl - width
 end
 function _interval_maximum(boundaries::AbstractVector, c_hi)
@@ -247,7 +247,7 @@ end
 # finite `logpdf`.
 function _in_secondary_support(interval::Real, upper, lower, total)
     lower <= total < upper || return false
-    return floor_to_interval(total, interval) < upper
+    return _floor_to_interval(total, interval) < upper
 end
 function _in_secondary_support(boundaries::AbstractVector, upper, lower, total)
     (lower <= total < upper && boundaries[1] <= total < boundaries[end]) ||
@@ -330,7 +330,7 @@ function _batched_pipeline_logpdf(
         width::Real, delay, pe, method,
         lower, upper, logZ, ys, ps
     )
-    los = floor_to_interval.(ys, width)
+    los = _floor_to_interval.(ys, width)
     his = los .+ width
     min_d = minimum(delay)
     max_d = maximum(delay)
