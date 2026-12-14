@@ -88,10 +88,13 @@ chain = sample(model, NUTS(), MCMCThreads(), 1000, 2; progress = false)
 summarystats(chain)
 ```
 
-Or fit using MAP:
+Or fit using MAP.
+We start the optimiser at a fixed point because a random draw from the prior can start it far from the mode and step a parameter onto the boundary at zero:
 
 ```julia
-map_result = maximum_a_posteriori(model)
+map_result = maximum_a_posteriori(
+    model; initial_params = InitFromParams((α = 1.0, θ = 1.0))
+)
 ```
 
 ## Relationship to Distributions.jl
