@@ -8,7 +8,8 @@ using Random: AbstractRNG
 # Explicit imports approach for issue #121
 # Import functions that we extend (for method extension)
 import Distributions: params, insupport, pdf, logpdf, cdf, logcdf,
-    ccdf, logccdf, quantile, mean, var, std, median, sampler
+    ccdf, logccdf, quantile, mean, var, std, median, sampler,
+    loglikelihood
 # Import from Base for functions we extend that are re-exported by Distributions
 import Base: minimum, maximum
 # Use explicit using for types, constructors, and utility functions (no method extension)
@@ -56,7 +57,7 @@ export AnalyticalSolver, NumericSolver
 export ExponentiallyTilted
 
 # Exported utilities
-export get_dist, get_dist_recursive
+export get_dist, get_dist_recursive, indicate_censoring
 
 include("docstrings.jl")
 
@@ -69,6 +70,7 @@ include("censoring/double_interval_censored.jl")
 include("distributions/ExponentiallyTilted.jl")
 
 include("utils/get_dist.jl")
+include("utils/CensoringIndicator.jl")
 
 # Public API - functions that are part of public interface but not exported
 include("public.jl")
