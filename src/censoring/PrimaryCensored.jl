@@ -132,7 +132,7 @@ delay, and keeps the delay and primary event readable through
 - [`primary_censored`](@ref): Constructor function
 """
 struct PrimaryCensored{D1, D2, C <: Convolved} <:
-    UnivariateDistribution{Continuous}
+    AbstractPrimaryCensored
     "The delay distribution from primary event to observation."
     dist::D1
     "The primary event time distribution."
@@ -152,20 +152,6 @@ struct PrimaryCensored{D1, D2, C <: Convolved} <:
 end
 
 params(d::PrimaryCensored) = (_params(d.dist)..., _params(d.primary_event)...)
-
-@doc raw"""
-
-The primary event time distribution of `d`.
-
-# Examples
-```julia
-using CensoredDistributions, Distributions
-
-d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1))
-CensoredDistributions.get_primary_event(d)
-```
-"""
-get_primary_event(d::PrimaryCensored) = d.primary_event
 
 @doc raw"""
 

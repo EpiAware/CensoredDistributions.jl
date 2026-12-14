@@ -3,7 +3,7 @@ module CensoredDistributions
 # Non-submodule imports
 using DocStringExtensions: @template, DOCSTRING, EXPORTS, IMPORTS, TYPEDEF, TYPEDFIELDS,
     TYPEDSIGNATURES
-using Random: AbstractRNG
+using Random: AbstractRNG, default_rng, Xoshiro
 
 # Explicit imports approach for issue #121
 # Import functions that we extend (for method extension)
@@ -14,9 +14,9 @@ import Distributions: params, insupport, pdf, logpdf, cdf, logcdf,
 import Base: minimum, maximum
 # Use explicit using for types, constructors, and utility functions (no method extension)
 using Distributions: Distributions, Distribution, UnivariateDistribution,
-    Continuous,
+    Continuous, Multivariate,
     ValueSupport, Truncated, truncated,
-    Exponential, Gamma, LogNormal, Uniform,
+    product_distribution, Exponential, Gamma, LogNormal, Uniform,
     Weibull, _in_closed_interval
 
 using PrecompileTools: @setup_workload, @compile_workload
@@ -27,7 +27,7 @@ using LogExpFunctions: log1mexp
 # (EpiAware/CensoredDistributions.jl#850): the AD-safe cdf/logcdf hooks, which
 # route a `Gamma` through the gamma CDF whose per-backend rules the analytical
 # Weibull/Gamma path relies on.
-using EpiAwareADTools: cdf_ad_safe, logcdf_ad_safe
+using EpiAwareADTools: cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_safe
 
 # Shared vocabulary owned by ConvolvedDistributions: the cdf-bracketing
 # quantile for duck-typed inputs, and `get_dist`/`get_dist_recursive`, which
@@ -56,16 +56,29 @@ export AnalyticalSolver, NumericSolver
 # Exported distributions
 export ExponentiallyTilted
 
+# Exported latent representation and its inverse
+export latent, marginal
+
+# Exported latent-form observation distributions (primary prior + conditional)
+export PrimaryEvent, PrimaryConditional
+
 # Exported utilities
 export get_dist, get_dist_recursive, indicate_censoring
 
 include("docstrings.jl")
+
+include("interface.jl")
 
 include("utils/duck_typing.jl")
 
 include("censoring/PrimaryCensored.jl")
 include("censoring/IntervalCensored.jl")
 include("censoring/double_interval_censored.jl")
+
+include("censoring/Latent.jl")
+include("censoring/PrimaryConditional.jl")
+include("censoring/secondary_conditional.jl")
+include("censoring/latent_observations.jl")
 
 include("distributions/ExponentiallyTilted.jl")
 
