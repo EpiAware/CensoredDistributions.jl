@@ -49,15 +49,16 @@ fall into [0,1), [1,2), [2,3), etc.
 - `interval`: Width of regular intervals (must be positive)
 
 # Examples
-```julia
-using CensoredDistributions, Distributions
+```jldoctest
+julia> using CensoredDistributions, Distributions
 
-# Daily reporting intervals
-d = interval_censored(Normal(5, 2), 1.0)
+julia> d = interval_censored(Normal(5, 2), 1.0);  # daily reporting intervals
 
-# Evaluate distribution functions
-pdf_at_5 = pdf(d, 5.0)      # probability mass at interval containing 5
-q25 = quantile(d, 0.25)     # 25th percentile (interval boundary)
+julia> round(pdf(d, 5.0); digits = 4)  # mass of the interval containing 5
+0.1915
+
+julia> quantile(d, 0.25)  # 25th percentile, an interval boundary
+4.0
 ```
 "
 function interval_censored(dist, interval::Real)
@@ -77,12 +78,13 @@ observations fall into [0,2), [2,5), or [5,10).
 - `boundaries`: Vector of interval boundaries (must be sorted and strictly increasing, minimum length 2)
 
 # Examples
-```julia
-using CensoredDistributions, Distributions
+```jldoctest
+julia> using CensoredDistributions, Distributions
 
-# Age groups: 0-18, 18-65, 65+
-age_dist = interval_censored(Normal(40, 20), [0, 18, 65, 100])
-q75 = quantile(age_dist, 0.75)     # 75th percentile (boundary value)
+julia> age_dist = interval_censored(Normal(40, 20), [0, 18, 65, 100]);  # age groups
+
+julia> quantile(age_dist, 0.75)  # 75th percentile, a boundary value
+65
 ```
 "
 function interval_censored(
@@ -99,11 +101,13 @@ Returns `true` when `d` was built from a single interval width and `false` when
 it was built from a vector of boundaries.
 
 # Examples
-```julia
-using CensoredDistributions, Distributions
+```jldoctest
+julia> using CensoredDistributions, Distributions
 
-d = interval_censored(Normal(5, 2), 1.0)
-CensoredDistributions.is_regular_intervals(d)
+julia> d = interval_censored(Normal(5, 2), 1.0);
+
+julia> CensoredDistributions.is_regular_intervals(d)
+true
 ```
 """
 is_regular_intervals(d::IntervalCensored{D, <:Real}) where {D} = true
@@ -116,11 +120,13 @@ The width of the regular intervals `d` censors to.
 Only defined when [`is_regular_intervals`](@ref) is `true`.
 
 # Examples
-```julia
-using CensoredDistributions, Distributions
+```jldoctest
+julia> using CensoredDistributions, Distributions
 
-d = interval_censored(Normal(5, 2), 0.5)
-CensoredDistributions.interval_width(d)
+julia> d = interval_censored(Normal(5, 2), 0.5);
+
+julia> CensoredDistributions.interval_width(d)
+0.5
 ```
 """
 interval_width(d::IntervalCensored{D, <:Real}) where {D} = d.boundaries
@@ -133,11 +139,17 @@ Returns the interval width for regular intervals and the boundary vector for
 arbitrary intervals, exactly as passed to [`interval_censored`](@ref).
 
 # Examples
-```julia
-using CensoredDistributions, Distributions
+```jldoctest
+julia> using CensoredDistributions, Distributions
 
-d = interval_censored(Normal(40, 20), [0, 18, 65, 100])
-CensoredDistributions.boundaries(d)
+julia> d = interval_censored(Normal(40, 20), [0, 18, 65, 100]);
+
+julia> CensoredDistributions.boundaries(d)
+4-element Vector{Int64}:
+   0
+  18
+  65
+ 100
 ```
 """
 boundaries(d::IntervalCensored) = d.boundaries

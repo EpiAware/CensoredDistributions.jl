@@ -25,32 +25,41 @@ The order of operations ensures mathematical correctness, particularly that trun
 A composed distribution that can be used with all standard `Distributions.jl` methods (`rand`, `pdf`, `cdf`, etc.).
 
 # Examples
-```julia
-using CensoredDistributions, Distributions
+```jldoctest
+julia> using CensoredDistributions, Distributions
 
-# Basic primary censoring only (uses default Uniform(0, 1))
-dist1 = double_interval_censored(LogNormal(1.5, 0.75))
+julia> delay = LogNormal(1.5, 0.75);
 
-# Primary censoring + truncation
-dist2 = double_interval_censored(LogNormal(1.5, 0.75); upper=10)
+julia> dist1 = double_interval_censored(delay);  # primary censoring only
 
-# Primary censoring + secondary interval censoring
-dist3 = double_interval_censored(LogNormal(1.5, 0.75); interval=1)
+julia> dist2 = double_interval_censored(delay; upper = 10);  # plus truncation
 
-# Full double interval censoring with truncation
-dist4 = double_interval_censored(LogNormal(1.5, 0.75); upper=10, interval=1)
+julia> dist3 = double_interval_censored(delay; interval = 1);  # plus interval censoring
 
-# Evaluate distribution functions and compute statistics
-pdf_at_3 = pdf(dist4, 3.0)        # probability density at 3 days
-cdf_at_7 = cdf(dist4, 7.0)        # P(X ≤ 7) with full censoring pipeline
-ccdf_at_5 = ccdf(dist4, 5.0)      # survival function
-q25 = quantile(dist4, 0.25)       # 25th percentile
-median_delay = quantile(dist4, 0.5)  # median
-q95 = quantile(dist4, 0.95)       # 95th percentile
-samples = rand(dist4, 100)        # random samples
+julia> dist4 = double_interval_censored(delay; upper = 10, interval = 1);  # both
 
-# Custom primary event distribution
-dist5 = double_interval_censored(LogNormal(1.5, 0.75); primary_event=Uniform(0, 2))
+julia> round(pdf(dist4, 3.0); digits = 4)  # mass of the day starting at 3
+0.1801
+
+julia> round(cdf(dist4, 7.0); digits = 4)
+0.8191
+
+julia> round(ccdf(dist4, 5.0); digits = 4)  # survival function
+0.4045
+
+julia> quantile(dist4, 0.25), quantile(dist4, 0.5), quantile(dist4, 0.95)
+(4.0, 4.0, 8.0)
+
+julia> all(s -> isinteger(s) && 0 <= s < 10, rand(dist4, 100))
+true
+
+julia> dist5 = double_interval_censored(delay; primary_event = Uniform(0, 2));
+
+julia> CensoredDistributions.get_primary_event(dist5)
+Uniform distribution
+Parameters:
+  a = 0.0
+  b = 2.0
 ```
 
 # Mathematical Background
