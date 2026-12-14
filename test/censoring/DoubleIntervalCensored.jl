@@ -615,3 +615,46 @@ end
     rt_pc = only(Base.return_types(build_pc, Tuple{Float64, Float64}))
     @test isconcretetype(rt_pc)
 end
+
+@testitem "per-record truncation bounds score each record against its own bound" begin
+    using Distributions
+    using Random: MersenneTwister
+    delay = Gamma(2.0, 2.0)
+    uppers = [12, 9, 10]
+    x = [4, 6, 3]
+    d = double_interval_censored(delay; upper = uppers, interval = 1)
+    @test d isa MultivariateDistribution
+    @test length(d) == 3
+    per_record = [
+        double_interval_censored(delay; upper = u, interval = 1) for u in uppers
+    ]
+    @test logpdf(d, x) ≈ sum(logpdf.(per_record, x))
+    @test pdf(d, x) ≈ prod(pdf.(per_record, x))
+    # A record beyond its own bound scores -Inf, within another's it does not.
+    @test logpdf(d, [4, 9, 3]) == -Inf
+    @test isfinite(logpdf(d, [9, 4, 3]))
+
+    # Draws respect each record's bound.
+    draws = rand(MersenneTwister(1), d, 500)
+    @test size(draws) == (3, 500)
+    for i in 1:3
+        @test all(draws[i, :] .< uppers[i])
+    end
+
+    # A scalar bound is shared; vector lower and upper pair by record.
+    dl = double_interval_censored(delay; lower = [0.0, 1.0], upper = 10, interval = 1)
+    @test logpdf(dl, [2, 2]) ≈
+        logpdf(double_interval_censored(delay; lower = 0.0, upper = 10, interval = 1), 2) +
+        logpdf(double_interval_censored(delay; lower = 1.0, upper = 10, interval = 1), 2)
+    db = double_interval_censored(delay; lower = [0.0, 1.0], upper = [8, 10])
+    @test logpdf(db, [2.5, 3.5]) ≈
+        logpdf(truncated(primary_censored(delay, Uniform(0, 1)), 0.0, 8), 2.5) +
+        logpdf(truncated(primary_censored(delay, Uniform(0, 1)), 1.0, 10), 3.5)
+    @test_throws DimensionMismatch double_interval_censored(
+        delay; lower = [0.0, 1.0], upper = [8, 9, 10]
+    )
+
+    # The scalar path is unchanged.
+    @test double_interval_censored(delay; upper = 10, interval = 1) isa
+        UnivariateDistribution
+end
