@@ -1,24 +1,14 @@
-# Public API declarations for Julia 1.11+
+# Public API declarations (public but not exported).
 
-# Core distribution types (public but not exported)
+# Core distribution types
 public PrimaryCensored
 public IntervalCensored
 
-# Accessors for the censoring wrappers (public but not exported), so
-# extensions in other packages use only public API.
+# Accessors for the censoring wrappers, so extensions in other packages use
+# only public API.
 public interval_width, is_regular_intervals, boundaries
 public get_primary_event, solver_method
-public Convolved
 
-# Primary censoring solver supertype (public but not exported).
+# Solver method supertype, re-exposed from ConvolvedDistributions.
 # `AnalyticalSolver` and `NumericSolver` are exported in the main module.
 public AbstractSolverMethod
-
-# Extension helper for user-defined analytical CDF pairs (public but not exported)
-public primarycensored_uniform_cdf_formula
-
-# Pluggable integration: the default solver, the entry point, and the
-# quadrature helper (public but not exported). `GaussLegendre` stays
-# unexported to avoid clashing with `Integrals.GaussLegendre` when both
-# are loaded; the Integrals.jl extension adds an `integrate` method.
-public GaussLegendre, integrate, gl_integrate

@@ -203,8 +203,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     # and math are unchanged.
     #
     # Numeric scenarios use the type-stable `method = NumericSolver()`
-    # route: the deprecated `force_numeric` flag returns a `Union`-typed
-    # solver here, which breaks Enzyme forward. `NumericSolver` is
+    # route. `NumericSolver` is
     # qualified because these fixtures are also staged against the `main`
     # baseline during benchmarking; `benchmark/src/ad_gradients.jl` guards
     # scenario construction so that baseline (which lacks the `method`
@@ -298,8 +297,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         [2.0, 1.5], (Constant(obs),)
     )
 
-    # ExponentiallyTilted primary event — no analytical
-    # `primarycensored_cdf(::Delay, ::ExponentiallyTilted, ...)` exists,
+    # ExponentiallyTilted primary event — no closed form exists for the
+    # pair,
     # so the scalar `r` parameter of the prior is included in θ (as θ[3])
     # and the whole path runs through numeric integration. Exercises
     # gradient flow through both the delay distribution params and the
@@ -483,8 +482,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     )
 
     # PrimaryCensored with a NON-Uniform primary event: a truncated Normal
-    # whose mean is a differentiable parameter (θ[3]). No analytical
-    # `primarycensored_cdf(::Delay, ::Truncated, ...)` exists, so this runs
+    # whose mean is a differentiable parameter (θ[3]). No
+    # closed form exists for a truncated primary, so this runs
     # the numeric quadrature integrand with a differentiable primary param.
     _push!(
         "PrimaryCensored LogNormal+truncNormal numerical",
@@ -591,63 +590,17 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         [2.0, 1.5], (Constant(obs_int),)
     )
 
-    # Convolved (sum of independent delays). The analytic Normal+Normal
-    # pair differentiates through `Distributions.convolve`; the
-    # Gamma+LogNormal pair has no analytic convolution and exercises the
-    # AD-safe numeric quadrature path (the same fixed-domain Gauss-Legendre
-    # construction as PrimaryCensored). Literal constructors keep Enzyme
-    # forward working (#278).
-    # Guarded on `convolve_distributions` existing: AirspeedVelocity benchmarks
-    # the PR against the `main` baseline, building the baseline package
-    # while still loading this (PR-tree) fixtures module. Referencing
-    # `convolve_distributions` unconditionally would throw `UndefVarError` on the
-    # baseline, where it does not yet exist. The guard lets the baseline
-    # skip these scenarios and the PR include them.
-    if isdefined(CensoredDistributions, :convolve_distributions)
-        _push!(
-            "Convolved Normal+Normal analytical",
-            (
-                θ,
-                obs
-            ) -> sum(
-                x -> logpdf(
-                    CensoredDistributions.convolve_distributions(
-                        Normal(θ[1], θ[2]), Normal(0.0, 1.0)
-                    ), x
-                ),
-                obs
-            ),
-            [1.0, 2.0], (Constant(obs),)
-        )
-        _push!(
-            "Convolved Gamma+LogNormal numerical",
-            (
-                θ,
-                obs
-            ) -> sum(
-                x -> logpdf(
-                    CensoredDistributions.convolve_distributions(
-                        Gamma(θ[1], θ[2]), LogNormal(0.5, 0.4)
-                    ), x
-                ),
-                obs
-            ),
-            [2.0, 1.0], (Constant(obs),)
-        )
-    end
-
     # Pluggable integration path (#208). The numeric primary-censored CDF
-    # routes its quadrature through the package's default `GaussLegendre`
+    # routes its quadrature through ConvolvedDistributions' default `GaussLegendre`
     # solver passed explicitly via the `solver` keyword. This is the cost
     # the integration refactor touches, so benchmarking it per backend
     # gives a clean before/after signal on the integration path; the test
     # suite runs it as a gradient-correctness check too. A 128-node rule
     # (twice the default) makes the quadrature cost the dominant term.
-    # Guarded on `GaussLegendre` existing: on the `main` baseline the
-    # solver type lived in Integrals.jl, not the package, so referencing
-    # it unconditionally would throw `UndefVarError` when AirspeedVelocity
-    # builds the baseline against this PR-tree fixtures module.
-    if isdefined(CensoredDistributions, :GaussLegendre)
+    # The solver comes from ConvolvedDistributions, which backs
+    # `PrimaryCensored` from 0.3; guarded so AirspeedVelocity can still build
+    # an older baseline against this PR-tree fixtures module.
+    if isdefined(CensoredDistributions, :ConvolvedDistributions)
         _push!(
             "PrimaryCensored Gamma+truncNormal numerical GaussLegendre solver",
             (
@@ -658,7 +611,9 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                     primary_censored(
                         Gamma(θ[1], θ[2]),
                         truncated(Normal(0.5, 0.3), 0.0, 1.0);
-                        solver = CensoredDistributions.GaussLegendre(; n = 128)
+                        solver = CensoredDistributions.ConvolvedDistributions.GaussLegendre(;
+                            n = 128
+                        )
                     ),
                     x
                 ),
