@@ -52,23 +52,26 @@ true
 - [`primary_event_on`](@ref): re-support a primary event on a record's window
 "
 function censored_logmass(d::PrimaryCensored, lower::Real, upper::Real)
-    T = float(promote_type(typeof(lower), typeof(upper), Distributions.partype(d)))
-    upper > lower || return T(-Inf)
+    # Result types follow the evaluated log-CDFs, so dual numbers in the
+    # delay parameters propagate (`partype` of a wrapped law is not reliable).
+    upper > lower || return oftype(logcdf(d, lower), -Inf)
     if isinf(upper)
         # P(X + P >= lower) for an event that occurs: the total mass less the
         # CDF at `lower`. For a proper law this is the survival function.
-        isinf(lower) && return T(log(ConvolvedDistributions.occurrence_probability(d)))
         occ = ConvolvedDistributions.occurrence_probability(d)
-        isone(occ) && return T(logccdf(d, lower))
-        return T(logsubexp(logccdf(d, lower), log1p(-occ)))
+        # `occ` can be a plain constant for a proper law; promote it to the
+        # log-CDF type so the return type does not depend on the branch.
+        isinf(lower) && return log(occ) + zero(logccdf(d, lower))
+        isone(occ) && return logccdf(d, lower)
+        return logsubexp(logccdf(d, lower), log1p(-occ))
     end
     lcdf_lower = logcdf(d, lower)
     # In the upper tail the CDFs round to one, so difference the survival
     # functions instead (their non-occurrence mass cancels).
     if lcdf_lower > -log(2)
-        return T(logsubexp(logccdf(d, lower), logccdf(d, upper)))
+        return logsubexp(logccdf(d, lower), logccdf(d, upper))
     end
-    return T(logsubexp(logcdf(d, upper), lcdf_lower))
+    return logsubexp(logcdf(d, upper), lcdf_lower)
 end
 
 function censored_logmass(
