@@ -67,6 +67,14 @@ Uniform distribution
 Parameters:
   a = 0.0
   b = 2.0
+
+julia> dist6 = double_interval_censored(delay; upper = [12, 9, 10], interval = 1);
+
+julia> length(dist6)  # one law per record, each with its own bound
+3
+
+julia> round(logpdf(dist6, [4, 6, 3]); digits = 4)
+-5.9091
 ```
 
 # Mathematical Background
