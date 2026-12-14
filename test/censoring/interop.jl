@@ -6,6 +6,7 @@
 
 @testsnippet InteropHelpers begin
     using Distributions
+    using Statistics: mean
     using ModifiedDistributions: ModifiedDistributions, affine, gate, modify,
         occurrence_probability, thin, weight
 
@@ -104,4 +105,102 @@ end
     @test occ < 1
     @test sum(pdf.(double_interval_censored(od_def; interval = 1), 0.0:1.0:400.0)) ≈ occ atol = 1.0e-6
     @test sum(pdf.(double_interval_censored(od_def; upper = 20, interval = 1), 0.0:1.0:19.0)) ≈ 1.0 atol = 1.0e-10
+end
+
+@testitem "IntervalCensored is a discrete law with an inclusive CDF" setup = [
+    InteropHelpers,
+] begin
+    using Random
+    d = Gamma(2.0, 1.0)
+    ic = interval_censored(d, 1.0)
+    @test Distributions.value_support(typeof(ic)) === Discrete
+
+    # cdf(ic, x) = P(Y <= x): the sum of the masses at the interval starts up
+    # to x, which is the underlying cdf at the end of x's interval.
+    for x in (0.0, 0.3, 2.0, 4.7)
+        @test cdf(ic, x) ≈ sum(pdf(ic, k) for k in 0.0:1.0:floor(x)) atol = 1.0e-12
+        @test cdf(ic, x) ≈ cdf(d, floor(x) + 1)
+    end
+    b = [0.0, 2.0, 5.0, 8.0]
+    icb = interval_censored(d, b)
+    @test cdf(icb, 3.0) ≈ pdf(icb, 0.0) + pdf(icb, 2.0)
+    @test cdf(icb, 3.0) ≈ cdf(d, 5.0)
+    # Monte Carlo agrees with the inclusive CDF.
+    draws = rand(Xoshiro(20261214), ic, 200_000)
+    @test mean(draws .<= 2.0) ≈ cdf(ic, 2.0) atol = 5.0e-3
+
+    # The quantile is the CDF's left inverse: cdf(q - w) <= p <= cdf(q).
+    for p in (0.1, 0.5, 0.9)
+        q = quantile(ic, p)
+        @test cdf(ic, q - 1.0) <= p <= cdf(ic, q)
+    end
+
+    # Discrete laws score through their pmf under a Modified affine wrapper,
+    # without a continuous change-of-variables Jacobian.
+    @test logpdf(affine(ic; shift = 0.0, scale = 1.0), 3.0) ≈ logpdf(ic, 3.0)
+
+    # Truncating the discrete law normalises over its atoms.
+    @test sum(pdf.(truncated(ic; upper = 4.0), 0.0:1.0:4.0)) ≈ 1.0
+    @test sum(pdf.(truncated(ic; lower = 2.0), 0.0:1.0:80.0)) ≈ 1.0
+end
+
+@testitem "censored laws forward the occurrence probability of a defective delay" setup = [
+    InteropHelpers,
+] begin
+    g = gate(Weibull(1.5, 2.0), 1.0, 3.0)
+    occ = occurrence_probability(g)
+    @test occ < 1
+    @test occurrence_probability(primary_censored(g, Uniform(0.0, 1.0))) ≈ occ
+    @test occurrence_probability(interval_censored(g, 1.0)) ≈ occ
+    @test occurrence_probability(double_interval_censored(g; interval = 1)) ≈ occ
+    # Truncation normalises, so the truncated law is proper.
+    @test occurrence_probability(double_interval_censored(g; upper = 10, interval = 1)) == 1
+    @test occurrence_probability(primary_censored(BASE, Uniform(0.0, 1.0))) == 1
+end
+
+@testitem "batch draws of a censored defective delay keep missing" setup = [
+    InteropHelpers,
+] begin
+    using Random
+    g = gate(Weibull(1.5, 2.0), 1.0, 3.0)
+    occ = occurrence_probability(g)
+    for d in (
+            primary_censored(g, Uniform(0.0, 1.0)),
+            interval_censored(g, 1.0),
+            double_interval_censored(g; interval = 1),
+        )
+        draws = rand(Xoshiro(1), d, 20_000)
+        @test eltype(draws) == Union{Missing, Float64}
+        @test count(ismissing, draws) / 20_000 ≈ 1 - occ atol = 0.02
+    end
+    # Truncation to a finite window never draws `missing`.
+    dt = double_interval_censored(g; upper = 10, interval = 1)
+    @test all(x -> !ismissing(x) && 0 <= x < 10, rand(Xoshiro(2), dt, 1000))
+    # A proper delay keeps a concrete Float64 batch.
+    @test rand(Xoshiro(3), interval_censored(BASE, 1.0), 5) isa Vector{Float64}
+    @test rand(Xoshiro(3), primary_censored(BASE, Uniform(0.0, 1.0)), 5) isa Vector{Float64}
+end
+
+@testitem "arbitrary boundaries keep the tail mass on the end boundaries" setup = [
+    InteropHelpers,
+] begin
+    using Random
+    d = Normal(4, 2)
+    b = [0.0, 2.0, 5.0, 8.0]
+    ic = interval_censored(d, b)
+    atoms = pdf.(ic, b)
+    @test atoms ≈ [cdf(d, 2.0), cdf(d, 5.0) - cdf(d, 2.0), cdf(d, 8.0) - cdf(d, 5.0), ccdf(d, 8.0)]
+    @test sum(atoms) ≈ 1.0
+    @test pdf(ic, b) ≈ atoms
+    @test cdf.(ic, b) ≈ cumsum(atoms)
+    @test (minimum(ic), maximum(ic)) == (0.0, 8.0)
+    # rand puts the tails on the same atoms.
+    draws = rand(Xoshiro(7), ic, 100_000)
+    @test all(in(b), draws)
+    @test [mean(draws .== x) for x in b] ≈ atoms atol = 5.0e-3
+    # A defective law keeps its occurrence probability over the atoms.
+    g = gate(Weibull(1.5, 2.0), 1.0, 3.0)
+    icg = interval_censored(g, [0.0, 1.0, 2.0, 4.0])
+    @test sum(pdf.(icg, [0.0, 1.0, 2.0, 4.0])) ≈ occurrence_probability(g)
+    @test cdf(icg, 10.0) ≈ occurrence_probability(g)
 end

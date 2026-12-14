@@ -9,7 +9,7 @@ Supports both:
 
 "
 struct IntervalCensored{D, T} <:
-    UnivariateDistribution{ValueSupport}
+    UnivariateDistribution{Discrete}
     "The underlying continuous distribution"
     dist::D
     "Either a scalar (regular intervals) or vector (boundaries for arbitrary intervals)"
@@ -70,7 +70,14 @@ Construct an interval-censored distribution with arbitrary intervals.
 
 Creates a distribution where observations are censored to specified intervals
 defined by the boundaries. For example, with `boundaries=[0, 2, 5, 10]`,
-observations fall into [0,2), [2,5), or [5,10).
+observations fall into [0,2), [2,5), or [5,10), each recorded at its interval's
+start.
+
+Mass outside the boundaries is kept rather than dropped: values below the first
+boundary are recorded at the first boundary, and values at or above the last
+boundary at the last boundary. With `[0, 2, 5, 10]` the masses sit on 0, 2, 5
+and 10 and sum to one (to the occurrence probability for a defective law), and
+`pdf`, `cdf`, `rand` and `quantile` all use this convention.
 
 # Arguments
 - `dist`: The underlying continuous distribution
@@ -186,9 +193,19 @@ function _interval_bounds(boundaries::AbstractVector, x::Real)
     return (boundaries[idx], boundaries[idx + 1])
 end
 
-# Get interval bounds for a value
-function get_interval_bounds(d::IntervalCensored, x::Real)
-    return _interval_bounds(d.boundaries, x)
+# The range of the underlying law whose mass is recorded at `x`'s interval
+# start. With arbitrary boundaries the mass below the second boundary sits on
+# the first, and the mass at or above the last boundary sits on the last,
+# matching where `rand` puts draws that fall outside the boundaries.
+get_interval_bounds(d::IntervalCensored, x::Real) = _mass_bounds(d.boundaries, x)
+_mass_bounds(width::Real, x::Real) = _interval_bounds(width, x)
+function _mass_bounds(boundaries::AbstractVector, x::Real)
+    T = float(promote_type(typeof(x), eltype(boundaries)))
+    idx = find_interval_index(x, boundaries)
+    idx == 0 && return (T(NaN), T(NaN))
+    idx == 1 && return (T(-Inf), T(boundaries[2]))
+    idx >= length(boundaries) && return (T(boundaries[end]), T(Inf))
+    return (T(boundaries[idx]), T(boundaries[idx + 1]))
 end
 
 # Distribution interface methods
@@ -221,10 +238,10 @@ function maximum(d::IntervalCensored)
     if is_regular_intervals(d)
         return floor_to_interval(cont_max, interval_width(d))
     else
-        # Find last interval that could contain values
+        # The start of the interval containing the top of the support; mass at
+        # or above the last boundary sits on the last boundary.
         idx = find_interval_index(cont_max, d.boundaries)
-        return idx < length(d.boundaries) ? d.boundaries[idx] :
-            d.boundaries[end - 1]
+        return idx == 0 ? d.boundaries[1] : d.boundaries[idx]
     end
 end
 
@@ -260,8 +277,10 @@ function pdf(d::IntervalCensored, x::Real)
     z = zero(_partype(get_dist(d)))
     cdf_lower = lower <= dist_min ? z : _cdf_ad_safe(get_dist(d), lower)
 
-    # For upper bound at or above distribution maximum, CDF is 1
-    cdf_upper = upper >= dist_max ? z + one(z) : _cdf_ad_safe(get_dist(d), upper)
+    # At or above the top of the support the CDF is the total mass: one, or the
+    # occurrence probability of a defective law.
+    cdf_upper = upper >= dist_max ? z + _total_mass(get_dist(d)) :
+        _cdf_ad_safe(get_dist(d), upper)
 
     return max(cdf_upper - cdf_lower, zero(cdf_upper))
 end
@@ -347,7 +366,7 @@ function _compute_boundary_cdfs(d::IntervalCensored, boundaries::AbstractVector)
         if b <= dist_min
             z
         elseif b >= dist_max
-            z + one(z)
+            z + _total_mass(dist)
         else
             _cdf_ad_safe(dist, b)
         end
@@ -382,8 +401,9 @@ function _compute_pdfs_with_cache(
         cdf_lower = lower <= dist_min ? zero(promote_type(eltype(x), eltype(d))) :
             _lookup_boundary_cdf(boundaries, cdf_values, lower)
 
-        # For upper bound at or above distribution maximum, CDF is 1
-        cdf_upper = upper >= dist_max ? one(promote_type(eltype(x), eltype(d))) :
+        # At or above the top of the support the CDF is the total mass
+        cdf_upper = upper >= dist_max ?
+            one(promote_type(eltype(x), eltype(d))) * _total_mass(get_dist(d)) :
             _lookup_boundary_cdf(boundaries, cdf_values, upper)
 
         return max(cdf_upper - cdf_lower, zero(cdf_upper))
@@ -438,40 +458,50 @@ function logpdf(d::IntervalCensored, x::AbstractVector{<:Real})
     end
 end
 
+# The end of the interval containing `x`, or `nothing` below the first boundary.
+# The interval-censored law puts each interval's mass on its start, so its CDF
+# at `x` is the inner CDF at the end of the interval containing `x`.
+function _interval_upper(d::IntervalCensored, x::Real)
+    if is_regular_intervals(d)
+        w = interval_width(d)
+        return floor_to_interval(x, w) + w
+    end
+    b = d.boundaries
+    idx = find_interval_index(x, b)
+    idx == 0 && return nothing
+    return idx >= length(b) ? oftype(float(b[end]), Inf) : b[idx + 1]
+end
+
+# The total mass of the underlying law: one, or a defective law's occurrence
+# probability.
+_total_mass(dist) = ConvolvedDistributions.occurrence_probability(dist)
+
 # Internal function for efficient cdf/logcdf computation
 function _interval_cdf(d::IntervalCensored, x::Real, f::Function)
-    # Handle edge cases first
-    if x < minimum(get_dist(d))
-        return f === logcdf ? -Inf : 0.0
-    elseif x >= maximum(get_dist(d))
-        return f === logcdf ? 0.0 : 1.0
-    end
-
+    below = f === logcdf ? -Inf : 0.0
     # Route through the AD-safe helpers so the `Gamma` path stays
-    # differentiable rather than hitting `gamma_inc` directly (#257).
+    # differentiable rather than hitting `gamma_inc` directly.
     f_safe = f === logcdf ? _logcdf_ad_safe : _cdf_ad_safe
-
-    if is_regular_intervals(d)
-        # For regular intervals, use floor behavior from Discretised
-        discretised_x = floor_to_interval(x, interval_width(d))
-        return f_safe(get_dist(d), discretised_x)
-    else
-        # For arbitrary intervals, use the lower bound of the
-        # containing interval
-        idx = find_interval_index(x, d.boundaries)
-        if idx == 0
-            return f === logcdf ? -Inf : 0.0
-        elseif idx >= length(d.boundaries)
-            return f_safe(get_dist(d), d.boundaries[end])
-        else
-            return f_safe(get_dist(d), d.boundaries[idx])
-        end
+    dist = get_dist(d)
+    u = _interval_upper(d, x)
+    u === nothing && return below
+    u <= minimum(dist) && return below
+    # At or past the top of the support the CDF is the inner law's total
+    # mass: one, or the occurrence probability of a defective law.
+    if u >= maximum(dist)
+        total = _total_mass(dist)
+        return f === logcdf ? log(total) : total
     end
+    return f_safe(dist, u)
 end
 
 @doc "
 
-Compute the cumulative distribution function.
+Compute the cumulative distribution function, `P(Y <= x)`.
+
+Each interval's mass sits on its start, so the CDF at `x` is the underlying
+CDF at the end of the interval containing `x`. It agrees with the sum of
+[`pdf`](@ref) over the interval starts up to `x`.
 
 See also: [`logcdf`](@ref)
 "
@@ -520,6 +550,16 @@ function Base.rand(rng::AbstractRNG, d::IntervalCensored)
     return _censor_value(d, rand(rng, get_dist(d)))
 end
 
+# A batch of draws. A defective underlying law draws `missing` when the event
+# never occurs, so the element type follows the single draw's: `Float64` for a
+# proper law, `Union{Missing, Float64}` for a defective one.
+function Base.rand(rng::AbstractRNG, d::IntervalCensored, n::Int)
+    return _rand_batch(rng, d, n)
+end
+
+# The event never occurs, so it falls in no interval.
+_censor_value(::IntervalCensored, ::Missing) = missing
+
 # Map a continuous value onto the censored support: the start of the regular
 # interval containing it, or the lower boundary of the arbitrary interval
 # containing it (the nearest end boundary when it falls outside them all).
@@ -558,3 +598,9 @@ end
 
 # Sampler method for efficient sampling
 sampler(d::IntervalCensored) = d
+
+# The total mass of the interval-censored law is the underlying law's: one, or
+# the occurrence probability of a defective law.
+function ConvolvedDistributions.occurrence_probability(d::IntervalCensored)
+    return ConvolvedDistributions.occurrence_probability(get_dist(d))
+end

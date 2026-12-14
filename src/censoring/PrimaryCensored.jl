@@ -204,9 +204,30 @@ function Base.rand(rng::AbstractRNG, d::Truncated{<:PrimaryCensored})
     upper = d.upper
     while true
         r = rand(rng, d0)
+        # A defective delay draws `missing` when the event never occurs: above
+        # any finite upper bound, and kept when there is none.
+        if ismissing(r)
+            upper === nothing && return r
+            continue
+        end
         _in_closed_interval(r, lower, upper) && return r
     end
     return
+end
+
+# Batches of draws, typed from the single draw so a defective delay's `missing`
+# fits (see `_rand_batch`).
+function Base.rand(rng::AbstractRNG, d::PrimaryCensored, n::Int)
+    return _rand_batch(rng, d, n)
+end
+function Base.rand(rng::AbstractRNG, d::Truncated{<:PrimaryCensored}, n::Int)
+    return _rand_batch(rng, d, n)
+end
+
+# The total mass is the delay's (the primary event is a proper law): one, or
+# the occurrence probability of a defective delay.
+function ConvolvedDistributions.occurrence_probability(d::PrimaryCensored)
+    return ConvolvedDistributions.occurrence_probability(d.convolved)
 end
 
 sampler(d::PrimaryCensored) = d

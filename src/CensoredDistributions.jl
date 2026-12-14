@@ -15,7 +15,7 @@ import Base: minimum, maximum
 # Use explicit using for types, constructors, and utility functions (no method extension)
 using Distributions: Distributions, Distribution, UnivariateDistribution,
     Continuous, Multivariate,
-    ValueSupport, Truncated, truncated,
+    ValueSupport, Discrete, Truncated, truncated,
     product_distribution, Exponential, Gamma, LogNormal, Uniform,
     Weibull, _in_closed_interval
 
