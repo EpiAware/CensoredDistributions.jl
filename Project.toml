@@ -32,7 +32,7 @@ ConvolvedDistributions = "0.5"
 Distributions = "0.25"
 DocStringExtensions = "0.9, 0.10"
 Enzyme = "0.13"
-EpiAwareADTools = "0.2.4"
+EpiAwareADTools = "0.2.5"
 LogExpFunctions = "0.3, 1.0"
 Mooncake = "0.5"
 Optimization = "4, 5"
@@ -45,7 +45,7 @@ julia = "1.12"
 # Git pins for unregistered releases: remove each once ConvolvedDistributions
 # 0.5.0 and EpiAwareADTools 0.2.5 (and ModifiedDistributions) are registered.
 [sources]
-ConvolvedDistributions = {url = "https://github.com/EpiAware/ConvolvedDistributions.jl", rev = "000b5398f304e8ecb0154357d9371c6a7d40ab9b"}  # pragma: allowlist secret
+ConvolvedDistributions = {url = "https://github.com/EpiAware/ConvolvedDistributions.jl", rev = "84c323a009be3f111fd9ac2f4b3cf0bfe57b0fab"}  # pragma: allowlist secret
 EpiAwareADTools = {url = "https://github.com/EpiAware/EpiAwareADTools.jl", rev = "0369a684bc7cc733f53a404d01b2ec9d98d24858"}  # pragma: allowlist secret
 
 [workspace]
