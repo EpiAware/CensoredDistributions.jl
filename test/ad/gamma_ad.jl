@@ -149,6 +149,7 @@ end
     # the boundary, and inside the primary window where the integral
     # crosses zero.
     using ADTypes: AutoForwardDiff
+    using CensoredDistributions
     using DifferentiationInterface: gradient
     using Distributions
     import ForwardDiff
