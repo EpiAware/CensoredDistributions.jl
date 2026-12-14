@@ -45,7 +45,7 @@ md"""
 """
 
 using CensoredDistributions
-using ConvolvedDistributions: NumericSolver
+using ConvolvedDistributions: AnalyticalSolver, NumericSolver
 using Distributions
 using BenchmarkTools
 using CairoMakie
@@ -480,7 +480,7 @@ closed_forms = [
 md"""
 ## Custom solver options
 
-The `solver` keyword sets the quadrature used whenever no closed form
+The `method` keyword sets the quadrature used whenever no closed form
 applies, here for a truncated Normal primary event:
 """
 
