@@ -122,19 +122,26 @@ end
     @test logpdf(ld, 2.7; primary = 0.3) != logpdf(marginal(ld), 2.7)
 end
 
-@testitem "latent scalar density: MC-samples the primary when absent" begin
-    using Distributions, Random
-    using CensoredDistributions: get_primary_event
+@testitem "latent scalar accessors require a primary" begin
+    using Distributions
 
-    # With no primary passed, a scalar density call samples one
-    # `p ~ CensoredDistributions.get_primary_event(d)` and conditions on it: a stochastic estimate.
-    ld = latent(primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1)))
-
-    # Reproducible under a seeded rng; different seeds give different draws.
-    a = logpdf(ld, 2.7; rng = MersenneTwister(1))
-    @test a == logpdf(ld, 2.7; rng = MersenneTwister(1))
-    @test a != logpdf(ld, 2.7; rng = MersenneTwister(2))
-    @test isfinite(a)
+    # A scalar density, tail or quantile of a latent distribution is
+    # conditional on its primary, so calling one without `primary` refuses
+    # rather than returning a single Monte Carlo draw.
+    d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1))
+    ld = latent(d)
+    for f in (logpdf, pdf, cdf, logcdf, ccdf, logccdf)
+        @test_throws ArgumentError f(ld, 2.7)
+        @test f(ld, 2.7; primary = 0.3) == f(PrimaryConditional(d, 0.3), 2.7)
+    end
+    @test_throws ArgumentError quantile(ld, 0.5)
+    err = try
+        logpdf(ld, 2.7)
+    catch e
+        e
+    end
+    @test occursin("marginal(d)", err.msg)
+    @test occursin("primary = p", err.msg)
 end
 
 @testitem "latent scalar density: equivalence in expectation only" begin
@@ -753,15 +760,14 @@ end
     delay = LogNormal(1.5, 0.75)
     ld = latent(primary_censored(delay, Uniform(0, 1)))
 
-    # With no `primary` each scalar method samples one internally, so it still
-    # returns a finite/in-range value.
-    @test isfinite(logpdf(ld, 3.0))
-    @test isfinite(pdf(ld, 3.0))
-    @test 0 <= cdf(ld, 3.0) <= 1
-    @test isfinite(logcdf(ld, 3.0))
-    @test 0 <= ccdf(ld, 3.0) <= 1
-    @test isfinite(logccdf(ld, 3.0))
-    @test isfinite(quantile(ld, 0.5))
+    # With a `primary` each scalar method returns a finite/in-range value.
+    @test isfinite(logpdf(ld, 3.0; primary = 0.4))
+    @test isfinite(pdf(ld, 3.0; primary = 0.4))
+    @test 0 <= cdf(ld, 3.0; primary = 0.4) <= 1
+    @test isfinite(logcdf(ld, 3.0; primary = 0.4))
+    @test 0 <= ccdf(ld, 3.0; primary = 0.4) <= 1
+    @test isfinite(logccdf(ld, 3.0; primary = 0.4))
+    @test isfinite(quantile(ld, 0.5; primary = 0.4))
     # The observed-only draw is just `rand` on the joint record or the conditional.
     @test rand(Xoshiro(1), ld).observed isa Real
     @test rand(PrimaryConditional(ld, 0.3)) isa Real
@@ -823,10 +829,9 @@ end
     @test length(rand(Xoshiro(2), ld, 3)) == 3
     @test length(rand(ld, 2)) == 2
 
-    # `PrimaryConditional` element type and the no-primary Monte-Carlo draw
-    # (`_latent_primary(rng, d, ::Nothing)`).
+    # `PrimaryConditional` element type, and the scalar density given a primary.
     @test eltype(typeof(pc)) <: Real
-    @test isfinite(logpdf(ld, 3.0))
+    @test isfinite(logpdf(ld, 3.0; primary = 0.4))
 end
 
 # The parameter-gradient marginal==latent equivalence needs `using ForwardDiff`,

@@ -777,3 +777,38 @@ end
     @test_throws ArgumentError quantile(d_arb, 1.1)
     @test_throws ArgumentError quantile(d_arb, NaN)
 end
+
+@testitem "IntervalCensored quantile inverts the step CDF without bias (#952)" begin
+    using Distributions, Statistics
+
+    d = double_interval_censored(
+        LogNormal(-0.1, 0.8); primary_event = Uniform(0.0, 1.0), interval = 1.0
+    )
+    # The step CDF jumps from cdf(d, 1) to cdf(d, 2) across the bin [1, 2); a
+    # p in the upper half of that range still belongs to bin 1.
+    p_hi = cdf(d, 1.0) + 0.9 * (cdf(d, 2.0) - cdf(d, 1.0))
+    @test quantile(d, p_hi) == 1.0
+
+    # Quantiles are the continuous quantile floored to its interval, as `rand`
+    # maps draws, so their mean over a uniform grid matches the discretised
+    # inverse CDF rather than sitting half a bin above it.
+    u = range(1.0e-4, 1 - 1.0e-4; length = 2000)
+    qs = quantile.(Ref(d), u)
+    @test qs == floor.(quantile.(Ref(get_dist(d)), u))
+    @test mean(qs) ≈ mean(floor.(quantile.(Ref(get_dist(d)), u))) atol = 1.0e-12
+
+    # The step-CDF quantile property: cdf(q) <= p < cdf(q + w).
+    for p in (0.05, 0.3, 0.5, 0.7, 0.95)
+        q = quantile(d, p)
+        @test cdf(d, q) <= p
+        @test cdf(d, q + 1.0) >= p
+    end
+
+    # Arbitrary boundaries map to the lower boundary of the containing interval.
+    b = [0.0, 2.0, 5.0, 8.0]
+    ic = interval_censored(Normal(4, 2), b)
+    for p in (0.1, 0.5, 0.9)
+        x = quantile(Normal(4, 2), p)
+        @test quantile(ic, p) == b[searchsortedlast(b, x)]
+    end
+end
