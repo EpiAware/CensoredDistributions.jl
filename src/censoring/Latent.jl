@@ -249,11 +249,19 @@ function insupport(d::Latent, x::NamedTuple)
         insupport(PrimaryConditional(d, x.primary), x.observed)
 end
 
-# Resolve the conditioning primary: the passed value, or a fresh MC draw from the
-# primary prior when none is given.
-_latent_primary(::AbstractRNG, ::Latent, primary::Real) = primary
-function _latent_primary(rng::AbstractRNG, d::Latent, ::Nothing)
-    return rand(rng, get_primary_event(d))
+# Resolve the conditioning primary. A scalar density, tail or quantile of a
+# latent distribution is conditional on its primary, so one must be passed;
+# the density integrated over the primary is the marginal's.
+_latent_primary(::Latent, primary::Real, ::Symbol) = primary
+function _latent_primary(::Latent, ::Nothing, f::Symbol)
+    throw(
+        ArgumentError(
+            "$(f) of a latent distribution is conditional on its primary " *
+                "event; pass one with `$(f)(d, y; primary = p)`, or use " *
+                "`$(f)(marginal(d), y)` for the distribution integrated over " *
+                "the primary"
+        )
+    )
 end
 
 @doc "
@@ -261,39 +269,28 @@ end
 Scalar observed density / tail / quantile of a [`latent`](@ref) distribution,
 conditional on a primary event.
 
-These scalar accessors are the latent conditional form. With a primary
-passed (`logpdf(d, y; primary = p)`) the call is the deterministic
-[`PrimaryConditional`](@ref)`(d, p)` kernel; with no primary one is Monte-Carlo
-sampled from [`get_primary_event`](@ref)`(d)` and conditioned on, a stochastic
-single-draw estimate. The integrating marginal is the separate
-[`PrimaryCensored`](@ref), recovered via [`marginal`](@ref).
+These scalar accessors are the latent conditional form: `logpdf(d, y; primary = p)`
+is the deterministic [`PrimaryConditional`](@ref)`(d, p)` kernel. The `primary`
+keyword is required; calling without it throws an `ArgumentError`. For the
+observed distribution integrated over the primary, use [`marginal`](@ref)`(d)`.
 
 See also: [`PrimaryConditional`](@ref), [`logpdf`](@ref)
 "
-function logpdf(
-        d::Latent, y::Real; primary = nothing,
-        rng::AbstractRNG = default_rng()
-    )
-    return logpdf(PrimaryConditional(d, _latent_primary(rng, d, primary)), y)
+function logpdf(d::Latent, y::Real; primary = nothing)
+    return logpdf(PrimaryConditional(d, _latent_primary(d, primary, :logpdf)), y)
 end
 
 for f in (:pdf, :cdf, :logcdf, :ccdf, :logccdf)
-    @eval function $f(
-            d::Latent, y::Real; primary = nothing,
-            rng::AbstractRNG = default_rng()
-        )
-        return $f(PrimaryConditional(d, _latent_primary(rng, d, primary)), y)
+    @eval function $f(d::Latent, y::Real; primary = nothing)
+        return $f(PrimaryConditional(d, _latent_primary(d, primary, $(QuoteNode(f)))), y)
     end
 end
 
-# Quantile of the observed time given the primary (sampled when none passed). The
-# bare primary-censored distribution has a closed-form conditional quantile; an
-# interval/truncation pipeline conditional does not.
-function quantile(
-        d::Latent, q::Real; primary = nothing,
-        rng::AbstractRNG = default_rng()
-    )
-    return quantile(PrimaryConditional(d, _latent_primary(rng, d, primary)), q)
+# Quantile of the observed time given the primary. The bare primary-censored
+# distribution has a closed-form conditional quantile; an interval/truncation
+# pipeline conditional does not.
+function quantile(d::Latent, q::Real; primary = nothing)
+    return quantile(PrimaryConditional(d, _latent_primary(d, primary, :quantile)), q)
 end
 
 # The joint `[primary, observed]` moments (and any untruncated observed marginal)
