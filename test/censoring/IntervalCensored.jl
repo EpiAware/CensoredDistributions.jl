@@ -34,8 +34,8 @@ end
     ic = interval_censored(d, interval)
 
     # Test basic properties
-    @test minimum(ic) == CensoredDistributions.floor_to_interval(minimum(d), interval)
-    @test maximum(ic) == CensoredDistributions.floor_to_interval(maximum(d), interval)
+    @test minimum(ic) == CensoredDistributions._floor_to_interval(minimum(d), interval)
+    @test maximum(ic) == CensoredDistributions._floor_to_interval(maximum(d), interval)
 
     # Test params
     p = params(ic)
@@ -160,7 +160,7 @@ end
     # Test by checking that sample mean is close to discretized mean
     continuous_samples = rand(MersenneTwister(123), d, n_samples)
     discretized_samples = [
-        CensoredDistributions.floor_to_interval(s, interval)
+        CensoredDistributions._floor_to_interval(s, interval)
             for s in continuous_samples
     ]
     @test mean(samples) ≈ mean(discretized_samples) rtol = 0.1
@@ -234,49 +234,49 @@ end
     @test insupport(ic, 0.0) == true  # In Normal support
 
     # Test interval bounds computation
-    lower, upper = CensoredDistributions.get_interval_bounds(ic, -3.0)  # In [-5,-2) interval
+    lower, upper = CensoredDistributions._get_interval_bounds(ic, -3.0)  # In [-5,-2) interval
     @test lower == -5.0 && upper == -2.0
 
-    lower, upper = CensoredDistributions.get_interval_bounds(ic, 0.0)   # In [-2,1) interval
+    lower, upper = CensoredDistributions._get_interval_bounds(ic, 0.0)   # In [-2,1) interval
     @test lower == -2.0 && upper == 1.0
 
-    lower, upper = CensoredDistributions.get_interval_bounds(ic, 2.0)   # In [1,4) interval
+    lower, upper = CensoredDistributions._get_interval_bounds(ic, 2.0)   # In [1,4) interval
     @test lower == 1.0 && upper == 4.0
 
     # Outside boundaries
-    lower, upper = CensoredDistributions.get_interval_bounds(ic, -10.0)  # Before first
+    lower, upper = CensoredDistributions._get_interval_bounds(ic, -10.0)  # Before first
     @test isnan(lower) && isnan(upper)
 
-    lower, upper = CensoredDistributions.get_interval_bounds(ic, 10.0)   # After last
+    lower, upper = CensoredDistributions._get_interval_bounds(ic, 10.0)   # After last
     @test isnan(lower) && isnan(upper)
 end
 
-@testitem "Test IntervalCensored floor_to_interval helper" begin
-    # Test the floor_to_interval function
-    @test CensoredDistributions.floor_to_interval(5.7, 1.0) == 5.0
-    @test CensoredDistributions.floor_to_interval(5.7, 0.5) == 5.5
-    @test CensoredDistributions.floor_to_interval(5.7, 2.0) == 4.0
-    @test CensoredDistributions.floor_to_interval(0.0, 1.0) == 0.0
-    @test CensoredDistributions.floor_to_interval(-1.3, 0.5) == -1.5
+@testitem "Test IntervalCensored _floor_to_interval helper" begin
+    # Test the _floor_to_interval function
+    @test CensoredDistributions._floor_to_interval(5.7, 1.0) == 5.0
+    @test CensoredDistributions._floor_to_interval(5.7, 0.5) == 5.5
+    @test CensoredDistributions._floor_to_interval(5.7, 2.0) == 4.0
+    @test CensoredDistributions._floor_to_interval(0.0, 1.0) == 0.0
+    @test CensoredDistributions._floor_to_interval(-1.3, 0.5) == -1.5
 end
 
-@testitem "Test IntervalCensored find_interval_index helper" begin
+@testitem "Test IntervalCensored _find_interval_index helper" begin
     intervals = [0.0, 2.0, 5.0, 10.0]
 
     # Test values in intervals
-    @test CensoredDistributions.find_interval_index(1.0, intervals) == 1  # In [0, 2]
-    @test CensoredDistributions.find_interval_index(3.0, intervals) == 2  # In [2, 5]
-    @test CensoredDistributions.find_interval_index(7.0, intervals) == 3  # In [5, 10]
+    @test CensoredDistributions._find_interval_index(1.0, intervals) == 1  # In [0, 2]
+    @test CensoredDistributions._find_interval_index(3.0, intervals) == 2  # In [2, 5]
+    @test CensoredDistributions._find_interval_index(7.0, intervals) == 3  # In [5, 10]
 
     # Test boundary values
-    @test CensoredDistributions.find_interval_index(0.0, intervals) == 1  # At 0
-    @test CensoredDistributions.find_interval_index(2.0, intervals) == 2  # At 2
-    @test CensoredDistributions.find_interval_index(5.0, intervals) == 3  # At 5
+    @test CensoredDistributions._find_interval_index(0.0, intervals) == 1  # At 0
+    @test CensoredDistributions._find_interval_index(2.0, intervals) == 2  # At 2
+    @test CensoredDistributions._find_interval_index(5.0, intervals) == 3  # At 5
 
     # Test outside intervals
-    @test CensoredDistributions.find_interval_index(-1.0, intervals) == 0  # Before
-    @test CensoredDistributions.find_interval_index(10.0, intervals) == 4  # After (at last boundary)
-    @test CensoredDistributions.find_interval_index(11.0, intervals) == 4  # After
+    @test CensoredDistributions._find_interval_index(-1.0, intervals) == 0  # Before
+    @test CensoredDistributions._find_interval_index(10.0, intervals) == 4  # After (at last boundary)
+    @test CensoredDistributions._find_interval_index(11.0, intervals) == 4  # After
 end
 
 @testitem "Test IntervalCensored logpdf extreme value handling and -Inf edge cases" begin
@@ -414,14 +414,14 @@ end
         end
     end
 
-    # Test that logpdf handles get_interval_bounds edge cases
+    # Test that logpdf handles _get_interval_bounds edge cases
     intervals = [-5.0, 0.0, 5.0]
     ic_mixed = interval_censored(Normal(0, 2), intervals)
 
-    # Test values that return NaN from get_interval_bounds
+    # Test values that return NaN from _get_interval_bounds
     extreme_vals = [-100.0, 100.0]
     for x in extreme_vals
-        lower, upper = CensoredDistributions.get_interval_bounds(ic_mixed, x)
+        lower, upper = CensoredDistributions._get_interval_bounds(ic_mixed, x)
         if isnan(lower) || isnan(upper)
             @test logpdf(ic_mixed, x) == -Inf
         end

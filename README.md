@@ -144,7 +144,7 @@ If you use CensoredDistributions.jl in your work, please cite it:
   author       = {Abbott, Sam and Bayer, Damon and Brand, Sam and DeWitt, Michael and Lemaitre, Joseph},
   title        = {CensoredDistributions.jl},
   year         = {2025},
-  doi          = {10.5281/zenodo.18474652},
+  doi          = {10.5281/zenodo.18474651},
   url          = {https://github.com/EpiAware/CensoredDistributions.jl}
 }
 ```
