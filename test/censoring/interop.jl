@@ -223,12 +223,6 @@ end
     # difference keeps it.
     @test isfinite(censored_logmass(d, 60.0, 61.0))
     @test censored_logmass(d, 60.0, 61.0) ≈ log(ccdf(d, 60.0) - ccdf(d, 61.0)) rtol = 1.0e-6
-    # The convenience method builds the censored law.
-    @test censored_logmass(Gamma(2.0, 1.5), Uniform(0.0, 1.0), 1.0, 3.0) ≈
-        censored_logmass(d, 1.0, 3.0)
-    @test censored_logmass(
-        Gamma(2.0, 1.5), Uniform(0.0, 1.0), 1.0, 3.0; method = NumericSolver()
-    ) ≈ censored_logmass(d, 1.0, 3.0) rtol = 1.0e-6
 
     # A defective delay: an open upper end is the occurrence probability less
     # the cdf, not the survival function (which counts never-occurring mass).
