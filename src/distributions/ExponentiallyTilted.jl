@@ -29,6 +29,24 @@ When r → 0, all functions reduce to the uniform distribution on [min, max].
 - For r > 0: distribution is tilted towards higher values (increasing density)
 - For r < 0: distribution is tilted towards lower values (decreasing density)
 
+# Examples
+```jldoctest
+julia> using CensoredDistributions, Distributions
+
+julia> d = ExponentiallyTilted(0.0, 1.0, 1.5);  # tilted towards later times
+
+julia> round(cdf(d, 0.5); digits = 4)
+0.3208
+
+julia> round(mean(d); digits = 4)  # above the Uniform(0, 1) mean of 0.5
+0.6206
+
+julia> d_low = ExponentiallyTilted(0.0, 1.0, -1.5);  # tilted towards earlier times
+
+julia> round(mean(d_low); digits = 4)
+0.3794
+```
+
 """
 struct ExponentiallyTilted{T <: Real} <:
     UnivariateDistribution{Continuous}
@@ -57,16 +75,21 @@ For r > 0, the distribution is tilted towards higher values; for r < 0, towards
 lower values. When r ≈ 0, it approaches a uniform distribution.
 
 # Examples
-```julia
-using CensoredDistributions, Distributions
+```jldoctest
+julia> using CensoredDistributions, Distributions
 
-# Exponentially increasing distribution
-d1 = ExponentiallyTilted(0.0, 1.0, 2.0)
-pdf(d1, 0.5)
+julia> d1 = ExponentiallyTilted(0.0, 1.0, 2.0);  # exponentially increasing
 
-# Nearly uniform distribution (small r)
-d3 = ExponentiallyTilted(0.0, 1.0, 1e-10)
-rand(d3, 5)
+julia> round(pdf(d1, 0.5); digits = 4)
+0.8509
+
+julia> d3 = ExponentiallyTilted(0.0, 1.0, 1e-10);  # nearly uniform (small r)
+
+julia> round(pdf(d3, 0.5); digits = 4)
+1.0
+
+julia> all(x -> 0 <= x <= 1, rand(d3, 5))
+true
 ```
 "
 function ExponentiallyTilted(min::Real, max::Real, r::Real)

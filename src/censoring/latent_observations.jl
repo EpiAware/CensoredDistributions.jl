@@ -20,17 +20,30 @@ feeds the delay distribution and `PrimaryEvent` pulls out the primary.
   [`latent`](@ref)-wrapped).
 
 # Examples
-```julia
-using CensoredDistributions, Distributions
+```jldoctest
+julia> using CensoredDistributions, Distributions
 
-dists = [double_interval_censored(LogNormal(1.5, 0.75);
-             primary_event = Uniform(0, 1), upper = 8, interval = 1),
-    double_interval_censored(LogNormal(1.5, 0.75);
-        primary_event = Uniform(0, 3), upper = 12, interval = 3)]
-prior = PrimaryEvent(dists)   # product over the per-record primary priors
-ps = rand(prior)              # one primary per record
-logpdf(prior, ps)             # scored as a plain distribution
-PrimaryEvent(dists[1])        # scalar: one record's primary prior
+julia> delay = LogNormal(1.5, 0.75);
+
+julia> d1 = double_interval_censored(
+           delay; primary_event = Uniform(0, 1), upper = 8, interval = 1);
+
+julia> d2 = double_interval_censored(
+           delay; primary_event = Uniform(0, 3), upper = 12, interval = 3);
+
+julia> prior = PrimaryEvent([d1, d2]);  # product over the per-record primary priors
+
+julia> length(rand(prior))  # one primary per record
+2
+
+julia> logpdf(prior, [0.5, 1.5]) ≈ log(1 / 3)  # scored as a plain distribution
+true
+
+julia> PrimaryEvent(d1)  # scalar: one record's primary prior
+Uniform distribution
+Parameters:
+  a = 0.0
+  b = 1.0
 ```
 
 # See also

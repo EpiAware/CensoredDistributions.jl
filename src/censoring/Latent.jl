@@ -38,12 +38,18 @@ A draw is a labelled `NamedTuple` `(primary = ..., observed = ...)`.
   [`primary_censored`](@ref)).
 
 # Examples
-```julia
-using CensoredDistributions, Distributions
+```jldoctest
+julia> using CensoredDistributions, Distributions
 
-d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1))
-ld = latent(d)
-rand(ld)
+julia> d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1));
+
+julia> x = rand(latent(d));  # a labelled (primary, observed) record
+
+julia> keys(x)
+(:primary, :observed)
+
+julia> 0 <= x.primary <= 1 && x.observed > x.primary
+true
 ```
 
 # See also
@@ -72,11 +78,13 @@ from the per-event latent view back to the collapsed marginal observed view.
 - `d`: A [`Latent`](@ref) to unwrap, or any distribution (returned unchanged).
 
 # Examples
-```julia
-using CensoredDistributions, Distributions
+```jldoctest
+julia> using CensoredDistributions, Distributions
 
-d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1))
-marginal(latent(d)) == d
+julia> d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1));
+
+julia> marginal(latent(d)) == d
+true
 ```
 
 # See also

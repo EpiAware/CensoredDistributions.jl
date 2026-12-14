@@ -48,22 +48,29 @@ This is useful for modeling:
 - Any process where the initiating event time has uncertainty
 
 # Examples
-```julia
-using CensoredDistributions, Distributions
+```jldoctest
+julia> using CensoredDistributions, Distributions
 
-# Incubation period (delay) with uncertain infection time (primary event)
-incubation = LogNormal(1.5, 0.75)  # Delay distribution
-infection_window = Uniform(0, 1)    # Daily infection window
-d = primary_censored(incubation, infection_window)
+julia> incubation = LogNormal(1.5, 0.75);  # delay distribution
 
-# Evaluate distribution functions
-pdf_at_2 = pdf(d, 2.0)    # probability density at 2 days
-cdf_at_5 = cdf(d, 5.0)    # cumulative probability by 5 days
-q50 = quantile(d, 0.5)    # median
+julia> infection_window = Uniform(0, 1);  # daily infection window
 
-# Force numeric integration for debugging or AD compatibility
-d_numeric = primary_censored(incubation, infection_window;
-    method = NumericSolver())
+julia> d = primary_censored(incubation, infection_window);
+
+julia> round(pdf(d, 2.0); digits = 4)  # density at 2 days
+0.1183
+
+julia> round(cdf(d, 5.0); digits = 4)  # probability by 5 days
+0.5011
+
+julia> round(quantile(d, 0.5); digits = 4)  # median
+4.9909
+
+julia> d_numeric = primary_censored(incubation, infection_window;
+                                    method = NumericSolver());  # force quadrature
+
+julia> round(cdf(d_numeric, 5.0); digits = 4)
+0.5011
 ```
 
 # See also
@@ -121,14 +128,24 @@ for consistency with `double_interval_censored`. The primary event distribution
 defaults to `Uniform(0, 1)`.
 
 # Examples
-```julia
-using CensoredDistributions, Distributions
+```jldoctest
+julia> using CensoredDistributions, Distributions
 
-# Using default Uniform(0, 1) primary event
-d1 = primary_censored(LogNormal(1.5, 0.75))
+julia> d1 = primary_censored(LogNormal(1.5, 0.75));  # default Uniform(0, 1) primary
 
-# Custom primary event distribution
-d2 = primary_censored(LogNormal(1.5, 0.75); primary_event=Uniform(0, 2))
+julia> CensoredDistributions.get_primary_event(d1)
+Uniform distribution
+Parameters:
+  a = 0.0
+  b = 1.0
+
+julia> d2 = primary_censored(LogNormal(1.5, 0.75); primary_event = Uniform(0, 2));
+
+julia> CensoredDistributions.get_primary_event(d2)
+Uniform distribution
+Parameters:
+  a = 0.0
+  b = 2.0
 ```
 "
 function primary_censored(
@@ -149,6 +166,25 @@ held in the `convolved` field, to which every evaluation delegates.
 Keeping a dedicated type lets other packages dispatch on a primary-censored
 delay, and keeps the delay and primary event readable through
 [`get_dist`](@ref) and [`get_primary_event`](@ref).
+
+# Examples
+```jldoctest
+julia> using CensoredDistributions, Distributions
+
+julia> d = primary_censored(Gamma(2.0, 1.5), Uniform(0, 1));
+
+julia> d isa CensoredDistributions.PrimaryCensored
+true
+
+julia> get_dist(d)
+Gamma distribution
+Parameters:
+  α = 2.0
+  θ = 1.5
+
+julia> round(cdf(d, 3.0); digits = 4)
+0.494
+```
 
 # See also
 - [`primary_censored`](@ref): Constructor function
@@ -182,11 +218,13 @@ The solver method `d` uses for evaluation.
 Returns an [`AnalyticalSolver`](@ref) or a [`NumericSolver`](@ref).
 
 # Examples
-```julia
-using CensoredDistributions, Distributions
+```jldoctest
+julia> using CensoredDistributions, Distributions
 
-d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1))
-CensoredDistributions.solver_method(d)
+julia> d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1));
+
+julia> CensoredDistributions.solver_method(d) isa AnalyticalSolver
+true
 ```
 """
 solver_method(d::PrimaryCensored) = d.convolved.method
