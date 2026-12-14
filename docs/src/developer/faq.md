@@ -88,7 +88,7 @@ The `--skip-notebooks` option is useful during development for quick documentati
 ### Q: How do I add a new Literate.jl tutorial?
 
 **A:**
-1. Create a `.jl` file in `docs/src/getting-started/tutorials/` using `md"""..."""` blocks for markdown
+1. Create a `.jl` file in `docs/src/tutorials/` using `md"""..."""` blocks for markdown
 2. Add a `Literate.markdown()` call in `docs/make.jl`
 3. Add the generated `.md` file path to `docs/pages.jl`
 
@@ -224,7 +224,7 @@ julia --project=benchmark benchmark/runbenchmarks.jl
 **A:**
 - Ensure you're using the docs environment: `julia --project=docs`
 - Check that Literate is installed: `] add Literate`
-- Try running the tutorial script directly: `julia --project=docs docs/src/getting-started/tutorials/my-tutorial.jl`
+- Try running the tutorial script directly: `julia --project=docs docs/src/tutorials/my-tutorial.jl`
 
 ### Q: I'm getting precompilation errors
 

@@ -3,7 +3,7 @@
 # Package-specific inputs for the managed `docs/make.jl`.
 # See the EpiAwarePackageTools template for every available field.
 
-const TUTORIALS_SUBDIR = joinpath("getting-started", "tutorials")
+const TUTORIALS_SUBDIR = "tutorials"
 const LIGHT_TUTORIALS = [
     "analytical-primarycensored-cdfs.jl",
     "exponentially-tilted-primary-events.jl",
@@ -19,4 +19,4 @@ const BENCHMARK_STUBS = [
 const LINKCHECK_IGNORE = [
     r"censoreddistributions\.epiaware\.org/stable",
 ]
-const DEVELOPMENT_OWNED_PAGES = ["contributing.md", "release-process.md"]
+const DEVELOPMENT_OWNED_PAGES = ["contributing.md"]

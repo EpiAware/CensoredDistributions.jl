@@ -1,13 +1,11 @@
-getting_started_pages = Any[
-    "Overview" => "getting-started/index.md",
-    "Installation" => "getting-started/installation.md",
-    "Tutorials" => [
-        "Analytical CDF solutions" => "getting-started/tutorials/analytical-primarycensored-cdfs.md",
-        "Exponentially tilted primary events" => "getting-started/tutorials/exponentially-tilted-primary-events.md",
-        "Fitting with Turing.jl" => "getting-started/tutorials/fitting-with-turing.md",
-    ],
-    "Julia" => "getting-started/julia.md",
-    "FAQ" => "getting-started/faq.md",
+tutorial_pages = [
+    "Overview" => "tutorials/index.md",
+    "Installation" => "tutorials/installation.md",
+    "Analytical CDF solutions" => "tutorials/analytical-primarycensored-cdfs.md",
+    "Exponentially tilted primary events" => "tutorials/exponentially-tilted-primary-events.md",
+    "Fitting with Turing.jl" => "tutorials/fitting-with-turing.md",
+    "Julia" => "tutorials/julia.md",
+    "FAQ" => "tutorials/faq.md",
 ]
 
 module_pages = [
@@ -23,9 +21,10 @@ dev_pages = [
 ]
 
 pages = [
-    "Getting started" => getting_started_pages,
+    "Tutorials" => tutorial_pages,
     "Modules" => module_pages,
     "Benchmarks" => [
+        "Performance over time" => "benchmarks/over-time.md",
         "AD comparison" => "benchmarks/ad-comparison.md",
     ],
     "Development" => dev_pages,

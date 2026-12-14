@@ -16,7 +16,7 @@ This page contains frequently asked questions about CensoredDistributions.jl. If
 **Option 2: Run tutorial scripts directly**
 1. Clone the repository: `git clone https://github.com/EpiAware/CensoredDistributions.jl.git`
 2. Start Julia in the repository directory: `julia --project=docs`
-3. Run a tutorial: `include("docs/src/getting-started/tutorials/analytical-primarycensored-cdfs.jl")`
+3. Run a tutorial: `include("docs/src/tutorials/analytical-primarycensored-cdfs.jl")`
 
 The tutorial `.jl` files are plain Julia scripts that can be run top-to-bottom in the REPL or executed as scripts.
 
