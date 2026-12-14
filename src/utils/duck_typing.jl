@@ -123,3 +123,15 @@ Compute an initial quantile guess for `d` at probability `p`, using
 """
 @inline _initial_quantile(d::UnivariateDistribution, p::Real) = float(quantile(d, p))
 @inline _initial_quantile(d, p::Real) = cdf_bracket_quantile(d, p)
+
+# `n` draws of `d`, typed from a single draw: `Float64` for a proper law, and
+# `Union{Missing, Float64}` when a defective law can draw `missing`.
+function _rand_batch(rng::AbstractRNG, d, n::Int)
+    T = Base.promote_op(rand, typeof(rng), typeof(d))
+    T = isconcretetype(T) || T isa Union ? T : eltype(d)
+    out = Vector{T}(undef, n)
+    for i in eachindex(out)
+        out[i] = rand(rng, d)
+    end
+    return out
+end

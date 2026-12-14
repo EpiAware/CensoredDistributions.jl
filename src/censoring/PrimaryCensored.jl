@@ -83,11 +83,9 @@ const _PRIMARY_CENSORED_SOLVER = GaussLegendre(; n = 8)
 
 # ConvolvedDistributions' default payload, which `AnalyticalSolver()` and
 # `NumericSolver()` carry; primary censoring swaps it for its own default.
-_is_default_payload(solver::GaussLegendre) = solver.n == 64
-_is_default_payload(solver) = false
+_is_default_payload(solver) = solver isa GaussLegendre && solver.n == 64
 _with_default_payload(m::AnalyticalSolver) = AnalyticalSolver(_PRIMARY_CENSORED_SOLVER)
 _with_default_payload(m::NumericSolver) = NumericSolver(_PRIMARY_CENSORED_SOLVER)
-_with_default_payload(m) = m
 
 # Dispatch on the argument types so the solver type is inferred.
 _resolve_method(::Nothing, ::Nothing) = AnalyticalSolver(_PRIMARY_CENSORED_SOLVER)
@@ -226,11 +224,31 @@ function Base.rand(rng::AbstractRNG, d::Truncated{<:PrimaryCensored})
     d0 = d.untruncated
     lower = d.lower
     upper = d.upper
-    while true
+    r = rand(rng, d0)
+    while !_accept_truncated_draw(r, lower, upper)
         r = rand(rng, d0)
-        _in_closed_interval(r, lower, upper) && return r
     end
-    return
+    return r
+end
+
+# A defective delay draws `missing` when the event never occurs: above any
+# finite upper bound, and kept when there is none.
+_accept_truncated_draw(::Missing, lower, upper) = upper === nothing
+_accept_truncated_draw(r, lower, upper) = _in_closed_interval(r, lower, upper)
+
+# Batches of draws, typed from the single draw so a defective delay's `missing`
+# fits (see `_rand_batch`).
+function Base.rand(rng::AbstractRNG, d::PrimaryCensored, n::Int)
+    return _rand_batch(rng, d, n)
+end
+function Base.rand(rng::AbstractRNG, d::Truncated{<:PrimaryCensored}, n::Int)
+    return _rand_batch(rng, d, n)
+end
+
+# The total mass is the delay's (the primary event is a proper law): one, or
+# the occurrence probability of a defective delay.
+function ConvolvedDistributions.occurrence_probability(d::PrimaryCensored)
+    return ConvolvedDistributions.occurrence_probability(d.convolved)
 end
 
 sampler(d::PrimaryCensored) = d

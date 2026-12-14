@@ -330,7 +330,13 @@ end
 
             # Test boundary behavior
             if isfinite(minimum(d))
-                @test logcdf(d, minimum(d)) ≈ logcdf(d, minimum(d) - 1.0e-10) rtol = 1.0e-6
+                if Distributions.value_support(typeof(d)) === Discrete
+                    # A discrete law has an atom at its minimum.
+                    @test logcdf(d, minimum(d) - 1.0e-10) == -Inf
+                    @test logcdf(d, minimum(d)) ≈ logpdf(d, minimum(d))
+                else
+                    @test logcdf(d, minimum(d)) ≈ logcdf(d, minimum(d) - 1.0e-10) rtol = 1.0e-6
+                end
             end
 
             if isfinite(maximum(d))
