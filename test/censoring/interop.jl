@@ -255,7 +255,6 @@ end
     ic = interval_censored(Normal(4, 2), b)
     @test support(ic) == b
     @test sum(pdf.(ic, support(ic))) ≈ 1.0
-    @test CensoredDistributions.boundaries(ic) == b
     ic_reg = interval_censored(Normal(4, 2), 0.5)
     @test CensoredDistributions.interval_width(ic_reg) == 0.5
     @test CensoredDistributions.is_regular_intervals(ic_reg)

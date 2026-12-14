@@ -6,7 +6,7 @@ public IntervalCensored
 
 # Accessors for the censoring wrappers, so extensions in other packages use
 # only public API.
-public interval_width, is_regular_intervals, boundaries
+public interval_width, is_regular_intervals
 public get_primary_event, solver_method
 
 # Window mass of a primary-censored law, and per-record primary windows.
