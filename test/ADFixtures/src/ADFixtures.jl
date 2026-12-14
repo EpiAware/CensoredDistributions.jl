@@ -997,7 +997,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                 ),
                 obs
             ),
-            [1.5, 2.0], (Constant(obs_mod),)
+            # The gate keeps [1, 3), so observations must sit inside it.
+            [1.5, 2.0], (Constant([1.0, 2.0]),)
         )
         # Chain marginal as ComposedDistributions' `observed_distribution`
         # builds it for a `Sequential` chain.
