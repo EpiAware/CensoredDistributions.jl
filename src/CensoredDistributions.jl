@@ -1,3 +1,14 @@
+@doc raw"""
+Censored and truncated delay distributions for epidemiological data.
+
+Builds the observed-delay distribution from a delay distribution by primary
+event censoring ([`primary_censored`](@ref)), secondary interval censoring
+([`interval_censored`](@ref)) and right truncation, combined in
+[`double_interval_censored`](@ref). Every censored law supports the standard
+Distributions.jl methods (`pdf`, `cdf`, `logpdf`, `quantile`, `rand`) and
+automatic differentiation, so it can be fitted directly with Turing.jl or any
+DifferentiationInterface backend.
+"""
 module CensoredDistributions
 
 # Non-submodule imports
