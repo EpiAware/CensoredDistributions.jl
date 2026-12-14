@@ -30,10 +30,17 @@ Both take the quadrature payload used on the numeric path, e.g.
 # Keyword Arguments
 - `method`: The solver method, an [`AnalyticalSolver`](@ref) or
   [`NumericSolver`](@ref). Defaults to `AnalyticalSolver(solver)`.
+  `AnalyticalSolver()` and `NumericSolver()` use this package's default
+  quadrature payload (below).
 - `solver`: Quadrature payload for the default `AnalyticalSolver`, used when
-  `method` is not given. Defaults to ConvolvedDistributions' Gauss-Legendre
-  rule; pass e.g. `QuadGKJL()` (with Integrals.jl loaded) for adaptive
-  accuracy. Give either `method` or `solver`, not both.
+  `method` is not given. Defaults to `GaussLegendre(; n = 8)`, eight nodes per
+  panel of ConvolvedDistributions' quantile-panelled quadrature, which keeps
+  the error below 1e-7 on heavy-tailed delays at half the cost of a 64-node
+  rule. Pass another `GaussLegendre(; n)` or e.g. `QuadGKJL()` (with
+  Integrals.jl loaded) for more nodes or adaptive accuracy. A 64-node
+  `GaussLegendre` given through `method` is read as the default and replaced
+  by the 8-node rule; pass it through `solver` to keep it. Give either
+  `method` or `solver`, not both.
 
 This is useful for modeling:
 - Infection-to-symptom onset times when infection time is uncertain
@@ -75,10 +82,25 @@ function primary_censored(
     return PrimaryCensored(dist, primary_event, _resolve_method(method, solver))
 end
 
+# The default quadrature payload for primary censoring: an 8-node
+# Gauss-Legendre rule per panel of ConvolvedDistributions' quantile-panelled
+# quadrature. It halves the cost of ConvolvedDistributions' 64-node default
+# and keeps the error below 1e-7 on heavy-tailed delays.
+const _PRIMARY_CENSORED_SOLVER = GaussLegendre(; n = 8)
+
+# ConvolvedDistributions' default payload, which `AnalyticalSolver()` and
+# `NumericSolver()` carry; primary censoring swaps it for its own default.
+_is_default_payload(solver) = solver isa GaussLegendre && solver.n == 64
+_with_default_payload(m::AnalyticalSolver) = AnalyticalSolver(_PRIMARY_CENSORED_SOLVER)
+_with_default_payload(m::NumericSolver) = NumericSolver(_PRIMARY_CENSORED_SOLVER)
+
 # Dispatch on the argument types so the solver type is inferred.
-_resolve_method(::Nothing, ::Nothing) = AnalyticalSolver()
+_resolve_method(::Nothing, ::Nothing) = AnalyticalSolver(_PRIMARY_CENSORED_SOLVER)
 _resolve_method(::Nothing, solver) = AnalyticalSolver(solver)
-_resolve_method(method::AbstractSolverMethod, ::Nothing) = method
+function _resolve_method(method::AbstractSolverMethod, ::Nothing)
+    return hasproperty(method, :solver) && _is_default_payload(method.solver) ?
+        _with_default_payload(method) : method
+end
 function _resolve_method(method, ::Nothing)
     throw(
         ArgumentError(
@@ -225,7 +247,7 @@ for f in (:cdf, :logcdf, :ccdf, :logccdf, :pdf, :logpdf)
     @eval $f(d::PrimaryCensored, x::Real) = $f(d.convolved, x)
 end
 
-# Invert the delegated cdf with the shared solve (#919), seeded at the delay
+# Invert the delegated cdf with the shared solve, seeded at the delay
 # quantile shifted by the mean primary event time. A `p` outside [0, 1] or
 # NaN falls through to the solve's own validation.
 function quantile(d::PrimaryCensored, p::Real)
@@ -240,11 +262,31 @@ function Base.rand(rng::AbstractRNG, d::Truncated{<:PrimaryCensored})
     d0 = d.untruncated
     lower = d.lower
     upper = d.upper
-    while true
+    r = rand(rng, d0)
+    while !_accept_truncated_draw(r, lower, upper)
         r = rand(rng, d0)
-        _in_closed_interval(r, lower, upper) && return r
     end
-    return
+    return r
+end
+
+# A defective delay draws `missing` when the event never occurs: above any
+# finite upper bound, and kept when there is none.
+_accept_truncated_draw(::Missing, lower, upper) = upper === nothing
+_accept_truncated_draw(r, lower, upper) = _in_closed_interval(r, lower, upper)
+
+# Batches of draws, typed from the single draw so a defective delay's `missing`
+# fits (see `_rand_batch`).
+function Base.rand(rng::AbstractRNG, d::PrimaryCensored, n::Int)
+    return _rand_batch(rng, d, n)
+end
+function Base.rand(rng::AbstractRNG, d::Truncated{<:PrimaryCensored}, n::Int)
+    return _rand_batch(rng, d, n)
+end
+
+# The total mass is the delay's (the primary event is a proper law): one, or
+# the occurrence probability of a defective delay.
+function ConvolvedDistributions.occurrence_probability(d::PrimaryCensored)
+    return ConvolvedDistributions.occurrence_probability(d.convolved)
 end
 
 sampler(d::PrimaryCensored) = d

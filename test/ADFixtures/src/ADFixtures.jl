@@ -18,7 +18,7 @@ module ADFixtures
 __precompile__(false)
 
 using CensoredDistributions
-using ModifiedDistributions: weight
+using ModifiedDistributions: weight, thin, affine, modify, gate
 using Distributions: Distributions, Gamma, LogNormal, Weibull, Uniform, Normal,
     truncated, pdf, logpdf, logccdf, cdf
 using ADTypes: ADTypes, AutoForwardDiff, AutoReverseDiff, AutoMooncake,
@@ -925,6 +925,138 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         ),
         fill(2.0, n_hd), (Constant(obs_hd),)
     )
+
+    # Interop with ModifiedDistributions laws and ConvolvedDistributions
+    # chains as the inner delay. `gate` and `thin` are defective (mass < 1),
+    # so these exercise the forwarded `occurrence_probability` at the top of
+    # the censored support. Guarded on `censored_logmass` so the
+    # AirspeedVelocity baseline, which predates the interop, skips them.
+    if isdefined(CensoredDistributions, :censored_logmass)
+        U = Uniform(0.0, 1.0)
+        obs_mod = [1.0, 2.0, 3.0, 4.0]
+        _push!(
+            "Modified weight PrimaryCensored LogNormal+Uniform",
+            (θ, obs) -> sum(
+                x -> logpdf(
+                    primary_censored(weight(LogNormal(θ[1], θ[2]), 2.0), U), x
+                ),
+                obs
+            ),
+            [1.0, 0.5], (Constant(obs_mod),)
+        )
+        _push!(
+            "Modified thin DoubleIntervalCensored LogNormal",
+            (θ, obs) -> sum(
+                x -> logpdf(
+                    double_interval_censored(
+                        thin(LogNormal(θ[1], θ[2]), 0.7); upper = 10,
+                        interval = 1
+                    ),
+                    x
+                ),
+                obs
+            ),
+            [1.0, 0.5], (Constant(obs_mod),)
+        )
+        _push!(
+            "Modified affine PrimaryCensored LogNormal+Uniform",
+            (θ, obs) -> sum(
+                x -> logpdf(
+                    primary_censored(
+                        affine(LogNormal(θ[1], 0.5); shift = θ[2], scale = 1.0),
+                        U
+                    ),
+                    x
+                ),
+                obs
+            ),
+            [1.0, 0.5], (Constant(obs_mod),)
+        )
+        _push!(
+            "Modified modify DoubleIntervalCensored LogNormal",
+            (θ, obs) -> sum(
+                x -> logpdf(
+                    double_interval_censored(
+                        modify(LogNormal(θ[1], θ[2]), 0.5); interval = 1
+                    ),
+                    x
+                ),
+                obs
+            ),
+            [1.0, 0.5], (Constant(obs_mod),)
+        )
+        _push!(
+            "Modified gate DoubleIntervalCensored Weibull",
+            (θ, obs) -> sum(
+                x -> logpdf(
+                    double_interval_censored(
+                        gate(Weibull(θ[1], θ[2]), 1.0, 3.0); upper = 10,
+                        interval = 1
+                    ),
+                    x
+                ),
+                obs
+            ),
+            # The gate keeps [1, 3), so observations must sit inside it.
+            [1.5, 2.0], (Constant([1.0, 2.0]),)
+        )
+        # A shifted delay whose support starts inside the first interval:
+        # the first interval keeps its mass (observation 0).
+        _push!(
+            "Modified affine IntervalCensored Gamma first interval",
+            (θ, obs) -> sum(
+                x -> logpdf(
+                    interval_censored(
+                        affine(Gamma(θ[1], θ[2]); shift = 0.5, scale = 1.0), 1.0
+                    ),
+                    x
+                ),
+                obs
+            ),
+            [2.0, 1.0], (Constant([0.0, 1.0, 3.0]),)
+        )
+        # Chain marginal as ComposedDistributions' `observed_distribution`
+        # builds it for a `Sequential` chain.
+        _push!(
+            "Convolved Gamma+LogNormal chain DoubleIntervalCensored",
+            (θ, obs) -> sum(
+                x -> logpdf(
+                    double_interval_censored(
+                        CensoredDistributions.ConvolvedDistributions.Convolved(
+                            (Gamma(θ[1], 1.0), LogNormal(θ[2], 0.4))
+                        );
+                        upper = 15, interval = 1
+                    ),
+                    x
+                ),
+                obs
+            ),
+            [2.0, 0.5], (Constant([2.0, 4.0, 6.0]),)
+        )
+        # Window masses, including the defective upper tail
+        # `log(occ - F(lower))`.
+        _push!(
+            "censored_logmass Gamma+Uniform windows",
+            (θ, lo, hi) -> sum(
+                i -> CensoredDistributions.censored_logmass(
+                    primary_censored(Gamma(θ[1], θ[2]), U), lo[i], hi[i]
+                ),
+                eachindex(lo)
+            ),
+            [2.0, 1.5], (Constant([1.0, 8.0, 4.0]), Constant([3.0, 9.0, Inf]))
+        )
+        _push!(
+            "censored_logmass gate Weibull+Uniform upper tail",
+            (θ, lo) -> sum(
+                l -> CensoredDistributions.censored_logmass(
+                    primary_censored(gate(Weibull(θ[1], θ[2]), 1.0, 3.0), U),
+                    l, Inf
+                ),
+                lo
+            ),
+            [1.5, 2.0], (Constant([0.5, 2.0]),)
+        )
+    end
 
     return out
 end

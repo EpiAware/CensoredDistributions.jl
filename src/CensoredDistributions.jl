@@ -5,7 +5,6 @@ using DocStringExtensions: @template, DOCSTRING, EXPORTS, IMPORTS, TYPEDEF, TYPE
     TYPEDSIGNATURES
 using Random: AbstractRNG, default_rng, Xoshiro
 
-# Explicit imports approach for issue #121
 # Import functions that we extend (for method extension)
 import Distributions: params, insupport, pdf, logpdf, cdf, logcdf,
     ccdf, logccdf, quantile, mean, var, std, median, sampler,
@@ -15,16 +14,15 @@ import Base: minimum, maximum
 # Use explicit using for types, constructors, and utility functions (no method extension)
 using Distributions: Distributions, Distribution, UnivariateDistribution,
     Continuous, Multivariate,
-    ValueSupport, Truncated, truncated,
+    ValueSupport, Discrete, Truncated, truncated,
     product_distribution, Exponential, Gamma, LogNormal, Uniform,
     Weibull, _in_closed_interval
 
 using PrecompileTools: @setup_workload, @compile_workload
 
-using LogExpFunctions: log1mexp
+using LogExpFunctions: log1mexp, logsubexp
 
-# Shared AD-safety machinery from EpiAwareADTools
-# (EpiAware/CensoredDistributions.jl#850): the AD-safe cdf/logcdf hooks, which
+# Shared AD-safety machinery from EpiAwareADTools: the AD-safe cdf/logcdf hooks, which
 # route a `Gamma` through the gamma CDF whose per-backend rules the analytical
 # Weibull/Gamma path relies on.
 using EpiAwareADTools: cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_safe
@@ -36,9 +34,9 @@ using EpiAwareADTools: cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_saf
 #
 # Primary censoring is also a convolution of the primary event and the delay,
 # so its evaluation, solver methods and quantile inversion come from
-# ConvolvedDistributions (#928, #912, #919).
+# ConvolvedDistributions.
 using ConvolvedDistributions: ConvolvedDistributions, Convolved,
-    AbstractSolverMethod, AnalyticalSolver, NumericSolver,
+    AbstractSolverMethod, AnalyticalSolver, NumericSolver, GaussLegendre,
     quantile_by_optimization, cdf_bracket_quantile
 import ConvolvedDistributions: get_dist, get_dist_recursive
 
@@ -81,6 +79,7 @@ include("censoring/secondary_conditional.jl")
 include("censoring/latent_observations.jl")
 
 include("distributions/ExponentiallyTilted.jl")
+include("censoring/window_mass.jl")
 
 include("utils/get_dist.jl")
 include("utils/CensoringIndicator.jl")
