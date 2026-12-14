@@ -9,10 +9,14 @@ The delay distribution of a primary-censored distribution.
 Returns the distribution of times from the primary event to observation.
 
 # Examples
-```julia
-using CensoredDistributions, Distributions
+```jldoctest
+julia> using CensoredDistributions, Distributions
 
-get_dist(primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1)))
+julia> get_dist(primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1)))
+LogNormal distribution
+Parameters:
+  μ = 1.5
+  σ = 0.75
 ```
 """
 get_dist(d::PrimaryCensored) = d.dist
@@ -22,10 +26,14 @@ get_dist(d::PrimaryCensored) = d.dist
 The continuous distribution an interval-censored distribution discretises.
 
 # Examples
-```julia
-using CensoredDistributions, Distributions
+```jldoctest
+julia> using CensoredDistributions, Distributions
 
-get_dist(interval_censored(Normal(5, 2), 1.0))
+julia> get_dist(interval_censored(Normal(5, 2), 1.0))
+Normal distribution
+Parameters:
+  μ = 5.0
+  σ = 2.0
 ```
 """
 get_dist(d::IntervalCensored) = d.dist
@@ -44,11 +52,16 @@ wrappers down to the underlying [`PrimaryCensored`](@ref) node.
 - `d`: A primary-censored distribution (or pipeline over one).
 
 # Examples
-```julia
-using CensoredDistributions, Distributions
+```jldoctest
+julia> using CensoredDistributions, Distributions
 
-d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1))
-CensoredDistributions.get_primary_event(d)
+julia> d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1));
+
+julia> CensoredDistributions.get_primary_event(d)
+Uniform distribution
+Parameters:
+  a = 0.0
+  b = 1.0
 ```
 """
 get_primary_event(d) = _unwrap_primary_censored(d).primary_event

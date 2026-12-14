@@ -20,22 +20,23 @@ no observation to branch on, so they delegate directly to the wrapped
 `dist`, exactly as if no indicator had been supplied.
 
 # Examples
-```julia
-using CensoredDistributions, Distributions
+```jldoctest
+julia> using CensoredDistributions, Distributions
 
-# A LogNormal delay, interval-censored to whole-day bins.
-delay = LogNormal(1.5, 0.75)
-ic = interval_censored(delay, 1.0)
-d = indicate_censoring(ic)
+julia> delay = LogNormal(1.5, 0.75);
 
-# A record only known to fall in its day-bin scores against the
-# interval-censored form, identically to a censored leaf with no
-# indicator.
-logpdf(d, (value = 2.0, censored = true)) == logpdf(ic, 2.0)
+julia> ic = interval_censored(delay, 1.0);  # whole-day bins
 
-# ... while a record observed exactly scores against the underlying
-# LogNormal.
-logpdf(d, (value = 2.0, censored = false))
+julia> d = indicate_censoring(ic);
+
+julia> # A record only known to fall in its day-bin scores against the
+       # interval-censored form, as a censored leaf with no indicator does.
+       logpdf(d, (value = 2.0, censored = true)) == logpdf(ic, 2.0)
+true
+
+julia> # A record observed exactly scores against the underlying LogNormal.
+       logpdf(d, (value = 2.0, censored = false)) == logpdf(delay, 2.0)
+true
 ```
 "
 struct CensoringIndicator{D <: UnivariateDistribution} <:
@@ -62,12 +63,15 @@ sync by the caller.
 - `dist`: The (typically censored/truncated) distribution to wrap.
 
 # Examples
-```julia
-using CensoredDistributions, Distributions
+```jldoctest
+julia> using CensoredDistributions, Distributions
 
-ic = interval_censored(LogNormal(1.5, 0.75), 1.0)
-d = indicate_censoring(ic)
-logpdf(d, (value = 2.0, censored = true))
+julia> ic = interval_censored(LogNormal(1.5, 0.75), 1.0);
+
+julia> d = indicate_censoring(ic);
+
+julia> round(logpdf(d, (value = 2.0, censored = true)); digits = 4)
+-1.8627
 ```
 
 # See also
