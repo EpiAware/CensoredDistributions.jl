@@ -1000,6 +1000,21 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             # The gate keeps [1, 3), so observations must sit inside it.
             [1.5, 2.0], (Constant([1.0, 2.0]),)
         )
+        # A shifted delay whose support starts inside the first interval:
+        # the first interval keeps its mass (observation 0).
+        _push!(
+            "Modified affine IntervalCensored Gamma first interval",
+            (θ, obs) -> sum(
+                x -> logpdf(
+                    interval_censored(
+                        affine(Gamma(θ[1], θ[2]); shift = 0.5, scale = 1.0), 1.0
+                    ),
+                    x
+                ),
+                obs
+            ),
+            [2.0, 1.0], (Constant([0.0, 1.0, 3.0]),)
+        )
         # Chain marginal as ComposedDistributions' `observed_distribution`
         # builds it for a `Sequential` chain.
         _push!(

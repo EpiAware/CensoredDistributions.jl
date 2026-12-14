@@ -250,10 +250,14 @@ function maximum(d::IntervalCensored)
 end
 
 function insupport(d::IntervalCensored, x::Real)
-    # For interval-censored distributions, support is continuous within the
-    # underlying distribution. The PDF is non-zero for any x where the underlying
-    # distribution has support
-    return _insupport(get_dist(d), x)
+    # Each interval's mass sits on its start, so `x` is in the support when the
+    # interval containing it overlaps the inner support. Testing the inner
+    # support at `x` itself would drop a first interval that the inner support
+    # starts inside (e.g. a shifted delay on [0.5, Inf) censored to [0, 1)).
+    lower, upper = _get_interval_bounds(d, x)
+    (isnan(lower) || isnan(upper)) && return false
+    dist = get_dist(d)
+    return upper > minimum(dist) && lower <= maximum(dist)
 end
 
 #### Probability functions

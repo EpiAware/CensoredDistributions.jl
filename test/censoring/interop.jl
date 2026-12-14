@@ -266,3 +266,54 @@ end
     @test CensoredDistributions.interval_width(ic_reg) == 0.5
     @test CensoredDistributions.is_regular_intervals(ic_reg)
 end
+
+@testitem "a first interval the inner support starts inside keeps its mass" setup = [
+    InteropHelpers,
+] begin
+    using Random: MersenneTwister
+    # Regression: a delay on [0.5, Inf) censored to [0, 1) scored -Inf at 0
+    # although the interval holds mass, so the law's own draws scored -Inf.
+    a = affine(Gamma(2, 1); shift = 0.5)
+    mass = cdf(a, 1.0) - cdf(a, 0.0)
+    @test mass > 0.09
+    for ic in (interval_censored(a, 1.0), interval_censored(a, [0.0, 1.0, 2.0, 4.0]))
+        @test insupport(ic, 0.0)
+        @test pdf(ic, 0.0) ≈ mass
+        @test logpdf(ic, 0.0) ≈ log(mass)
+        @test logpdf(ic, [0.0, 1.0])[1] ≈ log(mass)
+        @test all(isfinite, logpdf.(ic, rand(MersenneTwister(1), ic, 200)))
+    end
+    # Intervals wholly outside the inner support stay outside it.
+    ic = interval_censored(affine(Gamma(2, 1); shift = 1.5), 1.0)
+    @test !insupport(ic, 0.0)
+    @test logpdf(ic, 0.0) == -Inf
+    @test insupport(ic, 1.0)
+    bounded = interval_censored(Uniform(0.0, 2.5), 1.0)
+    @test insupport(bounded, 2.0)
+    @test !insupport(bounded, 3.0)
+    @test !insupport(bounded, -1.0)
+end
+
+@testitem "censoring a gated delay keeps its occurrence and missing draws" setup = [
+    InteropHelpers,
+] begin
+    using Random: MersenneTwister
+    using CensoredDistributions: ConvolvedDistributions
+    g = gate(Gamma(2, 1), 0.0, 3.0)
+    occ = occurrence_probability(g)
+    @test occ ≈ 0.8 atol = 0.01
+    for d in (
+            primary_censored(g, Uniform(0, 1)), interval_censored(g, 1.0),
+            interval_censored(g, [0.0, 1.0, 2.0, 4.0]),
+        )
+        @test ConvolvedDistributions.occurrence_probability(d) ≈ occ
+    end
+    for ic in (interval_censored(g, 1.0), interval_censored(g, [0.0, 1.0, 2.0, 4.0]))
+        draws = rand(MersenneTwister(2), ic, 400)
+        @test any(ismissing, draws)
+        @test all(x -> ismissing(x) || insupport(ic, x), draws)
+        @test count(ismissing, draws) / 400 ≈ 1 - occ atol = 0.06
+        scalar = [rand(MersenneTwister(k), ic) for k in 1:50]
+        @test any(ismissing, scalar)
+    end
+end
