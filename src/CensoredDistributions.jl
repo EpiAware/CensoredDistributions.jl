@@ -36,7 +36,7 @@ using EpiAwareADTools: cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_saf
 # so its evaluation, solver methods and quantile inversion come from
 # ConvolvedDistributions.
 using ConvolvedDistributions: ConvolvedDistributions, Convolved,
-    AbstractSolverMethod, AnalyticalSolver, NumericSolver,
+    AbstractSolverMethod, AnalyticalSolver, NumericSolver, GaussLegendre,
     quantile_by_optimization, cdf_bracket_quantile
 import ConvolvedDistributions: get_dist, get_dist_recursive
 
