@@ -21,6 +21,6 @@
             e[i] = h
             (f(θ .+ e) - f(θ .- e)) / (2h)
         end
-        @test scen.res1≈fd rtol=1.0e-5 atol=1.0e-7
+        @test scen.res1 ≈ fd rtol = 1.0e-5 atol = 1.0e-7
     end
 end
