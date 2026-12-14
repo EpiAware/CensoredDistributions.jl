@@ -149,6 +149,10 @@ CensoredDistributions.boundaries(d)
 """
 boundaries(d::IntervalCensored) = d.boundaries
 
+# With arbitrary boundaries the law's atoms are exactly the boundaries: the
+# interval starts, with the tails on the first and last boundaries.
+Distributions.support(d::IntervalCensored{D, <:AbstractVector}) where {D} = d.boundaries
+
 # Floor value to interval
 function _floor_to_interval(x::Real, interval::Real)
     return floor(x / interval) * interval

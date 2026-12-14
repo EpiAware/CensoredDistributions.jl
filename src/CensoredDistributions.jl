@@ -20,7 +20,7 @@ using Distributions: Distributions, Distribution, UnivariateDistribution,
 
 using PrecompileTools: @setup_workload, @compile_workload
 
-using LogExpFunctions: log1mexp
+using LogExpFunctions: log1mexp, logsubexp
 
 # Shared AD-safety machinery from EpiAwareADTools: the AD-safe cdf/logcdf hooks, which
 # route a `Gamma` through the gamma CDF whose per-backend rules the analytical
@@ -79,6 +79,7 @@ include("censoring/secondary_conditional.jl")
 include("censoring/latent_observations.jl")
 
 include("distributions/ExponentiallyTilted.jl")
+include("censoring/window_mass.jl")
 
 include("utils/get_dist.jl")
 include("utils/CensoringIndicator.jl")

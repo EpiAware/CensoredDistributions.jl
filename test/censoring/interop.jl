@@ -204,3 +204,65 @@ end
     @test sum(pdf.(icg, [0.0, 1.0, 2.0, 4.0])) ≈ occurrence_probability(g)
     @test cdf(icg, 10.0) ≈ occurrence_probability(g)
 end
+
+@testitem "censored_logmass is the log window mass of a primary-censored law" setup = [
+    InteropHelpers,
+] begin
+    using CensoredDistributions: censored_logmass
+    d = primary_censored(Gamma(2.0, 1.5), Uniform(0.0, 1.0))
+    for (l, u) in ((0.0, 1.0), (1.0, 3.0), (2.5, 7.0), (5.0, 20.0))
+        @test censored_logmass(d, l, u) ≈ log(cdf(d, u) - cdf(d, l))
+    end
+    # Empty and reversed windows carry no mass.
+    @test censored_logmass(d, 3.0, 3.0) == -Inf
+    @test censored_logmass(d, 4.0, 2.0) == -Inf
+    # An open upper end is the survival function for a proper delay.
+    @test censored_logmass(d, 2.0, Inf) ≈ logccdf(d, 2.0)
+    @test censored_logmass(d, -Inf, Inf) ≈ 0.0 atol = 1.0e-12
+    # Far in the upper tail the cdf difference rounds to zero; the survival
+    # difference keeps it.
+    @test isfinite(censored_logmass(d, 60.0, 61.0))
+    @test censored_logmass(d, 60.0, 61.0) ≈ log(ccdf(d, 60.0) - ccdf(d, 61.0)) rtol = 1.0e-6
+    # The convenience method builds the censored law.
+    @test censored_logmass(Gamma(2.0, 1.5), Uniform(0.0, 1.0), 1.0, 3.0) ≈
+        censored_logmass(d, 1.0, 3.0)
+    @test censored_logmass(
+        Gamma(2.0, 1.5), Uniform(0.0, 1.0), 1.0, 3.0; method = NumericSolver()
+    ) ≈ censored_logmass(d, 1.0, 3.0) rtol = 1.0e-6
+
+    # A defective delay: an open upper end is the occurrence probability less
+    # the cdf, not the survival function (which counts never-occurring mass).
+    g = primary_censored(gate(Weibull(1.5, 2.0), 1.0, 3.0), Uniform(0.0, 1.0))
+    occ = occurrence_probability(g)
+    @test censored_logmass(g, 2.0, Inf) ≈ log(occ - cdf(g, 2.0))
+    @test censored_logmass(g, 2.0, Inf) < logccdf(g, 2.0)
+    @test censored_logmass(g, -Inf, Inf) ≈ log(occ)
+    @test censored_logmass(g, 1.0, 3.0) ≈ log(cdf(g, 3.0) - cdf(g, 1.0))
+end
+
+@testitem "primary_event_on re-supports a primary event on a window" setup = [
+    InteropHelpers,
+] begin
+    using CensoredDistributions: primary_event_on
+    u = primary_event_on(Uniform(0.0, 1.0), 2.0, 5.0)
+    @test u == Uniform(2.0, 5.0)
+    et = primary_event_on(ExponentiallyTilted(0.0, 1.0, 1.5), 2.0, 3.0)
+    @test (minimum(et), maximum(et), et.r) == (2.0, 3.0, 1.5)
+    @test_throws ArgumentError primary_event_on(Exponential(1.0), 0.0, 1.0)
+    # A record's window feeds straight into primary censoring.
+    d = primary_censored(Gamma(2.0, 1.0), primary_event_on(Uniform(0, 1), 0.0, 3.0))
+    @test cdf(d, 4.0) ≈ cdf(primary_censored(Gamma(2.0, 1.0), Uniform(0.0, 3.0)), 4.0)
+end
+
+@testitem "arbitrary boundaries expose their atoms as the support" setup = [
+    InteropHelpers,
+] begin
+    b = [0.0, 2.0, 5.0, 8.0]
+    ic = interval_censored(Normal(4, 2), b)
+    @test support(ic) == b
+    @test sum(pdf.(ic, support(ic))) ≈ 1.0
+    @test CensoredDistributions.boundaries(ic) == b
+    ic_reg = interval_censored(Normal(4, 2), 0.5)
+    @test CensoredDistributions.interval_width(ic_reg) == 0.5
+    @test CensoredDistributions.is_regular_intervals(ic_reg)
+end

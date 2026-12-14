@@ -66,3 +66,36 @@
         @test g ≈ central_diff(f, θ) rtol = 1.0e-5 atol = 1.0e-7
     end
 end
+
+@testitem "ForwardDiff through censored_logmass" tags = [:ad, :forwarddiff] begin
+    using ADTypes: AutoForwardDiff
+    using CensoredDistributions
+    using CensoredDistributions: censored_logmass
+    using DifferentiationInterface: gradient
+    using Distributions
+    using ModifiedDistributions: gate
+    import ForwardDiff
+
+    function central_diff(f, θ; h = 1.0e-6)
+        return map(eachindex(θ)) do i
+            e = zeros(length(θ))
+            e[i] = h
+            (f(θ .+ e) - f(θ .- e)) / (2h)
+        end
+    end
+    U = Uniform(0.0, 1.0)
+    cases = [
+        θ -> censored_logmass(primary_censored(Gamma(θ[1], θ[2]), U), 1.0, 3.0),
+        θ -> censored_logmass(primary_censored(Gamma(θ[1], θ[2]), U), 8.0, 9.0),
+        θ -> censored_logmass(primary_censored(LogNormal(θ[1], θ[2]), U), 2.0, Inf),
+        θ -> censored_logmass(
+            primary_censored(gate(Weibull(θ[1], θ[2]), 1.0, 3.0), U), 2.0, Inf
+        ),
+    ]
+    θs = ([2.0, 1.5], [2.0, 1.5], [1.0, 0.5], [1.5, 2.0])
+    for (f, θ) in zip(cases, θs)
+        g = gradient(f, AutoForwardDiff(), θ)
+        @test all(isfinite, g)
+        @test g ≈ central_diff(f, θ) rtol = 1.0e-5 atol = 1.0e-7
+    end
+end
