@@ -8,6 +8,7 @@ public IntervalCensored
 # only public API.
 public interval_width, is_regular_intervals, boundaries
 public get_primary_event, solver_method
+public CensoringIndicator
 
 # The latent event-time wrapper (public but not exported; `latent` builds it).
 public Latent
