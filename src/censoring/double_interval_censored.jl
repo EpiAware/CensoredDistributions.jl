@@ -17,12 +17,19 @@ The order of operations ensures mathematical correctness, particularly that trun
 - `primary_event`: The primary event time distribution. Defaults to uniform distribution over [0, 1].
 - `lower`: Lower truncation bound. If `nothing`, no lower truncation is applied.
 - `upper`: Upper truncation bound (e.g., observation time `D`). If `nothing`, no upper truncation is applied.
+
+`lower` and `upper` may also be vectors of per-record bounds (e.g. each record's
+time from primary event to the end of follow-up). The result is then a product
+of one law per record, so `logpdf(d, x)` scores record `i` against its own
+bounds. A scalar bound is shared by every record, and two vector bounds must
+have the same length.
 - `interval`: Secondary censoring interval width (e.g., daily reporting). If `nothing`, no interval censoring is applied.
 - `method`: Primary-censoring solver method, an [`AnalyticalSolver`](@ref) or [`NumericSolver`](@ref). Defaults to `AnalyticalSolver()`. Passing a concrete method keeps the return type concrete when the delay parameters are runtime values.
 - `solver`: Quadrature payload for the default `AnalyticalSolver`, used when `method` is not given; see [`primary_censored`](@ref).
 
 # Returns
 A composed distribution that can be used with all standard `Distributions.jl` methods (`rand`, `pdf`, `cdf`, etc.).
+With vector bounds, a product of per-record laws (`logpdf`, `rand` and friends act record by record).
 
 # Examples
 ```jldoctest
@@ -60,6 +67,14 @@ Uniform distribution
 Parameters:
   a = 0.0
   b = 2.0
+
+julia> dist6 = double_interval_censored(delay; upper = [12, 9, 10], interval = 1);
+
+julia> length(dist6)  # one law per record, each with its own bound
+3
+
+julia> round(logpdf(dist6, [4, 6, 3]); digits = 4)
+-5.9091
 ```
 
 # Mathematical Background
@@ -72,15 +87,33 @@ This function implements the complete workflow for handling censored delay distr
 function double_interval_censored(
         dist;
         primary_event = Uniform(0, 1),
-        lower::Union{Real, Nothing} = nothing,
-        upper::Union{Real, Nothing} = nothing,
+        lower::Union{Real, AbstractVector{<:Real}, Nothing} = nothing,
+        upper::Union{Real, AbstractVector{<:Real}, Nothing} = nothing,
         interval::Union{Real, Nothing} = nothing,
         method = nothing, solver = nothing
     )
     # Start with primary censoring (always applied)
-    result = primary_censored(
+    pc = primary_censored(
         dist, primary_event; method = method, solver = solver
     )
+    return _truncate_and_censor(pc, lower, upper, interval)
+end
+
+# Per-record bounds: one law per record, sharing the primary-censored law.
+function _truncate_and_censor(pc, lower, upper, interval)
+    n = _record_count(lower, upper)
+    laws = map(1:n) do i
+        _truncate_and_censor(
+            pc, _record_bound(lower, i), _record_bound(upper, i), interval
+        )
+    end
+    return product_distribution(laws)
+end
+
+function _truncate_and_censor(
+        pc, lower::Union{Real, Nothing}, upper::Union{Real, Nothing}, interval
+    )
+    result = pc
 
     # Apply truncation if specified
     if !isnothing(lower) || !isnothing(upper)
@@ -99,4 +132,19 @@ function double_interval_censored(
     end
 
     return result
+end
+
+_record_bound(b::AbstractVector, i) = b[i]
+_record_bound(b, i) = b
+
+_record_count(lower::AbstractVector, ::Union{Real, Nothing}) = length(lower)
+_record_count(::Union{Real, Nothing}, upper::AbstractVector) = length(upper)
+function _record_count(lower::AbstractVector, upper::AbstractVector)
+    length(lower) == length(upper) || throw(
+        DimensionMismatch(
+            "per-record `lower` and `upper` must have the same length; got " *
+                "$(length(lower)) and $(length(upper))"
+        )
+    )
+    return length(lower)
 end

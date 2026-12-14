@@ -926,6 +926,19 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         fill(2.0, n_hd), (Constant(obs_hd),)
     )
 
+    # Per-record right-truncation bounds (#963): one law per record, scored
+    # against its own bound.
+    _push!(
+        "DoubleIntervalCensored Gamma per-record upper",
+        (θ, obs) -> logpdf(
+            double_interval_censored(
+                Gamma(θ[1], θ[2]); upper = [12.0, 9.0, 10.0], interval = 1.0
+            ),
+            obs
+        ),
+        [2.0, 2.0], (Constant([4.0, 6.0, 3.0]),)
+    )
+
     # Interop with ModifiedDistributions laws and ConvolvedDistributions
     # chains as the inner delay. `gate` and `thin` are defective (mass < 1),
     # so these exercise the forwarded `occurrence_probability` at the top of
