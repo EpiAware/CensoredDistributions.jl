@@ -61,6 +61,7 @@ using EpiAwareADTools: cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_saf
 using ConvolvedDistributions: ConvolvedDistributions, Convolved,
     AbstractSolverMethod, AnalyticalSolver, NumericSolver, GaussLegendre,
     quantile_by_optimization, cdf_bracket_quantile
+using ConvolvedDistributions: _GL
 import ConvolvedDistributions: get_dist
 
 # Loaded so ConvolvedDistributions' Optimization extension, which supplies

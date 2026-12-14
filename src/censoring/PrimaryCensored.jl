@@ -82,7 +82,15 @@ end
 # Gauss-Legendre rule per panel of ConvolvedDistributions' quantile-panelled
 # quadrature. It halves the cost of ConvolvedDistributions' 64-node default
 # and keeps the error below 1e-7 on heavy-tailed delays.
-const _PRIMARY_CENSORED_SOLVER = GaussLegendre(; n = 8)
+#
+# The nodes and weights are stored as tuples. A global constant `Vector` held
+# in a law built from AD parameters is constant memory inside an active
+# value, which Enzyme rejects (runtime-activity error) once such laws are
+# collected into a vector. Remove this once ConvolvedDistributions stores
+# isbits rules itself.
+const _PRIMARY_CENSORED_SOLVER = let rule = GaussLegendre(; n = 8).rule
+    GaussLegendre(8, _GL(Tuple(rule.nodes), Tuple(rule.weights)))
+end
 
 # ConvolvedDistributions' default payload, which `AnalyticalSolver()` and
 # `NumericSolver()` carry; primary censoring swaps it for its own default.

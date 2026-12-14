@@ -121,24 +121,17 @@ backend `name` from [`working_backends`](@ref).
 
 """
 function backend_broken_scenarios()
-    # Enzyme (both modes) hits `EnzymeNoTypeError` on the batched multivariate
-    # `PrimaryConditional(dists, ps)` path (type analysis through the
-    # vector-of-dists construction); the value is correct and the other backends
-    # differentiate it. The per-record and single-dist batched paths are clean.
-    enzyme_broken = Set(
-        [
-            "PrimaryConditional batched double_interval_censored " *
-                "LogNormal",
-        ]
-    )
+    # No per-backend gaps. The batched `PrimaryConditional(dists, ps)` path
+    # previously failed on Enzyme (constant quadrature nodes and observations
+    # stored inside active values); it now differentiates on every backend.
     return Dict{String, Set{String}}(
         "ForwardDiff" => Set{String}(),
         "ReverseDiff (tape)" => Set{String}(),
         "ReverseDiff (compiled)" => Set{String}(),
         "Mooncake reverse" => Set{String}(),
         "Mooncake forward" => Set{String}(),
-        "Enzyme reverse" => enzyme_broken,
-        "Enzyme forward" => enzyme_broken
+        "Enzyme reverse" => Set{String}(),
+        "Enzyme forward" => Set{String}()
     )
 end
 
