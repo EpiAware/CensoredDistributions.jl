@@ -159,8 +159,8 @@ function _find_interval_index(x::Real, intervals::AbstractVector)
     end
 end
 
-# Find the appropriate boundary for quantile purposes (left boundary of
-# containing interval)
+# The left boundary of the interval containing `x`, clamped to the first and
+# last boundaries outside them.
 function _find_interval_boundary(x::Real, intervals::AbstractVector)
     idx = _find_interval_index(x, intervals)
     if idx == 0
@@ -517,51 +517,41 @@ distribution.
 See also: [`quantile`](@ref)
 "
 function Base.rand(rng::AbstractRNG, d::IntervalCensored)
-    # Sample once from the underlying distribution
-    x = rand(rng, get_dist(d))
+    return _censor_value(d, rand(rng, get_dist(d)))
+end
 
-    if is_regular_intervals(d)
-        # Discretise to regular intervals
-        return _floor_to_interval(x, interval_width(d))
-    else
-        # Find which arbitrary interval contains x
-        idx = _find_interval_index(x, d.boundaries)
-        if idx == 0 || idx >= length(d.boundaries)
-            # Outside intervals - this shouldn't happen if dist is properly
-            # bounded
-            # Return closest boundary
-            return idx == 0 ? d.boundaries[1] : d.boundaries[end]
-        else
-            return d.boundaries[idx]
-        end
-    end
+# Map a continuous value onto the censored support: the start of the regular
+# interval containing it, or the lower boundary of the arbitrary interval
+# containing it (the nearest end boundary when it falls outside them all).
+function _censor_value(d::IntervalCensored, x::Real)
+    is_regular_intervals(d) && return _floor_to_interval(x, interval_width(d))
+    return _find_interval_boundary(x, d.boundaries)
 end
 
 #### Quantile function
 
 @doc "
 
-Compute the quantile using numerical optimization.
+Compute the quantile by inverting the step CDF.
 
-The returned quantile respects the interval structure:
-- For regular intervals: quantiles are multiples of the interval width
-- For arbitrary intervals: quantiles correspond to interval boundary values
+The continuous quantile of the underlying distribution is mapped onto the
+interval structure in the same way as `rand`, so quantiles and random draws
+agree in distribution:
+- For regular intervals: the start of the interval containing the continuous
+  quantile, a multiple of the interval width.
+- For arbitrary intervals: the lower boundary of the interval containing it.
+
+`p = 0` and `p = 1` return `minimum(d)` and `maximum(d)`.
 
 See also: [`cdf`](@ref)
 "
 function quantile(d::IntervalCensored, p::Real)
-    # Snap the continuous solve onto the interval structure.
-    postprocess = function (q)
-        return if is_regular_intervals(d)
-            _floor_to_interval(q, interval_width(d))
-        else
-            _find_interval_boundary(q, d.boundaries)
-        end
-    end
-    # Seed from the underlying quantile; a `p` outside [0, 1] or NaN falls
-    # through to `quantile_by_optimization`'s own validation.
-    guess = 0 <= p <= 1 ? _initial_quantile(get_dist(d), p) : float(p)
-    return quantile_by_optimization(d, p, [guess]; postprocess = postprocess)
+    0 <= p <= 1 || throw(ArgumentError("quantile requires p in [0, 1]; got $(p)"))
+    p == 0 && return minimum(d)
+    p == 1 && return maximum(d)
+    # Invert the step CDF: the continuous quantile mapped onto its interval
+    # exactly as `rand` maps a draw, so quantiles and draws agree in law.
+    return _censor_value(d, _initial_quantile(get_dist(d), p))
 end
 
 # Sampler method for efficient sampling
