@@ -85,8 +85,8 @@ end
 const _PRIMARY_CENSORED_SOLVER = GaussLegendre(; n = 8)
 
 # ConvolvedDistributions' default payload, which `AnalyticalSolver()` and
-# `NumericSolver()` carry; primary censoring swaps it for its own default.
-_is_default_payload(solver) = solver isa GaussLegendre && solver.n == 64
+# `NumericSolver()` carry, is swapped for this package's default
+# (`is_default_payload`); an explicit `GaussLegendre(; n = 64)` is respected.
 _with_default_payload(m::AnalyticalSolver) = AnalyticalSolver(_PRIMARY_CENSORED_SOLVER)
 _with_default_payload(m::NumericSolver) = NumericSolver(_PRIMARY_CENSORED_SOLVER)
 
@@ -95,7 +95,7 @@ _with_default_payload(m::NumericSolver) = NumericSolver(_PRIMARY_CENSORED_SOLVER
 # 8-node default instead.
 _resolve_method(::Nothing) = AnalyticalSolver(_PRIMARY_CENSORED_SOLVER)
 function _resolve_method(method::AbstractSolverMethod)
-    return hasproperty(method, :solver) && _is_default_payload(method.solver) ?
+    return hasproperty(method, :solver) && is_default_payload(method.solver) ?
         _with_default_payload(method) : method
 end
 function _resolve_method(method)
