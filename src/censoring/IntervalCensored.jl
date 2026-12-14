@@ -140,10 +140,13 @@ interval_width(d::IntervalCensored{D, <:Real}) where {D} = d.boundaries
 
 @doc raw"""
 
-The interval boundaries of `d`.
+The support of an interval-censored law with arbitrary boundaries: the
+boundaries themselves.
 
-Returns the interval width for regular intervals and the boundary vector for
-arbitrary intervals, exactly as passed to [`interval_censored`](@ref).
+Each interval's mass sits on its start, and the mass below the first and above
+the last boundary sits on those boundaries, so the atoms are exactly the
+boundary vector passed to [`interval_censored`](@ref). For regular intervals
+use [`interval_width`](@ref).
 
 # Examples
 ```jldoctest
@@ -151,7 +154,7 @@ julia> using CensoredDistributions, Distributions
 
 julia> d = interval_censored(Normal(40, 20), [0, 18, 65, 100]);
 
-julia> CensoredDistributions.boundaries(d)
+julia> support(d)
 4-element Vector{Int64}:
    0
   18
@@ -159,10 +162,6 @@ julia> CensoredDistributions.boundaries(d)
  100
 ```
 """
-boundaries(d::IntervalCensored) = d.boundaries
-
-# With arbitrary boundaries the law's atoms are exactly the boundaries: the
-# interval starts, with the tails on the first and last boundaries.
 Distributions.support(d::IntervalCensored{D, <:AbstractVector}) where {D} = d.boundaries
 
 # Floor value to interval

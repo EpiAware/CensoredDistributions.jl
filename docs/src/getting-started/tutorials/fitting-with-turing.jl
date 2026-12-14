@@ -169,9 +169,7 @@ its primary window, secondary interval and observation time:
 @model function censored_delays(pwindows, swindows, obs_times)
     dist ~ to_submodel(latent_delay_dist())
     return map(pwindows, obs_times, swindows) do pw, D, sw
-        double_interval_censored(
-            dist; primary_event = Uniform(0, pw), upper = D, interval = sw
-        )
+        double_interval_censored(dist, Uniform(0, pw); upper = D, interval = sw)
     end
 end
 

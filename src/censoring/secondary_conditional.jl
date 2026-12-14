@@ -280,9 +280,9 @@ _bound_or(x, _) = x
 # Score a vector of observed times `ys` against a single latent distribution,
 # each with its own primary in `ps`, and sum the per-record log densities in one
 # vectorised pass (one AD tape) so a model can add a single
-# `logpdf(latent(d), ys; primary = ps)` term instead of a per-record loop.
+# `logpdf(PrimaryConditional(d, ps), ys)` term instead of a per-record loop.
 # Dispatched on the wrapped distribution, mirroring `_conditional`. The public
-# entry is `logpdf(d::Latent, ys; primary)` in `Latent.jl`.
+# entry is `logpdf(PrimaryConditional(d, ps), ys)` in `latent_observations.jl`.
 
 # Bare primary-censored distribution: the secondary is the continuous delay
 # shifted by the primary, so the summed score is `sum(logpdf(delay, y - p))`.

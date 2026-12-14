@@ -185,7 +185,7 @@ end
 
         pcens_dists = map(pwindows, obs_times, swindows) do pw, D, sw
             pe = Uniform(0, pw)
-            double_interval_censored(dist; primary_event = pe, upper = D, interval = sw)
+            double_interval_censored(dist, pe; upper = D, interval = sw)
         end
 
         obs ~ weight(pcens_dists)
@@ -271,7 +271,7 @@ end
 
         pcens_dists = map(pwindows, obs_times, swindows) do pw, D, sw
             pe = Uniform(0, pw)
-            double_interval_censored(dist; primary_event = pe, upper = D, interval = sw)
+            double_interval_censored(dist, pe; upper = D, interval = sw)
         end
 
         obs ~ weight(pcens_dists)
@@ -334,7 +334,7 @@ end
     # Construct distribution as used in Turing models
     primary_event = Uniform(0, pwindow)
     dist = double_interval_censored(
-        delay_dist; primary_event = primary_event, upper = obs_time, interval = swindow
+        delay_dist, primary_event; upper = obs_time, interval = swindow
     )
 
     # Test at a specific observation value

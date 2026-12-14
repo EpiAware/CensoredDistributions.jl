@@ -50,20 +50,18 @@ censored_dist = primary_censored(delay_dist, primary_dist)
 
 **A:** Loading [ComposableRecurrences.jl](https://github.com/EpiAware/ComposableRecurrences.jl) 0.2.1 or later alongside CensoredDistributions activates an extension that lets you pass a regular-grid interval-censored delay straight to `Convolution` (or `Recurrence`), which reads the delay's discretised mass function via `delay_masses` and convolves it with a series sampled on the same grid (e.g. infections to expected observations).
 The grid width defaults to `1`; pass `width = w` to match the `interval` you chose when building the delay.
-Use `double_interval_censored(dist; interval = w)` for the interval-binned discretisation of a continuous delay.
+Use `double_interval_censored(dist, primary_event; interval = w)` for the interval-binned discretisation of a continuous delay.
 
 ```julia
 using CensoredDistributions, ComposableRecurrences, Distributions
 
 # Daily grid (interval = 1): series is one value per day.
-delay = double_interval_censored(LogNormal(1.5, 0.75); interval = 1)
+delay = double_interval_censored(LogNormal(1.5, 0.75), Uniform(0, 1); interval = 1)
 infections = [0.0, 1.0, 3.0, 6.0, 8.0, 5.0, 2.0]
 expected_counts = Convolution(delay; lags = 7)(infections)
 
 # Weekly grid (interval = 7): pass width = 7 to match the delay interval.
-weekly_delay = double_interval_censored(
-    LogNormal(2.5, 0.75); primary_event = Uniform(0, 7), interval = 7
-)
+weekly_delay = double_interval_censored(LogNormal(2.5, 0.75), Uniform(0, 7); interval = 7)
 weekly_expected = Convolution(weekly_delay; lags = 7, width = 7)(infections)
 ```
 

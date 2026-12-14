@@ -510,6 +510,7 @@ end
 end
 
 @testitem "Test vectorised PDF methods - performance benchmark" begin
+    using ConvolvedDistributions: NumericSolver
     using Distributions
     using BenchmarkTools
 
@@ -784,9 +785,7 @@ end
 @testitem "IntervalCensored quantile inverts the step CDF without bias (#952)" begin
     using Distributions, Statistics
 
-    d = double_interval_censored(
-        LogNormal(-0.1, 0.8); primary_event = Uniform(0.0, 1.0), interval = 1.0
-    )
+    d = double_interval_censored(LogNormal(-0.1, 0.8), Uniform(0.0, 1.0); interval = 1.0)
     # The step CDF jumps from cdf(d, 0) to cdf(d, 1) at the bin starting at 1;
     # a p in the upper half of that range still belongs to bin 1.
     p_hi = cdf(d, 0.0) + 0.9 * (cdf(d, 1.0) - cdf(d, 0.0))

@@ -45,16 +45,11 @@
 
     # Test DoubleIntervalCensored distributions
     dic_distributions = [
-        double_interval_censored(Gamma(2, 1); primary_event = Uniform(0, 1)),
+        double_interval_censored(Gamma(2, 1), Uniform(0, 1)),
+        double_interval_censored(LogNormal(1, 0.5), Uniform(0, 1); upper = 10),
+        double_interval_censored(Exponential(1), Uniform(0, 1); interval = 0.5),
         double_interval_censored(
-            LogNormal(1, 0.5); primary_event = Uniform(0, 1), upper = 10
-        ),
-        double_interval_censored(
-            Exponential(1); primary_event = Uniform(0, 1), interval = 0.5
-        ),
-        double_interval_censored(
-            Weibull(2, 1); primary_event = Uniform(0, 0.5),
-            lower = 1.0, upper = 8.0, interval = 0.25
+            Weibull(2, 1), Uniform(0, 0.5); lower = 1.0, upper = 8.0, interval = 0.25
         ),
     ]
 
@@ -209,8 +204,8 @@ end
             truncated(Exponential(1), 1.0e-15, 1.0e15), [1.0e-15, 1.0e-10, 1.0e10, 1.0e15]
         ),
         double_interval_censored(
-            Gamma(0.5, 2.0e7); primary_event = Uniform(0, 1.0e6),
-            lower = 1.0e7, upper = 1.0e9, interval = 1.0e5
+            Gamma(0.5, 2.0e7), Uniform(0, 1.0e6); lower = 1.0e7, upper = 1.0e9,
+            interval = 1.0e5
         ),
     ]
 
@@ -288,9 +283,7 @@ end
     test_distributions = [
         interval_censored(Normal(0, 1), 0.5),
         primary_censored(Gamma(2, 1), Uniform(0, 1)),
-        double_interval_censored(
-            Exponential(1); primary_event = Uniform(0, 1), interval = 0.25
-        ),
+        double_interval_censored(Exponential(1), Uniform(0, 1); interval = 0.25),
     ]
 
     for (i, d) in enumerate(test_distributions)
@@ -335,12 +328,16 @@ end
                     @test logcdf(d, minimum(d) - 1.0e-10) == -Inf
                     @test logcdf(d, minimum(d)) ≈ logpdf(d, minimum(d))
                 else
-                    @test logcdf(d, minimum(d)) ≈ logcdf(d, minimum(d) - 1.0e-10) rtol = 1.0e-6
+                    @test logcdf(
+                        d, minimum(d)
+                    ) ≈ logcdf(d, minimum(d) - 1.0e-10) rtol = 1.0e-6
                 end
             end
 
             if isfinite(maximum(d))
-                @test logccdf(d, maximum(d)) ≈ logccdf(d, maximum(d) + 1.0e-10) rtol = 1.0e-6
+                @test logccdf(
+                    d, maximum(d)
+                ) ≈ logccdf(d, maximum(d) + 1.0e-10) rtol = 1.0e-6
             end
         end
     end
@@ -371,7 +368,7 @@ end
     base_distributions = [
         primary_censored(Gamma(2, 1), Uniform(0, 1)),
         interval_censored(Normal(0, 1), 0.5),
-        double_interval_censored(LogNormal(1, 0.5); primary_event = Uniform(0, 1)),
+        double_interval_censored(LogNormal(1, 0.5), Uniform(0, 1)),
     ]
 
     for (i, base_d) in enumerate(base_distributions)

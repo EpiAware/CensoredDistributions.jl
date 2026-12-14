@@ -1,3 +1,26 @@
+@doc raw"""
+CensoredDistributions: censored and truncated delay distributions for
+epidemiological data.
+
+Builds the observed-delay distribution from a delay distribution by primary
+event censoring ([`primary_censored`](@ref)), secondary interval censoring
+([`interval_censored`](@ref)) and right truncation, combined in
+[`double_interval_censored`](@ref). Every censored law supports the standard
+Distributions.jl methods (`pdf`, `cdf`, `logpdf`, `quantile`, `rand`) and
+automatic differentiation, so it can be fitted directly with Turing.jl or any
+DifferentiationInterface backend.
+
+# Examples
+```jldoctest
+julia> using CensoredDistributions, Distributions
+
+julia> d = double_interval_censored(
+           LogNormal(1.5, 0.75), Uniform(0, 1); upper = 10, interval = 1);
+
+julia> round(pdf(d, 3.0); digits = 4)  # mass of the day starting at 3
+0.1801
+```
+"""
 module CensoredDistributions
 
 # Non-submodule imports
@@ -38,7 +61,7 @@ using EpiAwareADTools: cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_saf
 using ConvolvedDistributions: ConvolvedDistributions, Convolved,
     AbstractSolverMethod, AnalyticalSolver, NumericSolver, GaussLegendre,
     quantile_by_optimization, cdf_bracket_quantile
-import ConvolvedDistributions: get_dist, get_dist_recursive
+import ConvolvedDistributions: get_dist
 
 # Loaded so ConvolvedDistributions' Optimization extension, which supplies
 # `quantile_by_optimization`, is always active.
@@ -46,10 +69,6 @@ import Optimization, OptimizationOptimJL
 
 # Exported censoring functions
 export primary_censored, interval_censored, double_interval_censored
-
-# Re-exported ConvolvedDistributions solver methods for selecting the
-# primary-censoring evaluation path
-export AnalyticalSolver, NumericSolver
 
 # Exported distributions
 export ExponentiallyTilted
@@ -61,7 +80,7 @@ export latent, marginal
 export PrimaryEvent, PrimaryConditional
 
 # Exported utilities
-export get_dist, get_dist_recursive, indicate_censoring
+export get_dist, indicate_censoring
 
 include("docstrings.jl")
 
@@ -105,8 +124,7 @@ include("public.jl")
         for d in delays
             for method in (AnalyticalSolver(), NumericSolver())
                 dic = double_interval_censored(
-                    d; primary_event = primary, upper = 10.0,
-                    interval = 1.0, method = method
+                    d, primary; upper = 10.0, interval = 1.0, method = method
                 )
                 cdf(dic, x)
                 logcdf(dic, x)

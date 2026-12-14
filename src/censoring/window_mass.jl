@@ -16,18 +16,10 @@ probability minus the CDF at `lower`, the probability the event is observed at
 or after `lower`. This is not `logccdf(d, lower)`, which also counts the mass
 of events that never occur.
 
-The second method builds the primary-censored law from `dist` and
-`primary_event` (with the same `method` and `solver` keywords as
-[`primary_censored`](@ref)); build it once with the first method's `d` to reuse
-it across many windows.
-
 # Arguments
-- `d`: a primary-censored law, from [`primary_censored`](@ref).
-- `dist`, `primary_event`: the delay and primary event to build one from.
+- `d`: a primary-censored law, from [`primary_censored`](@ref); build it once
+  and reuse it across many windows.
 - `lower`, `upper`: the window `[lower, upper)`; `upper` may be `Inf`.
-
-# Keyword Arguments
-- `method`, `solver`: passed to [`primary_censored`](@ref) by the second method.
 
 # Examples
 ```jldoctest
@@ -72,14 +64,6 @@ function censored_logmass(d::PrimaryCensored, lower::Real, upper::Real)
         return logsubexp(logccdf(d, lower), logccdf(d, upper))
     end
     return logsubexp(logcdf(d, upper), lcdf_lower)
-end
-
-function censored_logmass(
-        dist, primary_event, lower::Real, upper::Real;
-        method = nothing, solver = nothing
-    )
-    d = primary_censored(dist, primary_event; method = method, solver = solver)
-    return censored_logmass(d, lower, upper)
 end
 
 # --- Re-supporting a primary event on a record's window ---------------------

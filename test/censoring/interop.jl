@@ -48,7 +48,7 @@ end
         occ = occurrence_probability(m)
         ic = interval_censored(m, 1.0)
         @test sum(pdf.(ic, 0.0:1.0:400.0)) ≈ occ atol = 1.0e-6
-        dic = double_interval_censored(m; interval = 1)
+        dic = double_interval_censored(m, Uniform(0, 1); interval = 1)
         @test sum(pdf.(dic, 0.0:1.0:400.0)) ≈ occ atol = 1.0e-6
         # Each interval's mass is the difference of the window-averaged cdf.
         for k in (1.0, 3.0, 5.0)
@@ -61,7 +61,7 @@ end
     InteropHelpers,
 ] begin
     for (name, m) in MODIFIED_LAWS
-        dic = double_interval_censored(m; upper = 10, interval = 1)
+        dic = double_interval_censored(m, Uniform(0, 1); upper = 10, interval = 1)
         masses = pdf.(dic, 0.0:1.0:9.0)
         @test sum(masses) ≈ 1.0 atol = 1.0e-10
         # Truncation rescales by the censored mass below the bound.
@@ -76,9 +76,9 @@ end
 ] begin
     # `weight` scales the likelihood and `thin` the forward count; neither
     # changes the delay law, so the censored law is the base law's.
-    ref = double_interval_censored(BASE; upper = 10, interval = 1)
+    ref = double_interval_censored(BASE, Uniform(0, 1); upper = 10, interval = 1)
     for m in (weight(BASE, 2.0), thin(BASE, 0.7))
-        dic = double_interval_censored(m; upper = 10, interval = 1)
+        dic = double_interval_censored(m, Uniform(0, 1); upper = 10, interval = 1)
         @test pdf.(dic, 0.0:1.0:9.0) ≈ pdf.(ref, 0.0:1.0:9.0) atol = 1.0e-12
     end
 end
@@ -91,7 +91,7 @@ end
     for x in (1.0, 3.0, 5.0, 9.0)
         @test cdf(pc, x) ≈ window_cdf(od, x) atol = 1.0e-6
     end
-    dic = double_interval_censored(od; upper = 15, interval = 1)
+    dic = double_interval_censored(od, Uniform(0, 1); upper = 15, interval = 1)
     @test sum(pdf.(dic, 0.0:1.0:14.0)) ≈ 1.0 atol = 1.0e-10
     @test isinteger(quantile(dic, 0.5))
     @test 0 <= rand(dic) < 15
@@ -103,8 +103,20 @@ end
     )
     occ = occurrence_probability(od_def)
     @test occ < 1
-    @test sum(pdf.(double_interval_censored(od_def; interval = 1), 0.0:1.0:400.0)) ≈ occ atol = 1.0e-6
-    @test sum(pdf.(double_interval_censored(od_def; upper = 20, interval = 1), 0.0:1.0:19.0)) ≈ 1.0 atol = 1.0e-10
+    @test sum(
+        pdf.(
+            double_interval_censored(
+                od_def, Uniform(0, 1); interval = 1
+            ), 0.0:1.0:400.0
+        )
+    ) ≈ occ atol = 1.0e-6
+    @test sum(
+        pdf.(
+            double_interval_censored(
+                od_def, Uniform(0, 1); upper = 20, interval = 1
+            ), 0.0:1.0:19.0
+        )
+    ) ≈ 1.0 atol = 1.0e-10
 end
 
 @testitem "IntervalCensored is a discrete law with an inclusive CDF" setup = [
@@ -152,9 +164,17 @@ end
     @test occ < 1
     @test occurrence_probability(primary_censored(g, Uniform(0.0, 1.0))) ≈ occ
     @test occurrence_probability(interval_censored(g, 1.0)) ≈ occ
-    @test occurrence_probability(double_interval_censored(g; interval = 1)) ≈ occ
+    @test occurrence_probability(
+        double_interval_censored(
+            g, Uniform(0, 1); interval = 1
+        )
+    ) ≈ occ
     # Truncation normalises, so the truncated law is proper.
-    @test occurrence_probability(double_interval_censored(g; upper = 10, interval = 1)) == 1
+    @test occurrence_probability(
+        double_interval_censored(
+            g, Uniform(0, 1); upper = 10, interval = 1
+        )
+    ) == 1
     @test occurrence_probability(primary_censored(BASE, Uniform(0.0, 1.0))) == 1
 end
 
@@ -167,14 +187,14 @@ end
     for d in (
             primary_censored(g, Uniform(0.0, 1.0)),
             interval_censored(g, 1.0),
-            double_interval_censored(g; interval = 1),
+            double_interval_censored(g, Uniform(0, 1); interval = 1),
         )
         draws = rand(Xoshiro(1), d, 20_000)
         @test eltype(draws) == Union{Missing, Float64}
         @test count(ismissing, draws) / 20_000 ≈ 1 - occ atol = 0.02
     end
     # Truncation to a finite window never draws `missing`.
-    dt = double_interval_censored(g; upper = 10, interval = 1)
+    dt = double_interval_censored(g, Uniform(0, 1); upper = 10, interval = 1)
     @test all(x -> !ismissing(x) && 0 <= x < 10, rand(Xoshiro(2), dt, 1000))
     # A proper delay keeps a concrete Float64 batch.
     @test rand(Xoshiro(3), interval_censored(BASE, 1.0), 5) isa Vector{Float64}
@@ -189,7 +209,11 @@ end
     b = [0.0, 2.0, 5.0, 8.0]
     ic = interval_censored(d, b)
     atoms = pdf.(ic, b)
-    @test atoms ≈ [cdf(d, 2.0), cdf(d, 5.0) - cdf(d, 2.0), cdf(d, 8.0) - cdf(d, 5.0), ccdf(d, 8.0)]
+    @test atoms ≈ [
+        cdf(
+            d, 2.0
+        ), cdf(d, 5.0) - cdf(d, 2.0), cdf(d, 8.0) - cdf(d, 5.0), ccdf(d, 8.0),
+    ]
     @test sum(atoms) ≈ 1.0
     @test pdf(ic, b) ≈ atoms
     @test cdf.(ic, b) ≈ cumsum(atoms)
@@ -223,12 +247,6 @@ end
     # difference keeps it.
     @test isfinite(censored_logmass(d, 60.0, 61.0))
     @test censored_logmass(d, 60.0, 61.0) ≈ log(ccdf(d, 60.0) - ccdf(d, 61.0)) rtol = 1.0e-6
-    # The convenience method builds the censored law.
-    @test censored_logmass(Gamma(2.0, 1.5), Uniform(0.0, 1.0), 1.0, 3.0) ≈
-        censored_logmass(d, 1.0, 3.0)
-    @test censored_logmass(
-        Gamma(2.0, 1.5), Uniform(0.0, 1.0), 1.0, 3.0; method = NumericSolver()
-    ) ≈ censored_logmass(d, 1.0, 3.0) rtol = 1.0e-6
 
     # A defective delay: an open upper end is the occurrence probability less
     # the cdf, not the survival function (which counts never-occurring mass).
@@ -261,7 +279,6 @@ end
     ic = interval_censored(Normal(4, 2), b)
     @test support(ic) == b
     @test sum(pdf.(ic, support(ic))) ≈ 1.0
-    @test CensoredDistributions.boundaries(ic) == b
     ic_reg = interval_censored(Normal(4, 2), 0.5)
     @test CensoredDistributions.interval_width(ic_reg) == 0.5
     @test CensoredDistributions.is_regular_intervals(ic_reg)

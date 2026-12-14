@@ -40,6 +40,7 @@ end
 end
 
 @testitem "PrimaryCensored matches the legacy numeric path" setup = [PrimaryCensoredParity] begin
+    using ConvolvedDistributions: NumericSolver
     for delay in PARITY_DELAYS, pe in PARITY_WINDOWS
         new = primary_censored(delay, pe; method = NumericSolver())
         old = Legacy.primary_censored(delay, pe; method = Legacy.NumericSolver())
@@ -89,7 +90,7 @@ end
 
 @testitem "double_interval_censored matches the legacy pipeline" setup = [PrimaryCensoredParity] begin
     for delay in PARITY_DELAYS
-        new = double_interval_censored(delay; upper = 15.0, interval = 1.0)
+        new = double_interval_censored(delay, Uniform(0, 1); upper = 15.0, interval = 1.0)
         old_pc = Legacy.primary_censored(delay, Uniform(0.0, 1.0))
         old = interval_censored(truncated(old_pc; upper = 15.0), 1.0)
         for x in 0.0:1.0:14.0

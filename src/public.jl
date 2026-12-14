@@ -6,7 +6,7 @@ public IntervalCensored
 
 # Accessors for the censoring wrappers, so extensions in other packages use
 # only public API.
-public interval_width, is_regular_intervals, boundaries
+public interval_width, is_regular_intervals
 public get_primary_event, solver_method
 
 # Window mass of a primary-censored law, and per-record primary windows.
@@ -23,7 +23,3 @@ public Latent
 
 # The primary-censored family supertype (public but not exported).
 public AbstractPrimaryCensored
-
-# Solver method supertype, re-exposed from ConvolvedDistributions.
-# `AnalyticalSolver` and `NumericSolver` are exported in the main module.
-public AbstractSolverMethod

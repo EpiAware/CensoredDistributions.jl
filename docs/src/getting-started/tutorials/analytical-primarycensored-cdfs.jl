@@ -45,6 +45,7 @@ md"""
 """
 
 using CensoredDistributions
+using ConvolvedDistributions: NumericSolver
 using Distributions
 using BenchmarkTools
 using CairoMakie
@@ -490,8 +491,7 @@ pc_default = primary_censored(gamma_delay, truncated_primary)
 
 ## Custom solver (HCubatureJL from Integrals.jl)
 pc_custom = primary_censored(
-    gamma_delay, truncated_primary;
-    solver = HCubatureJL()
+    gamma_delay, truncated_primary; method = AnalyticalSolver(HCubatureJL())
 )
 
 solver_info = (

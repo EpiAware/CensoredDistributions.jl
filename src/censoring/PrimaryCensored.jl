@@ -11,36 +11,32 @@ the sum of the primary event time and the delay.
 
 The distribution wraps `ConvolvedDistributions.Convolved((primary_event, dist))`
 and every evaluation delegates to it.
-The `method` selects the evaluation path:
-- [`AnalyticalSolver`](@ref) (the default): closed forms where
+The `method` keyword selects the evaluation path and carries the quadrature
+payload, exactly as in ConvolvedDistributions (import the solver types from
+there):
+- `AnalyticalSolver(payload)` (the default): closed forms where
   ConvolvedDistributions has one for the pair (for a `Uniform` primary event
   these include Gamma, LogNormal, Weibull, Exponential, Normal, Beta, Erlang,
   Chisq, Pareto and InverseGamma delays), falling back to quadrature
   otherwise.
-- [`NumericSolver`](@ref): always uses quadrature, which may be useful for
+- `NumericSolver(payload)`: always uses quadrature, which may be useful for
   certain AD backends or when debugging.
 
-Both take the quadrature payload used on the numeric path, e.g.
-`NumericSolver(QuadGKJL())` with Integrals.jl loaded.
+The default payload is `GaussLegendre(; n = 8)`, eight nodes per panel of
+ConvolvedDistributions' quantile-panelled quadrature, which keeps the error
+below 1e-7 on heavy-tailed delays at half the cost of a 64-node rule. Pass
+another `GaussLegendre(; n)`, or e.g. `QuadGKJL()` with Integrals.jl loaded,
+for more nodes or adaptive accuracy, as in
+`method = NumericSolver(GaussLegendre(; n = 16))`. `AnalyticalSolver()` and
+`NumericSolver()` with no payload use the 8-node default.
 
 # Arguments
 - `dist`: The delay distribution from primary event to observation
 - `primary_event`: The distribution of primary event times within the window
 
 # Keyword Arguments
-- `method`: The solver method, an [`AnalyticalSolver`](@ref) or
-  [`NumericSolver`](@ref). Defaults to `AnalyticalSolver(solver)`.
-  `AnalyticalSolver()` and `NumericSolver()` use this package's default
-  quadrature payload (below).
-- `solver`: Quadrature payload for the default `AnalyticalSolver`, used when
-  `method` is not given. Defaults to `GaussLegendre(; n = 8)`, eight nodes per
-  panel of ConvolvedDistributions' quantile-panelled quadrature, which keeps
-  the error below 1e-7 on heavy-tailed delays at half the cost of a 64-node
-  rule. Pass another `GaussLegendre(; n)` or e.g. `QuadGKJL()` (with
-  Integrals.jl loaded) for more nodes or adaptive accuracy. A 64-node
-  `GaussLegendre` given through `method` is read as the default and replaced
-  by the 8-node rule; pass it through `solver` to keep it. Give either
-  `method` or `solver`, not both.
+- `method`: The solver method and its quadrature payload (see above). Defaults
+  to `AnalyticalSolver(GaussLegendre(; n = 8))`.
 
 This is useful for modeling:
 - Infection-to-symptom onset times when infection time is uncertain
@@ -66,6 +62,8 @@ julia> round(cdf(d, 5.0); digits = 4)  # probability by 5 days
 julia> round(quantile(d, 0.5); digits = 4)  # median
 4.9909
 
+julia> using ConvolvedDistributions: NumericSolver
+
 julia> d_numeric = primary_censored(incubation, infection_window;
                                     method = NumericSolver());  # force quadrature
 
@@ -76,10 +74,8 @@ julia> round(cdf(d_numeric, 5.0); digits = 4)
 # See also
 - [`PrimaryCensored`](@ref): The returned type
 """
-function primary_censored(
-        dist, primary_event; method = nothing, solver = nothing
-    )
-    return PrimaryCensored(dist, primary_event, _resolve_method(method, solver))
+function primary_censored(dist, primary_event; method = nothing)
+    return PrimaryCensored(dist, primary_event, _resolve_method(method))
 end
 
 # The default quadrature payload for primary censoring: an 8-node
@@ -94,65 +90,20 @@ _is_default_payload(solver) = solver isa GaussLegendre && solver.n == 64
 _with_default_payload(m::AnalyticalSolver) = AnalyticalSolver(_PRIMARY_CENSORED_SOLVER)
 _with_default_payload(m::NumericSolver) = NumericSolver(_PRIMARY_CENSORED_SOLVER)
 
-# Dispatch on the argument types so the solver type is inferred.
-_resolve_method(::Nothing, ::Nothing) = AnalyticalSolver(_PRIMARY_CENSORED_SOLVER)
-_resolve_method(::Nothing, solver) = AnalyticalSolver(solver)
-function _resolve_method(method::AbstractSolverMethod, ::Nothing)
+# Dispatch on the argument type so the solver type is inferred. A method with
+# ConvolvedDistributions' own 64-node default payload takes this package's
+# 8-node default instead.
+_resolve_method(::Nothing) = AnalyticalSolver(_PRIMARY_CENSORED_SOLVER)
+function _resolve_method(method::AbstractSolverMethod)
     return hasproperty(method, :solver) && _is_default_payload(method.solver) ?
         _with_default_payload(method) : method
 end
-function _resolve_method(method, ::Nothing)
+function _resolve_method(method)
     throw(
         ArgumentError(
-            "`method` must be an AnalyticalSolver or NumericSolver, got " *
-                repr(method)
+            "`method` must be a ConvolvedDistributions solver method (e.g. " *
+                "AnalyticalSolver or NumericSolver), got " * repr(method)
         )
-    )
-end
-function _resolve_method(method, solver)
-    throw(
-        ArgumentError(
-            "pass either `method` or `solver` to primary_censored, not both; " *
-                "give the quadrature payload to the method instead, e.g. " *
-                "`method = NumericSolver(solver)`"
-        )
-    )
-end
-
-@doc "
-
-Create a primary event censored distribution with keyword arguments.
-
-This is a convenience version of `primary_censored` that uses keyword arguments
-for consistency with `double_interval_censored`. The primary event distribution
-defaults to `Uniform(0, 1)`.
-
-# Examples
-```jldoctest
-julia> using CensoredDistributions, Distributions
-
-julia> d1 = primary_censored(LogNormal(1.5, 0.75));  # default Uniform(0, 1) primary
-
-julia> CensoredDistributions.get_primary_event(d1)
-Uniform distribution
-Parameters:
-  a = 0.0
-  b = 1.0
-
-julia> d2 = primary_censored(LogNormal(1.5, 0.75); primary_event = Uniform(0, 2));
-
-julia> CensoredDistributions.get_primary_event(d2)
-Uniform distribution
-Parameters:
-  a = 0.0
-  b = 2.0
-```
-"
-function primary_censored(
-        dist; primary_event = Uniform(0, 1), method = nothing, solver = nothing
-    )
-    return primary_censored(
-        dist, primary_event; method = method, solver = solver
     )
 end
 
@@ -215,11 +166,13 @@ params(d::PrimaryCensored) = (_params(d.dist)..., _params(d.primary_event)...)
 
 The solver method `d` uses for evaluation.
 
-Returns an [`AnalyticalSolver`](@ref) or a [`NumericSolver`](@ref).
+Returns a ConvolvedDistributions solver method, e.g. `AnalyticalSolver` or `NumericSolver`.
 
 # Examples
 ```jldoctest
 julia> using CensoredDistributions, Distributions
+
+julia> using ConvolvedDistributions: AnalyticalSolver
 
 julia> d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1));
 

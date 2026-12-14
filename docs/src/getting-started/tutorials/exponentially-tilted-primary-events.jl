@@ -291,9 +291,7 @@ Here we show the CDF.
 
 @chain scenarios_df begin
     @rtransform! :double_censored_dist = double_interval_censored(
-        true_delay;
-        primary_event = :primary_event,
-        interval = secondary_window
+        true_delay, :primary_event; interval = secondary_window
     )
 end;
 

@@ -14,6 +14,7 @@ end
 end
 
 @testitem "Default constructor (analytical solver)" begin
+    using ConvolvedDistributions: AnalyticalSolver, GaussLegendre
     using Distributions
 
     dist = Gamma(2.0, 3.0)
@@ -22,13 +23,14 @@ end
 
     @test d.dist === dist
     @test d.primary_event === primary
-    @test CensoredDistributions.solver_method(d) isa CensoredDistributions.AnalyticalSolver
+    @test CensoredDistributions.solver_method(d) isa AnalyticalSolver
     # The default numeric fallback is ConvolvedDistributions' lightweight
     # `GaussLegendre` solver (no Integrals.jl dependency).
-    @test CensoredDistributions.solver_method(d).solver isa CensoredDistributions.ConvolvedDistributions.GaussLegendre
+    @test CensoredDistributions.solver_method(d).solver isa GaussLegendre
 end
 
 @testitem "Constructor with NumericSolver method" begin
+    using ConvolvedDistributions: NumericSolver, GaussLegendre
     using Distributions
 
     dist = LogNormal(1.5, 0.75)
@@ -37,11 +39,12 @@ end
 
     @test d.dist === dist
     @test d.primary_event === primary
-    @test CensoredDistributions.solver_method(d) isa CensoredDistributions.NumericSolver
-    @test CensoredDistributions.solver_method(d).solver isa CensoredDistributions.ConvolvedDistributions.GaussLegendre
+    @test CensoredDistributions.solver_method(d) isa NumericSolver
+    @test CensoredDistributions.solver_method(d).solver isa GaussLegendre
 end
 
 @testitem "Constructor with custom Integrals.jl solver" begin
+    using ConvolvedDistributions: AnalyticalSolver
     using Distributions
     using Integrals
 
@@ -52,7 +55,7 @@ end
     custom_solver = HCubatureJL()
     d = primary_censored(dist, primary; method = AnalyticalSolver(custom_solver))
 
-    @test CensoredDistributions.solver_method(d) isa CensoredDistributions.AnalyticalSolver
+    @test CensoredDistributions.solver_method(d) isa AnalyticalSolver
     @test CensoredDistributions.solver_method(d).solver === custom_solver
 end
 
@@ -114,23 +117,18 @@ end
     @test logccdf(use_dist, 0.0) ≈ 0.0
 end
 
-@testitem "Keyword argument constructor" begin
+@testitem "primary_censored takes the primary event positionally only" begin
     using Distributions
 
     dist = LogNormal(1.5, 0.75)
     primary = Uniform(0, 2)
-
-    # Test keyword version returns correct PrimaryCensored struct
-    d_kw = primary_censored(dist; primary_event = primary)
-    @test typeof(d_kw) <: CensoredDistributions.PrimaryCensored
-    @test d_kw.dist === dist
-    @test d_kw.primary_event === primary
-
-    # Test default primary_event
-    d_default = primary_censored(dist)
-    @test typeof(d_default) <: CensoredDistributions.PrimaryCensored
-    @test d_default.dist === dist
-    @test d_default.primary_event == Uniform(0, 1)
+    d = primary_censored(dist, primary)
+    @test d isa CensoredDistributions.PrimaryCensored
+    @test d.dist === dist
+    @test d.primary_event === primary
+    # One way to give the primary event: there is no keyword form or default.
+    @test_throws MethodError primary_censored(dist)
+    @test_throws MethodError primary_censored(dist; primary_event = primary)
 end
 
 @testitem "Test logpdf extreme value handling and -Inf edge cases" begin
@@ -280,6 +278,7 @@ end
 end
 
 @testitem "ExponentiallyTilted basic integration test" begin
+    using ConvolvedDistributions: AnalyticalSolver
     using Distributions
 
     # Test that ExponentiallyTilted works as a primary event distribution
@@ -291,7 +290,7 @@ end
     @test typeof(d) <: CensoredDistributions.PrimaryCensored
     @test d.dist === delay_dist
     @test d.primary_event === primary_event
-    @test CensoredDistributions.solver_method(d) isa CensoredDistributions.AnalyticalSolver
+    @test CensoredDistributions.solver_method(d) isa AnalyticalSolver
 
     # Test basic functionality
     @test isfinite(pdf(d, 1.0))
@@ -416,6 +415,7 @@ end
 end
 
 @testitem "PrimaryCensored support includes primary_event bounds (#911)" begin
+    using ConvolvedDistributions: AnalyticalSolver, NumericSolver
     using Distributions
 
     d = primary_censored(Uniform(0.0, 1.0), Uniform(2.0, 5.0))
@@ -477,6 +477,7 @@ end
 end
 
 @testitem "PrimaryCensored moments match sum and quadrature" begin
+    using ConvolvedDistributions: NumericSolver, GaussLegendre
     using Distributions
     using Integrals
     using Random
@@ -498,7 +499,7 @@ end
     d_fin = primary_censored(
         Uniform(0.0, 1.0), Uniform(2.0, 5.0); method = NumericSolver(QuadGKJL())
     )
-    gl = CensoredDistributions.ConvolvedDistributions.GaussLegendre(; n = 64)
+    gl = GaussLegendre(; n = 64)
     lo = minimum(d_fin)
     knots = (2.0, 3.0, 5.0, 6.0)
     q_ex = lo + sum(
@@ -537,24 +538,24 @@ end
     end
 end
 
-@testitem "solver keyword sets the default AnalyticalSolver payload (#930)" begin
+@testitem "method carries the quadrature payload (#930)" begin
+    using ConvolvedDistributions: AnalyticalSolver, NumericSolver
     using Distributions
     using Integrals
 
     dist = Gamma(2.0, 1.5)
     primary = truncated(Normal(0.5, 0.3), 0.0, 1.0)
-    d = primary_censored(dist, primary; solver = QuadGKJL())
+    d = primary_censored(dist, primary; method = AnalyticalSolver(QuadGKJL()))
     @test CensoredDistributions.solver_method(d) isa AnalyticalSolver
     @test CensoredDistributions.solver_method(d).solver isa QuadGKJL
     ref = primary_censored(dist, primary; method = NumericSolver())
     @test cdf(d, 2.0) ≈ cdf(ref, 2.0) atol = 1.0e-8
 
-    dic = double_interval_censored(dist; interval = 1.0, solver = QuadGKJL())
+    dic = double_interval_censored(
+        dist, Uniform(0, 1); interval = 1.0, method = AnalyticalSolver(QuadGKJL())
+    )
     @test pdf(dic, 2.0) > 0
 
-    @test_throws ArgumentError primary_censored(
-        dist, primary; method = NumericSolver(), solver = QuadGKJL()
-    )
     @test_throws ArgumentError primary_censored(dist, primary; method = :numeric)
 end
 
@@ -573,13 +574,14 @@ end
     @test pdf(ic, 2.0f0) isa Float32
     @test logpdf(ic, 2.0f0) isa Float32
     dic = double_interval_censored(
-        Gamma(2.0f0, 1.5f0); primary_event = pe, upper = 10.0f0, interval = 1.0f0
+        Gamma(2.0f0, 1.5f0), pe; upper = 10.0f0, interval = 1.0f0
     )
     @test pdf(dic, 2.0f0) isa Float32
     @test logpdf(dic, 2.0f0) isa Float32
 end
 
 @testitem "Default numeric quadrature matches an adaptive reference" begin
+    using ConvolvedDistributions: AnalyticalSolver, NumericSolver
     using Distributions
     using QuadGK: quadgk
 
