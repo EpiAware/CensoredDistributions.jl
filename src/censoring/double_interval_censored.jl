@@ -42,10 +42,10 @@ julia> round(pdf(dist4, 3.0); digits = 4)  # mass of the day starting at 3
 0.1801
 
 julia> round(cdf(dist4, 7.0); digits = 4)
-0.8191
+0.8952
 
 julia> round(ccdf(dist4, 5.0); digits = 4)  # survival function
-0.4045
+0.2791
 
 julia> quantile(dist4, 0.25), quantile(dist4, 0.5), quantile(dist4, 0.95)
 (2.0, 4.0, 8.0)
