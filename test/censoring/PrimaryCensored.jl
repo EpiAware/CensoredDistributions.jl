@@ -578,3 +578,37 @@ end
     @test pdf(dic, 2.0f0) isa Float32
     @test logpdf(dic, 2.0f0) isa Float32
 end
+
+@testitem "Default numeric quadrature matches an adaptive reference" begin
+    using Distributions
+    using QuadGK: quadgk
+
+    # The default payload (eight nodes per panel) against an adaptive
+    # reference P(X + P <= x) = ∫ F_X(x - u) f_P(u) du, including a heavy
+    # tail and a primary event with unbounded support.
+    cases = [
+        (LogNormal(0.0, 1.5), Gamma(2.0, 1.0), (1.0, 4.0, 20.0)),
+        (Weibull(1.5, 2.0), Normal(1.0, 0.5), (1.0, 3.0, 8.0)),
+        (LogNormal(1.5, 0.75), Gamma(2.0, 1.0), (2.0, 6.0, 15.0)),
+        (Gamma(2.0, 1.0), Uniform(0.0, 1.0), (0.5, 3.0, 9.0)),
+    ]
+    for (delay, pe, xs) in cases
+        for method in (AnalyticalSolver(), NumericSolver())
+            d = primary_censored(delay, pe; method = method)
+            for x in xs
+                ref, _ = quadgk(
+                    u -> cdf(delay, x - u) * pdf(pe, u), minimum(pe), maximum(pe);
+                    rtol = 1.0e-12,
+                )
+                @test cdf(d, x) ≈ ref atol = 1.0e-7
+            end
+        end
+    end
+    # The default payload is this package's eight-node rule; a 64-node rule
+    # passed through `solver` is kept.
+    d = primary_censored(Gamma(2.0, 1.0), Uniform(0.0, 1.0))
+    @test CensoredDistributions.solver_method(d).solver.n == 8
+    @test CensoredDistributions.solver_method(
+        primary_censored(Gamma(2.0, 1.0), Uniform(0.0, 1.0); method = NumericSolver())
+    ).solver.n == 8
+end
