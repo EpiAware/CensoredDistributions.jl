@@ -150,12 +150,12 @@ CensoredDistributions.boundaries(d)
 boundaries(d::IntervalCensored) = d.boundaries
 
 # Floor value to interval
-function floor_to_interval(x::Real, interval::Real)
+function _floor_to_interval(x::Real, interval::Real)
     return floor(x / interval) * interval
 end
 
 # Find which interval contains x for arbitrary intervals
-function find_interval_index(x::Real, intervals::AbstractVector)
+function _find_interval_index(x::Real, intervals::AbstractVector)
     if x < intervals[1]
         return 0  # Before first interval
     elseif x >= intervals[end]
@@ -166,10 +166,10 @@ function find_interval_index(x::Real, intervals::AbstractVector)
     end
 end
 
-# Find the appropriate boundary for quantile purposes (left boundary of
-# containing interval)
-function find_interval_boundary(x::Real, intervals::AbstractVector)
-    idx = find_interval_index(x, intervals)
+# The left boundary of the interval containing `x`, clamped to the first and
+# last boundaries outside them.
+function _find_interval_boundary(x::Real, intervals::AbstractVector)
+    idx = _find_interval_index(x, intervals)
     if idx == 0
         return intervals[1]  # First boundary
     elseif idx >= length(intervals)
@@ -181,11 +181,11 @@ end
 
 # Shared interval-bounds helpers for both `IntervalCensored` and `_SecondaryConditional`.
 function _interval_bounds(width::Real, x::Real)
-    lower = floor_to_interval(x, width)
+    lower = _floor_to_interval(x, width)
     return (lower, lower + width)
 end
 function _interval_bounds(boundaries::AbstractVector, x::Real)
-    idx = find_interval_index(x, boundaries)
+    idx = _find_interval_index(x, boundaries)
     if idx == 0 || idx == length(boundaries)
         T = float(promote_type(typeof(x), eltype(boundaries)))
         return (T(NaN), T(NaN))
@@ -197,11 +197,11 @@ end
 # start. With arbitrary boundaries the mass below the second boundary sits on
 # the first, and the mass at or above the last boundary sits on the last,
 # matching where `rand` puts draws that fall outside the boundaries.
-get_interval_bounds(d::IntervalCensored, x::Real) = _mass_bounds(d.boundaries, x)
+_get_interval_bounds(d::IntervalCensored, x::Real) = _mass_bounds(d.boundaries, x)
 _mass_bounds(width::Real, x::Real) = _interval_bounds(width, x)
 function _mass_bounds(boundaries::AbstractVector, x::Real)
     T = float(promote_type(typeof(x), eltype(boundaries)))
-    idx = find_interval_index(x, boundaries)
+    idx = _find_interval_index(x, boundaries)
     idx == 0 && return (T(NaN), T(NaN))
     idx == 1 && return (T(-Inf), T(boundaries[2]))
     idx >= length(boundaries) && return (T(boundaries[end]), T(Inf))
@@ -225,10 +225,10 @@ end
 function minimum(d::IntervalCensored)
     cont_min = minimum(get_dist(d))
     if is_regular_intervals(d)
-        return floor_to_interval(cont_min, interval_width(d))
+        return _floor_to_interval(cont_min, interval_width(d))
     else
         # Find first interval that could contain values
-        idx = find_interval_index(cont_min, d.boundaries)
+        idx = _find_interval_index(cont_min, d.boundaries)
         return idx > 0 ? d.boundaries[idx] : d.boundaries[1]
     end
 end
@@ -236,11 +236,11 @@ end
 function maximum(d::IntervalCensored)
     cont_max = maximum(get_dist(d))
     if is_regular_intervals(d)
-        return floor_to_interval(cont_max, interval_width(d))
+        return _floor_to_interval(cont_max, interval_width(d))
     else
         # The start of the interval containing the top of the support; mass at
         # or above the last boundary sits on the last boundary.
-        idx = find_interval_index(cont_max, d.boundaries)
+        idx = _find_interval_index(cont_max, d.boundaries)
         return idx == 0 ? d.boundaries[1] : d.boundaries[idx]
     end
 end
@@ -261,7 +261,7 @@ Compute the probability mass for the interval containing `x`.
 See also: [`logpdf`](@ref), [`cdf`](@ref)
 "
 function pdf(d::IntervalCensored, x::Real)
-    lower, upper = get_interval_bounds(d, x)
+    lower, upper = _get_interval_bounds(d, x)
     if isnan(lower) || isnan(upper)
         return 0.0
     end
@@ -273,7 +273,7 @@ function pdf(d::IntervalCensored, x::Real)
     # For lower bound at or below distribution minimum, CDF is 0.
     # `cdf_ad_safe` routes `Gamma` through `_gamma_cdf` so the boundary
     # CDF stays differentiable; stock `cdf(Gamma, x)` hits `gamma_inc`,
-    # which no AD backend can push `Dual`/tracked numbers through (#257).
+    # which no AD backend can push `Dual`/tracked numbers through.
     z = zero(_partype(get_dist(d)))
     cdf_lower = lower <= dist_min ? z : _cdf_ad_safe(get_dist(d), lower)
 
@@ -308,7 +308,7 @@ Collect all unique interval boundaries needed for vectorised PDF computation.
 Returns a sorted vector of unique boundaries with appropriate type promotion.
 The boundaries are functions of the (constant) lags and the interval spec, not
 the distribution's AD parameters, so AD rules mark this non-differentiable (the
-`unique`/sort internals are never traced); see the AD extensions (#699, #701).
+`unique`/sort internals are never traced); see the AD extensions.
 """
 function _collect_unique_boundaries(d::IntervalCensored, x::AbstractVector{<:Real})
     T = promote_type(eltype(x), eltype(d.boundaries))
@@ -317,12 +317,12 @@ function _collect_unique_boundaries(d::IntervalCensored, x::AbstractVector{<:Rea
     if is_regular_intervals(d)
         interval = interval_width(d)
         for xi in x
-            lower = floor_to_interval(xi, interval)
+            lower = _floor_to_interval(xi, interval)
             push!(boundaries, T(lower), T(lower + interval))
         end
     else
         for xi in x
-            lower, upper = get_interval_bounds(d, xi)
+            lower, upper = _get_interval_bounds(d, xi)
             if !isnan(lower) && !isnan(upper)
                 push!(boundaries, T(lower), T(upper))
             end
@@ -338,7 +338,7 @@ end
 Look up the cached CDF for boundary `b` in the sorted, unique `boundaries`
 vector via `searchsortedfirst`, returning the matching `cdf_values` entry.
 The concretely-typed parallel arrays plus an index lookup keep the boundary
-CDF cache type-stable so the AD tangent is tracked through it (#699).
+CDF cache type-stable so the AD tangent is tracked through it.
 """
 function _lookup_boundary_cdf(boundaries::AbstractVector, cdf_values::AbstractVector, b)
     idx = searchsortedfirst(boundaries, b)
@@ -350,12 +350,12 @@ end
 
 Evaluate the boundary CDF once per unique boundary, returning a vector
 parallel to the sorted unique `boundaries`. `cdf_ad_safe` keeps the
-`Gamma` path differentiable (see #257). CDF values keep their natural type
+`Gamma` path differentiable. CDF values keep their natural type
 so the AD tangent is not stripped. Boundaries at or below `minimum(dist)` /
 at or above `maximum(dist)` get the literal `0` / `1` (typed via
 `partype`) instead of an evaluation, mirroring the scalar [`pdf`](@ref)
 guard; evaluating `cdf_ad_safe` at a degenerate boundary (e.g. `LogNormal`
-at `0`) would poison the reverse sweep with a `-Inf`/`NaN` adjoint (#699).
+at `0`) would poison the reverse sweep with a `-Inf`/`NaN` adjoint.
 """
 function _compute_boundary_cdfs(d::IntervalCensored, boundaries::AbstractVector)
     dist = get_dist(d)
@@ -390,7 +390,7 @@ function _compute_pdfs_with_cache(
     dist_max = maximum(get_dist(d))
 
     return map(x) do xi
-        lower, upper = get_interval_bounds(d, xi)
+        lower, upper = _get_interval_bounds(d, xi)
 
         if isnan(lower) || isnan(upper)
             return zero(promote_type(eltype(x), eltype(d)))
@@ -430,7 +430,7 @@ function pdf(d::IntervalCensored, x::AbstractVector{<:Real})
     end
 
     # CDF once per unique boundary, stored parallel to `boundaries` for a
-    # `searchsortedfirst` lookup (concretely typed for AD, #699).
+    # `searchsortedfirst` lookup (concretely typed for AD).
     cdf_values = _compute_boundary_cdfs(d, boundaries)
 
     # Use cached values to compute PDFs efficiently
@@ -448,7 +448,7 @@ function logpdf(d::IntervalCensored, x::AbstractVector{<:Real})
     pdf_vals = pdf(d, x)
 
     # Derive the log-pdf type from the pdf values, not `eltype(d)`: under AD
-    # `pdf_val` is a tracked number and the value type would strip it (#699).
+    # `pdf_val` is a tracked number and the value type would strip it.
     return map(zip(x, pdf_vals)) do (xi, pdf_val)
         if !insupport(d, xi)
             oftype(log(pdf_val), -Inf)
@@ -464,10 +464,10 @@ end
 function _interval_upper(d::IntervalCensored, x::Real)
     if is_regular_intervals(d)
         w = interval_width(d)
-        return floor_to_interval(x, w) + w
+        return _floor_to_interval(x, w) + w
     end
     b = d.boundaries
-    idx = find_interval_index(x, b)
+    idx = _find_interval_index(x, b)
     idx == 0 && return nothing
     return idx >= length(b) ? oftype(float(b[end]), Inf) : b[idx + 1]
 end
@@ -564,10 +564,8 @@ _censor_value(::IntervalCensored, ::Missing) = missing
 # interval containing it, or the lower boundary of the arbitrary interval
 # containing it (the nearest end boundary when it falls outside them all).
 function _censor_value(d::IntervalCensored, x::Real)
-    is_regular_intervals(d) && return floor_to_interval(x, interval_width(d))
-    idx = find_interval_index(x, d.boundaries)
-    idx == 0 && return d.boundaries[1]
-    return idx >= length(d.boundaries) ? d.boundaries[end] : d.boundaries[idx]
+    is_regular_intervals(d) && return _floor_to_interval(x, interval_width(d))
+    return _find_interval_boundary(x, d.boundaries)
 end
 
 #### Quantile function

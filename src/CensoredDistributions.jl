@@ -5,7 +5,6 @@ using DocStringExtensions: @template, DOCSTRING, EXPORTS, IMPORTS, TYPEDEF, TYPE
     TYPEDSIGNATURES
 using Random: AbstractRNG, default_rng, Xoshiro
 
-# Explicit imports approach for issue #121
 # Import functions that we extend (for method extension)
 import Distributions: params, insupport, pdf, logpdf, cdf, logcdf,
     ccdf, logccdf, quantile, mean, var, std, median, sampler,
@@ -23,8 +22,7 @@ using PrecompileTools: @setup_workload, @compile_workload
 
 using LogExpFunctions: log1mexp
 
-# Shared AD-safety machinery from EpiAwareADTools
-# (EpiAware/CensoredDistributions.jl#850): the AD-safe cdf/logcdf hooks, which
+# Shared AD-safety machinery from EpiAwareADTools: the AD-safe cdf/logcdf hooks, which
 # route a `Gamma` through the gamma CDF whose per-backend rules the analytical
 # Weibull/Gamma path relies on.
 using EpiAwareADTools: cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_safe
@@ -36,7 +34,7 @@ using EpiAwareADTools: cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_saf
 #
 # Primary censoring is also a convolution of the primary event and the delay,
 # so its evaluation, solver methods and quantile inversion come from
-# ConvolvedDistributions (#928, #912, #919).
+# ConvolvedDistributions.
 using ConvolvedDistributions: ConvolvedDistributions, Convolved,
     AbstractSolverMethod, AnalyticalSolver, NumericSolver,
     quantile_by_optimization, cdf_bracket_quantile
