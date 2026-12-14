@@ -259,9 +259,9 @@ For the other packages CensoredDistributions works with, see
 
 For more information on the package and its integration with other packages, see the tutorials in this getting started section:
 
-- **[Analytical CDF solutions](tutorials/analytical-primarycensored-cdfs.md)**: Understanding analytical solutions for common distribution pairs
-- **[Fitting with Turing.jl](tutorials/fitting-with-turing.md)**: Bayesian inference with censored distributions
-- **[Exponentially tilted primary events](tutorials/exponentially-tilted-primary-events.md)**: Understanding the impact of exponentially tilted primary events on primary event timing and the knock on impact to primary event censored distributions
+- **[Analytical CDF solutions](analytical-primarycensored-cdfs.md)**: Understanding analytical solutions for common distribution pairs
+- **[Fitting with Turing.jl](fitting-with-turing.md)**: Bayesian inference with censored distributions
+- **[Exponentially tilted primary events](exponentially-tilted-primary-events.md)**: Understanding the impact of exponentially tilted primary events on primary event timing and the knock on impact to primary event censored distributions
 
 ### Methodological background
 
