@@ -226,10 +226,7 @@ end
     # Interval-censored + truncated pipeline: the observed entry matches an
     # independent Monte Carlo estimate of the observed marginal.
     pipe = latent(
-        double_interval_censored(
-            delay; primary_event = pe,
-            upper = 10, interval = 1
-        )
+        double_interval_censored(delay, pe; upper = 10, interval = 1)
     )
     mp, vp = mean(pipe), var(pipe)
     ref = rand(Xoshiro(11), marginal(pipe), 2_000_000)
@@ -357,7 +354,7 @@ end
     delay = LogNormal(1.5, 0.75)
     pe = Uniform(0, 1)
 
-    dm = double_interval_censored(delay; primary_event = pe, interval = 1)
+    dm = double_interval_censored(delay, pe; interval = 1)
     ld = latent(dm)
 
     @test marginal(ld) === dm
@@ -370,9 +367,7 @@ end
     end
 
     # Truncated + interval-censored double form keeps both modifiers.
-    dtic = double_interval_censored(
-        delay; primary_event = pe, upper = 10, interval = 1
-    )
+    dtic = double_interval_censored(delay, pe; upper = 10, interval = 1)
     ltic = latent(dtic)
     @test marginal(ltic) === dtic
     for (p, y) in [(0.2, 3.0), (0.5, 6.0)]
@@ -401,13 +396,9 @@ end
     end
 
     margs = [
-        double_interval_censored(delay; primary_event = pe, interval = 1),
-        double_interval_censored(
-            delay; primary_event = pe, upper = 10, interval = 1
-        ),
-        double_interval_censored(
-            delay; primary_event = pe, lower = 0.5, upper = 12, interval = 1
-        ),
+        double_interval_censored(delay, pe; interval = 1),
+        double_interval_censored(delay, pe; upper = 10, interval = 1),
+        double_interval_censored(delay, pe; lower = 0.5, upper = 12, interval = 1),
     ]
     for marg in margs
         for y in [0.0, 1.0, 3.0, 6.0, 9.0]
@@ -448,8 +439,7 @@ end
             (Uniform(0, 3), 2.0, 8.0, 0.0:1.0:8.0),
         ]
         marg = double_interval_censored(
-            delay; primary_event = pe,
-            lower = lower, upper = upper, interval = 1
+            delay, pe; lower = lower, upper = upper, interval = 1
         )
         err = maximum(
             abs(integrate_joint(marg, pe, y) - pdf(marg, y))
@@ -470,7 +460,7 @@ end
     pe = Uniform(0, 1)
 
     # Interval-censored distribution.
-    dic = double_interval_censored(delay; primary_event = pe, interval = 1)
+    dic = double_interval_censored(delay, pe; interval = 1)
     @test dic isa CensoredDistributions.IntervalCensored
     lic = latent(dic)
     @test CensoredDistributions.get_primary_event(lic) === pe
@@ -488,9 +478,7 @@ end
     @test marginal(lic) == dic
 
     # Truncated + interval-censored dist: get_primary_event reaches through both.
-    dtic = double_interval_censored(
-        delay; primary_event = pe, upper = 10, interval = 1
-    )
+    dtic = double_interval_censored(delay, pe; upper = 10, interval = 1)
     ltic = latent(dtic)
     @test CensoredDistributions.get_primary_event(ltic) === pe
     cond = PrimaryConditional(dtic, 0.3)
@@ -508,10 +496,7 @@ end
     delay = LogNormal(1.5, 0.75)
     # A wide primary window (0, 3) lets a sampled primary fall inside or past the
     # unit interval containing y = 1 ([1, 2)).
-    dic = double_interval_censored(
-        delay; primary_event = Uniform(0, 3),
-        upper = 12, interval = 1
-    )
+    dic = double_interval_censored(delay, Uniform(0, 3); upper = 12, interval = 1)
     ld = latent(dic)
 
     # Primary before the interval and primaries inside [1, 2): all finite, the
@@ -545,10 +530,7 @@ end
 
     delay = LogNormal(1.5, 0.75)
     dist = latent(
-        double_interval_censored(
-            delay; primary_event = Uniform(0, 3),
-            upper = 10, interval = 1
-        )
+        double_interval_censored(delay, Uniform(0, 3); upper = 10, interval = 1)
     )
     ys = [0.0, 1.0, 2.0, 3.0, 5.0, 0.0, 4.0]
     ps = [0.2, 0.4, 0.6, 0.8, 0.5, 0.9, 0.3]
@@ -618,12 +600,10 @@ end
     # record's own primary event distribution.
     dists = [
         double_interval_censored(
-            LogNormal(1.5, 0.75);
-            primary_event = Uniform(0, 1), upper = 8, interval = 1
+            LogNormal(1.5, 0.75), Uniform(0, 1); upper = 8, interval = 1
         ),
         double_interval_censored(
-            LogNormal(1.5, 0.75);
-            primary_event = Uniform(0, 3), upper = 12, interval = 3
+            LogNormal(1.5, 0.75), Uniform(0, 3); upper = 12, interval = 3
         ),
     ]
     pe = PrimaryEvent(dists)
@@ -647,16 +627,13 @@ end
 
     dists = [
         double_interval_censored(
-            LogNormal(1.5, 0.75);
-            primary_event = Uniform(0, 1), upper = 8, interval = 1
+            LogNormal(1.5, 0.75), Uniform(0, 1); upper = 8, interval = 1
         ),
         double_interval_censored(
-            LogNormal(1.5, 0.75);
-            primary_event = Uniform(0, 3), upper = 12, interval = 3
+            LogNormal(1.5, 0.75), Uniform(0, 3); upper = 12, interval = 3
         ),
         double_interval_censored(
-            LogNormal(1.5, 0.75);
-            primary_event = Uniform(0, 2), upper = 10, interval = 2
+            LogNormal(1.5, 0.75), Uniform(0, 2); upper = 10, interval = 2
         ),
     ]
     ys = [0.0, 6.0, 4.0]
@@ -715,10 +692,7 @@ end
     # The interval/truncation pipeline form scores via `logpdf`/`rand`; the
     # closed-form-only methods raise explicit errors, not bare MethodErrors.
     pc = PrimaryConditional(
-        double_interval_censored(
-            delay; primary_event = Uniform(0, 1),
-            upper = 10, interval = 1
-        ), 0.4
+        double_interval_censored(delay, Uniform(0, 1); upper = 10, interval = 1), 0.4
     )
     @test isfinite(logpdf(pc, 3.0))
     @test rand(Xoshiro(1), pc) > 0.4
@@ -736,12 +710,10 @@ end
 
     dists = [
         double_interval_censored(
-            LogNormal(1.5, 0.75);
-            primary_event = Uniform(0, 1), upper = 8, interval = 1
+            LogNormal(1.5, 0.75), Uniform(0, 1); upper = 8, interval = 1
         ),
         double_interval_censored(
-            LogNormal(1.5, 0.75);
-            primary_event = Uniform(0, 3), upper = 12, interval = 3
+            LogNormal(1.5, 0.75), Uniform(0, 3); upper = 12, interval = 3
         ),
     ]
     ps = rand(Xoshiro(1), PrimaryEvent(dists))
@@ -793,10 +765,7 @@ end
     using CensoredDistributions: PrimaryConditional, _unwrap_primary_censored
 
     delay = LogNormal(1.5, 0.75)
-    dic = double_interval_censored(
-        delay; primary_event = Uniform(0, 3),
-        upper = 10, interval = 1
-    )
+    dic = double_interval_censored(delay, Uniform(0, 3); upper = 10, interval = 1)
     tr = truncated(primary_censored(delay, Uniform(0, 3)); upper = 10)
     bnd = interval_censored(
         truncated(primary_censored(delay, Uniform(0, 1)); upper = 10.0),
@@ -849,10 +818,7 @@ end
 
     delay = LogNormal(1.0, 0.5)
     pe = Uniform(0.0, 3.0)
-    dic = double_interval_censored(
-        delay; primary_event = pe,
-        lower = 2.0, upper = 5.0, interval = 1
-    )
+    dic = double_interval_censored(delay, pe; lower = 2.0, upper = 5.0, interval = 1)
     ld = latent(dic)
 
     draws = rand(MersenneTwister(123), ld, 80_000)
@@ -875,23 +841,20 @@ end
 
     # Primary prior extending beyond `upper` must still sample jointly cleanly.
     dic_tight = double_interval_censored(
-        delay;
-        primary_event = Uniform(0.0, 6.0), upper = 3.0, interval = 1
+        delay, Uniform(0.0, 6.0); upper = 3.0, interval = 1
     )
     draws_tight = rand(MersenneTwister(42), latent(dic_tight), 200)
     @test all(r -> 0.0 <= r.primary < 3.0 && 0.0 <= r.observed < 3.0, draws_tight)
 end
 
 @testitem "latent preserves wrapped delays, negative support, and solver method" begin
+    using ConvolvedDistributions: NumericSolver, GaussLegendre
     using Distributions
     using CensoredDistributions: PrimaryConditional, get_dist, _conditional
 
     # 1. Wrapped delay inside PrimaryCensored must NOT be stripped.
     wrapped = truncated(Normal(4.0, 1.5); lower = 0.0)
-    dic_w = double_interval_censored(
-        wrapped; primary_event = Uniform(0, 1),
-        upper = 10.0, interval = 1.0
-    )
+    dic_w = double_interval_censored(wrapped, Uniform(0, 1); upper = 10.0, interval = 1.0)
     ld_w = latent(dic_w)
     @test get_dist(ld_w) === wrapped
     @test get_dist(PrimaryConditional(dic_w, 0.5)) === wrapped
@@ -908,8 +871,7 @@ end
 
     # 2. Negative-support delay (e.g. Normal) with lower=0 and negative bins.
     neg_trunc = double_interval_censored(
-        Normal(2.0, 1.0);
-        primary_event = Uniform(0, 1), lower = 0.0, upper = 10.0, interval = 1.0
+        Normal(2.0, 1.0), Uniform(0, 1); lower = 0.0, upper = 10.0, interval = 1.0
     )
     vals_neg = map(
         p -> pdf(Uniform(0, 1), p) * pdf(PrimaryConditional(neg_trunc, p), 1.0), ps
@@ -917,10 +879,7 @@ end
     int_neg = sum((vals_neg[1:(end - 1)] .+ vals_neg[2:end]) ./ 2) * step(ps)
     @test isapprox(int_neg, pdf(marginal(neg_trunc), 1.0); atol = 1.0e-8)
 
-    neg_untrunc = double_interval_censored(
-        Normal(2.0, 1.0);
-        primary_event = Uniform(0, 1), interval = 1.0
-    )
+    neg_untrunc = double_interval_censored(Normal(2.0, 1.0), Uniform(0, 1); interval = 1.0)
     vals_u = map(
         p -> pdf(Uniform(0, 1), p) * pdf(PrimaryConditional(neg_untrunc, p), -1.0), ps
     )
@@ -928,10 +887,9 @@ end
     @test isapprox(int_u, pdf(marginal(neg_untrunc), -1.0); atol = 1.0e-8)
 
     # 3. Solver method is preserved through `_SecondaryConditional` and nested Truncated merges.
-    num_method = NumericSolver(CensoredDistributions.ConvolvedDistributions.GaussLegendre(; n = 2))
+    num_method = NumericSolver(GaussLegendre(; n = 2))
     dic_num = double_interval_censored(
-        LogNormal(1.5, 0.75);
-        primary_event = Uniform(0, 1), upper = 10.0, interval = 1.0,
+        LogNormal(1.5, 0.75), Uniform(0, 1); upper = 10.0, interval = 1.0,
         method = num_method
     )
     sc_num = _conditional(dic_num, 0.3)
@@ -951,10 +909,7 @@ end
 
     delay = LogNormal(1.5, 0.75)
     # 1. Interval-censored min/max/insupport/rand consistency.
-    dic_int = double_interval_censored(
-        delay;
-        primary_event = Uniform(0, 1), upper = 10.0, interval = 1.0
-    )
+    dic_int = double_interval_censored(delay, Uniform(0, 1); upper = 10.0, interval = 1.0)
     sc_int = PrimaryConditional(dic_int, 0.7)
     @test minimum(sc_int) == 0.0
     @test maximum(sc_int) == 9.0
@@ -996,7 +951,9 @@ end
 
     # 3. Far-tail underflow matches between scalar and batched logpdf.
     ld = latent(dic_int)
-    @test logpdf(PrimaryConditional(ld, [0.5]), [190.0]) == logpdf(PrimaryConditional(ld, 0.5), 190.0)
+    @test logpdf(
+        PrimaryConditional(ld, [0.5]), [190.0]
+    ) == logpdf(PrimaryConditional(ld, 0.5), 190.0)
     @test logpdf(PrimaryConditional(ld, [0.5]), [190.0]) == -Inf
 end
 

@@ -23,7 +23,3 @@ public Latent
 
 # The primary-censored family supertype (public but not exported).
 public AbstractPrimaryCensored
-
-# Solver method supertype, re-exposed from ConvolvedDistributions.
-# `AnalyticalSolver` and `NumericSolver` are exported in the main module.
-public AbstractSolverMethod

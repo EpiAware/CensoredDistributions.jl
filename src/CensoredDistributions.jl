@@ -38,7 +38,7 @@ using EpiAwareADTools: cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_saf
 using ConvolvedDistributions: ConvolvedDistributions, Convolved,
     AbstractSolverMethod, AnalyticalSolver, NumericSolver, GaussLegendre,
     quantile_by_optimization, cdf_bracket_quantile
-import ConvolvedDistributions: get_dist, get_dist_recursive
+import ConvolvedDistributions: get_dist
 
 # Loaded so ConvolvedDistributions' Optimization extension, which supplies
 # `quantile_by_optimization`, is always active.
@@ -46,10 +46,6 @@ import Optimization, OptimizationOptimJL
 
 # Exported censoring functions
 export primary_censored, interval_censored, double_interval_censored
-
-# Re-exported ConvolvedDistributions solver methods for selecting the
-# primary-censoring evaluation path
-export AnalyticalSolver, NumericSolver
 
 # Exported distributions
 export ExponentiallyTilted
@@ -61,7 +57,7 @@ export latent, marginal
 export PrimaryEvent, PrimaryConditional
 
 # Exported utilities
-export get_dist, get_dist_recursive, indicate_censoring
+export get_dist, indicate_censoring
 
 include("docstrings.jl")
 
@@ -105,8 +101,7 @@ include("public.jl")
         for d in delays
             for method in (AnalyticalSolver(), NumericSolver())
                 dic = double_interval_censored(
-                    d; primary_event = primary, upper = 10.0,
-                    interval = 1.0, method = method
+                    d, primary; upper = 10.0, interval = 1.0, method = method
                 )
                 cdf(dic, x)
                 logcdf(dic, x)

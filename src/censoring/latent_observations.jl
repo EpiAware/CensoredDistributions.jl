@@ -25,11 +25,9 @@ julia> using CensoredDistributions, Distributions
 
 julia> delay = LogNormal(1.5, 0.75);
 
-julia> d1 = double_interval_censored(
-           delay; primary_event = Uniform(0, 1), upper = 8, interval = 1);
+julia> d1 = double_interval_censored(delay, Uniform(0, 1); upper = 8, interval = 1);
 
-julia> d2 = double_interval_censored(
-           delay; primary_event = Uniform(0, 3), upper = 12, interval = 3);
+julia> d2 = double_interval_censored(delay, Uniform(0, 3); upper = 12, interval = 3);
 
 julia> prior = PrimaryEvent([d1, d2]);  # product over the per-record primary priors
 
@@ -183,7 +181,9 @@ loop. Use the vector-of-distributions form when the per-record windows differ.
 ```jldoctest
 julia> using CensoredDistributions, Distributions
 
-julia> d = double_interval_censored(LogNormal(1.5, 0.75); upper = 10, interval = 1);
+julia> d = double_interval_censored(
+           LogNormal(1.5, 0.75), Uniform(0, 1); upper = 10, interval = 1
+       );
 
 julia> ps = [0.2, 0.5, 0.9];
 

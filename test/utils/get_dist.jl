@@ -227,6 +227,7 @@ end
 end
 
 @testitem "Test get_dist with Distributions.Censored distributions" begin
+    using ConvolvedDistributions: get_dist_recursive
     using ModifiedDistributions: weight, Weighted
     using Distributions
 
@@ -530,6 +531,7 @@ end
 end
 
 @testitem "Test get_dist with double_interval_censored distributions" begin
+    using ConvolvedDistributions: get_dist_recursive
     using ModifiedDistributions: weight, Weighted
     using Distributions
 
@@ -538,41 +540,39 @@ end
     primary = Uniform(0, 2)
 
     # Test basic primary censoring (should return the delay distribution)
-    d1 = double_interval_censored(delay, primary_event = primary)
+    d1 = double_interval_censored(delay, primary)
     @test get_dist(d1) === delay
     @test get_dist_recursive(d1) === delay
 
     # Test primary + truncation (get_dist returns PrimaryCensored)
-    d2 = double_interval_censored(delay, primary_event = primary, upper = 10)
+    d2 = double_interval_censored(delay, primary; upper = 10)
     extracted_d2 = get_dist(d2)
     @test extracted_d2 isa CensoredDistributions.PrimaryCensored
     @test get_dist_recursive(d2) === delay
 
     # Test primary + interval censoring (get_dist returns PrimaryCensored)
-    d3 = double_interval_censored(delay, primary_event = primary, interval = 1)
+    d3 = double_interval_censored(delay, primary; interval = 1)
     extracted_d3 = get_dist(d3)
     @test extracted_d3 isa CensoredDistributions.PrimaryCensored
     @test get_dist_recursive(d3) === delay
 
     # Test full double interval censoring (get_dist returns Truncated)
-    d4 = double_interval_censored(delay, primary_event = primary, upper = 10, interval = 1)
+    d4 = double_interval_censored(delay, primary; upper = 10, interval = 1)
     extracted_d4 = get_dist(d4)
     @test extracted_d4 isa Truncated
     @test get_dist_recursive(d4) === delay
 
     # Test with both lower and upper bounds
-    d5 = double_interval_censored(delay, primary_event = primary, lower = 0.1, upper = 10)
+    d5 = double_interval_censored(delay, primary; lower = 0.1, upper = 10)
     @test get_dist_recursive(d5) === delay
 
     # Test with only lower bound
-    d6 = double_interval_censored(delay, primary_event = primary, lower = 0.1)
+    d6 = double_interval_censored(delay, primary; lower = 0.1)
     @test get_dist_recursive(d6) === delay
 
     # Test that all forms work with different distribution types
     exp_delay = Exponential(2.0)
-    d7 = double_interval_censored(
-        exp_delay, primary_event = primary, upper = 5, interval = 0.5
-    )
+    d7 = double_interval_censored(exp_delay, primary; upper = 5, interval = 0.5)
     @test get_dist_recursive(d7) === exp_delay
 
     # Test nested with weighted distributions
@@ -657,6 +657,7 @@ end
 end
 
 @testitem "Test get_dist_recursive with single wrapper distributions" begin
+    using ConvolvedDistributions: get_dist_recursive
     using ModifiedDistributions: weight, Weighted
     using Distributions
 
@@ -696,6 +697,7 @@ end
 end
 
 @testitem "Test get_dist_recursive with nested wrapper distributions" begin
+    using ConvolvedDistributions: get_dist_recursive
     using ModifiedDistributions: weight, Weighted
     using Distributions
 
@@ -770,6 +772,7 @@ end
 end
 
 @testitem "Test get_dist_recursive with Product distributions" begin
+    using ConvolvedDistributions: get_dist_recursive
     using ModifiedDistributions: weight, Weighted
     using Distributions
 
@@ -841,6 +844,7 @@ end
 end
 
 @testitem "Test get_dist_recursive with truncated distributions" begin
+    using ConvolvedDistributions: get_dist_recursive
     using ModifiedDistributions: weight, Weighted
     using Distributions
 
@@ -906,6 +910,7 @@ end
 end
 
 @testitem "Test get_dist_recursive type consistency and performance" begin
+    using ConvolvedDistributions: get_dist_recursive
     using ModifiedDistributions: weight, Weighted
     using Distributions
 
@@ -953,6 +958,7 @@ end
 end
 
 @testitem "Test get_dist_recursive with distribution interface" begin
+    using ConvolvedDistributions: get_dist_recursive
     using ModifiedDistributions: weight, Weighted
     using Distributions
     using Random

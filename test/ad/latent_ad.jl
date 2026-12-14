@@ -43,8 +43,7 @@ end
     function zero_delay_logpdf(θ; p = 0.5)
         ld = latent(
             double_interval_censored(
-                LogNormal(θ[1], θ[2]);
-                primary_event = Uniform(0, 3), upper = 12, interval = 1
+                LogNormal(θ[1], θ[2]), Uniform(0, 3); upper = 12, interval = 1
             )
         )
         return logpdf(PrimaryConditional(ld, p), 0.0)
@@ -75,8 +74,7 @@ end
     g_batch = gradient([2.0, 1.5, 0.2, 0.4, 0.6]) do θ
         ld = latent(
             double_interval_censored(
-                Gamma(θ[1], θ[2]);
-                primary_event = Uniform(0.0, 3.0), upper = 10.0, interval = 1.0
+                Gamma(θ[1], θ[2]), Uniform(0.0, 3.0); upper = 10.0, interval = 1.0
             )
         )
         return logpdf(PrimaryConditional(ld, θ[3:5]), [0.0, 2.0, 3.0])

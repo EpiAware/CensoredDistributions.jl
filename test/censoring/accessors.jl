@@ -1,4 +1,5 @@
 @testitem "Public censoring accessors" begin
+    using ConvolvedDistributions: AbstractSolverMethod, NumericSolver
     using Distributions
 
     ic = interval_censored(Normal(5, 2), 0.5)
@@ -14,7 +15,7 @@
     pc = primary_censored(LogNormal(1.5, 0.75), pe)
     @test CensoredDistributions.get_primary_event(pc) === pe
     @test CensoredDistributions.solver_method(pc) isa
-        CensoredDistributions.AbstractSolverMethod
+        AbstractSolverMethod
     pc_num = primary_censored(LogNormal(1.5, 0.75), pe; method = NumericSolver())
     @test CensoredDistributions.solver_method(pc_num) isa NumericSolver
 

@@ -9,7 +9,7 @@
     pe = Uniform(0.0, 1.0)
 
     # Truncated at an interval edge: the last bin [9, 10) is the top of support.
-    d = double_interval_censored(delay; primary_event = pe, upper = 10, interval = 1)
+    d = double_interval_censored(delay, pe; upper = 10, interval = 1)
     pc = PrimaryConditional(d, 0.4)
     @test minimum(pc) == 0.0
     @test maximum(pc) == 9.0
@@ -19,9 +19,7 @@
     @test !insupport(pc, -1.0)
 
     # Truncated inside a bin: the partial bin [9, 10) still overlaps [p, 9.5).
-    d_mid = double_interval_censored(
-        delay; primary_event = pe, upper = 9.5, interval = 1
-    )
+    d_mid = double_interval_censored(delay, pe; upper = 9.5, interval = 1)
     @test maximum(PrimaryConditional(d_mid, 0.4)) == 9.0
 
     # An unbounded delay with no truncation keeps infinite support ends.
@@ -61,7 +59,7 @@ end
 
     delay = Gamma(2.0, 1.5)
     pe = Uniform(0.0, 1.0)
-    d = double_interval_censored(delay; primary_event = pe, upper = 10)
+    d = double_interval_censored(delay, pe; upper = 10)
     p = 0.4
     pc = PrimaryConditional(d, p)
 
@@ -88,9 +86,7 @@ end
     pe = Uniform(0.0, 1.0)
     p = 0.4
 
-    d_width = double_interval_censored(
-        delay; primary_event = pe, upper = 10, interval = 1
-    )
+    d_width = double_interval_censored(delay, pe; upper = 10, interval = 1)
     pc_width = PrimaryConditional(d_width, p)
     draws = [rand(rng, pc_width) for _ in 1:200]
     @test all(isinteger, draws)
@@ -107,7 +103,7 @@ end
     @test all(<(8.0), draws_b)
     @test all(y -> isfinite(logpdf(pc_bounds, y)), draws_b)
 
-    d_trunc = double_interval_censored(delay; primary_event = pe, upper = 10)
+    d_trunc = double_interval_censored(delay, pe; upper = 10)
     draws_t = [rand(rng, PrimaryConditional(d_trunc, p)) for _ in 1:200]
     @test all(y -> p <= y <= 10.0, draws_t)
 end
@@ -123,7 +119,7 @@ end
     )
 
     # Truncated-only pipeline: continuous observed times.
-    d_trunc = double_interval_censored(delay; primary_event = pe, upper = 10)
+    d_trunc = double_interval_censored(delay, pe; upper = 10)
     ys_t = [2.3, 4.1, 6.7]
     @test logpdf(PrimaryConditional(latent(d_trunc), ps), ys_t) ≈ per_record(d_trunc, ys_t)
 
@@ -131,5 +127,7 @@ end
     b = [0.0, 1.0, 2.5, 4.0, 7.0, 10.0]
     d_bounds = interval_censored(primary_censored(delay, pe), b)
     ys_b = [1.0, 2.5, 4.0]
-    @test logpdf(PrimaryConditional(latent(d_bounds), ps), ys_b) ≈ per_record(d_bounds, ys_b)
+    @test logpdf(
+        PrimaryConditional(latent(d_bounds), ps), ys_b
+    ) ≈ per_record(d_bounds, ys_b)
 end

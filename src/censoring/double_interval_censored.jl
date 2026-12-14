@@ -12,20 +12,23 @@ The order of operations ensures mathematical correctness, particularly that trun
 
 # Arguments
 - `dist`: The delay distribution from primary event to observation
+- `primary_event`: The primary event time distribution, e.g. `Uniform(0, 1)`
+  for a daily primary window.
 
 # Keyword Arguments
-- `primary_event`: The primary event time distribution. Defaults to uniform distribution over [0, 1].
 - `lower`: Lower truncation bound. If `nothing`, no lower truncation is applied.
 - `upper`: Upper truncation bound (e.g., observation time `D`). If `nothing`, no upper truncation is applied.
+- `interval`: Secondary censoring interval width (e.g., daily reporting). If
+  `nothing`, no interval censoring is applied.
+- `method`: Primary-censoring solver method and quadrature payload; see
+  [`primary_censored`](@ref). Passing a concrete method keeps the return type
+  concrete when the delay parameters are runtime values.
 
 `lower` and `upper` may also be vectors of per-record bounds (e.g. each record's
 time from primary event to the end of follow-up). The result is then a product
 of one law per record, so `logpdf(d, x)` scores record `i` against its own
 bounds. A scalar bound is shared by every record, and two vector bounds must
 have the same length.
-- `interval`: Secondary censoring interval width (e.g., daily reporting). If `nothing`, no interval censoring is applied.
-- `method`: Primary-censoring solver method, an [`AnalyticalSolver`](@ref) or [`NumericSolver`](@ref). Defaults to `AnalyticalSolver()`. Passing a concrete method keeps the return type concrete when the delay parameters are runtime values.
-- `solver`: Quadrature payload for the default `AnalyticalSolver`, used when `method` is not given; see [`primary_censored`](@ref).
 
 # Returns
 A composed distribution that can be used with all standard `Distributions.jl` methods (`rand`, `pdf`, `cdf`, etc.).
@@ -37,13 +40,15 @@ julia> using CensoredDistributions, Distributions
 
 julia> delay = LogNormal(1.5, 0.75);
 
-julia> dist1 = double_interval_censored(delay);  # primary censoring only
+julia> pe = Uniform(0, 1);  # daily primary event window
 
-julia> dist2 = double_interval_censored(delay; upper = 10);  # plus truncation
+julia> dist1 = double_interval_censored(delay, pe);  # primary censoring only
 
-julia> dist3 = double_interval_censored(delay; interval = 1);  # plus interval censoring
+julia> dist2 = double_interval_censored(delay, pe; upper = 10);  # plus truncation
 
-julia> dist4 = double_interval_censored(delay; upper = 10, interval = 1);  # both
+julia> dist3 = double_interval_censored(delay, pe; interval = 1);  # plus interval censoring
+
+julia> dist4 = double_interval_censored(delay, pe; upper = 10, interval = 1);  # both
 
 julia> round(pdf(dist4, 3.0); digits = 4)  # mass of the day starting at 3
 0.1801
@@ -60,7 +65,7 @@ julia> quantile(dist4, 0.25), quantile(dist4, 0.5), quantile(dist4, 0.95)
 julia> all(s -> isinteger(s) && 0 <= s < 10, rand(dist4, 100))
 true
 
-julia> dist5 = double_interval_censored(delay; primary_event = Uniform(0, 2));
+julia> dist5 = double_interval_censored(delay, Uniform(0, 2));
 
 julia> CensoredDistributions.get_primary_event(dist5)
 Uniform distribution
@@ -68,7 +73,7 @@ Parameters:
   a = 0.0
   b = 2.0
 
-julia> dist6 = double_interval_censored(delay; upper = [12, 9, 10], interval = 1);
+julia> dist6 = double_interval_censored(delay, pe; upper = [12, 9, 10], interval = 1);
 
 julia> length(dist6)  # one law per record, each with its own bound
 3
@@ -85,17 +90,14 @@ This function implements the complete workflow for handling censored delay distr
 3. **Secondary censoring**: Models interval censoring effects (e.g., daily reporting)
 """
 function double_interval_censored(
-        dist;
-        primary_event = Uniform(0, 1),
+        dist, primary_event;
         lower::Union{Real, AbstractVector{<:Real}, Nothing} = nothing,
         upper::Union{Real, AbstractVector{<:Real}, Nothing} = nothing,
         interval::Union{Real, Nothing} = nothing,
-        method = nothing, solver = nothing
+        method = nothing
     )
     # Start with primary censoring (always applied)
-    pc = primary_censored(
-        dist, primary_event; method = method, solver = solver
-    )
+    pc = primary_censored(dist, primary_event; method = method)
     return _truncate_and_censor(pc, lower, upper, interval)
 end
 

@@ -393,9 +393,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         ) -> sum(
             x -> logpdf(
                 double_interval_censored(
-                    LogNormal(θ[1], θ[2]);
-                    primary_event = Uniform(0.0, 1.0),
-                    upper = 10.0, interval = 1.0
+                    LogNormal(θ[1], θ[2]), Uniform(0.0, 1.0); upper = 10.0, interval = 1.0
                 ), x
             ),
             obs
@@ -435,9 +433,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         ) -> sum(
             pdf(
                 double_interval_censored(
-                    LogNormal(θ[1], θ[2]);
-                    primary_event = Uniform(0.0, 1.0),
-                    upper = 10.0, interval = 1.0
+                    LogNormal(θ[1], θ[2]), Uniform(0.0, 1.0); upper = 10.0, interval = 1.0
                 ),
                 obs
             )
@@ -452,9 +448,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         ) -> sum(
             logpdf(
                 double_interval_censored(
-                    LogNormal(θ[1], θ[2]);
-                    primary_event = Uniform(0.0, 1.0),
-                    upper = 10.0, interval = 1.0
+                    LogNormal(θ[1], θ[2]), Uniform(0.0, 1.0); upper = 10.0, interval = 1.0
                 ),
                 obs
             )
@@ -551,9 +545,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         ) -> sum(
             x -> logpdf(
                 double_interval_censored(
-                    Gamma(θ[1], θ[2]);
-                    primary_event = Uniform(0.0, 1.0),
-                    upper = 10.0, interval = 1.0
+                    Gamma(θ[1], θ[2]), Uniform(0.0, 1.0); upper = 10.0, interval = 1.0
                 ), x
             ),
             obs
@@ -570,9 +562,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         ) -> sum(
             x -> logpdf(
                 double_interval_censored(
-                    Weibull(θ[1], θ[2]);
-                    primary_event = Uniform(0.0, 1.0),
-                    upper = 10.0, interval = 1.0
+                    Weibull(θ[1], θ[2]), Uniform(0.0, 1.0); upper = 10.0, interval = 1.0
                 ), x
             ),
             obs
@@ -641,6 +631,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     # `PrimaryCensored` from 0.3; guarded so AirspeedVelocity can still build
     # an older baseline against this PR-tree fixtures module.
     if isdefined(CensoredDistributions, :ConvolvedDistributions)
+        CVD = CensoredDistributions.ConvolvedDistributions
         _push!(
             "PrimaryCensored Gamma+truncNormal numerical GaussLegendre solver",
             (
@@ -649,11 +640,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             ) -> sum(
                 x -> logpdf(
                     primary_censored(
-                        Gamma(θ[1], θ[2]),
-                        truncated(Normal(0.5, 0.3), 0.0, 1.0);
-                        solver = CensoredDistributions.ConvolvedDistributions.GaussLegendre(;
-                            n = 128
-                        )
+                        Gamma(θ[1], θ[2]), truncated(Normal(0.5, 0.3), 0.0, 1.0);
+                        method = CVD.AnalyticalSolver(CVD.GaussLegendre(; n = 128))
                     ),
                     x
                 ),
@@ -704,9 +692,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                     PrimaryConditional(
                         latent(
                             double_interval_censored(
-                                LogNormal(θ[1], θ[2]);
-                                primary_event = Uniform(0.0, 1.0),
-                                upper = 10.0, interval = 1.0
+                                LogNormal(θ[1], θ[2]), Uniform(0.0, 1.0); upper = 10.0,
+                                interval = 1.0
                             )
                         ), prim[i]
                     ), obs[i]
@@ -732,9 +719,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                     PrimaryConditional(
                         latent(
                             double_interval_censored(
-                                LogNormal(θ[1], θ[2]);
-                                primary_event = Uniform(0.0, 3.0),
-                                upper = 10.0, interval = 1.0
+                                LogNormal(θ[1], θ[2]), Uniform(0.0, 3.0); upper = 10.0,
+                                interval = 1.0
                             )
                         ), prim[i]
                     ), obs[i]
@@ -757,9 +743,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                 PrimaryConditional(
                     latent(
                         double_interval_censored(
-                            LogNormal(θ[1], θ[2]);
-                            primary_event = Uniform(0.0, 3.0),
-                            upper = 10.0, interval = 1.0
+                            LogNormal(θ[1], θ[2]), Uniform(0.0, 3.0); upper = 10.0,
+                            interval = 1.0
                         )
                     ), θ[3:end]
                 ), obs
@@ -781,23 +766,19 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                 CensoredDistributions.PrimaryConditional(
                     [
                         double_interval_censored(
-                            LogNormal(θ[1], θ[2]);
-                            primary_event = Uniform(0.0, 1.0), upper = 8.0,
+                            LogNormal(θ[1], θ[2]), Uniform(0.0, 1.0); upper = 8.0,
                             interval = 1.0
                         ),
                         double_interval_censored(
-                            LogNormal(θ[1], θ[2]);
-                            primary_event = Uniform(0.0, 3.0), upper = 12.0,
+                            LogNormal(θ[1], θ[2]), Uniform(0.0, 3.0); upper = 12.0,
                             interval = 3.0
                         ),
                         double_interval_censored(
-                            LogNormal(θ[1], θ[2]);
-                            primary_event = Uniform(0.0, 2.0), upper = 10.0,
+                            LogNormal(θ[1], θ[2]), Uniform(0.0, 2.0); upper = 10.0,
                             interval = 2.0
                         ),
                         double_interval_censored(
-                            LogNormal(θ[1], θ[2]);
-                            primary_event = Uniform(0.0, 1.0), upper = 8.0,
+                            LogNormal(θ[1], θ[2]), Uniform(0.0, 1.0); upper = 8.0,
                             interval = 1.0
                         ),
                     ],
@@ -816,13 +797,11 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                 CensoredDistributions.PrimaryEvent(
                     [
                         double_interval_censored(
-                            LogNormal(1.5, 0.75);
-                            primary_event = Uniform(0.0, 1.0), upper = 8.0,
+                            LogNormal(1.5, 0.75), Uniform(0.0, 1.0); upper = 8.0,
                             interval = 1.0
                         ),
                         double_interval_censored(
-                            LogNormal(1.5, 0.75);
-                            primary_event = Uniform(0.0, 3.0), upper = 12.0,
+                            LogNormal(1.5, 0.75), Uniform(0.0, 3.0); upper = 12.0,
                             interval = 3.0
                         ),
                     ]
@@ -843,9 +822,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                 PrimaryConditional(
                     latent(
                         double_interval_censored(
-                            Gamma(θ[1], θ[2]);
-                            primary_event = Uniform(0.0, 3.0),
-                            upper = 10.0, interval = 1.0
+                            Gamma(θ[1], θ[2]), Uniform(0.0, 3.0); upper = 10.0,
+                            interval = 1.0
                         )
                     ), θ[3:end]
                 ), obs
@@ -937,7 +915,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         "DoubleIntervalCensored Gamma per-record upper",
         (θ, obs) -> logpdf(
             double_interval_censored(
-                Gamma(θ[1], θ[2]); upper = [12.0, 9.0, 10.0], interval = 1.0
+                Gamma(θ[1], θ[2]), Uniform(0, 1);
+                upper = [12.0, 9.0, 10.0], interval = 1.0
             ),
             obs
         ),
@@ -967,7 +946,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             (θ, obs) -> sum(
                 x -> logpdf(
                     double_interval_censored(
-                        thin(LogNormal(θ[1], θ[2]), 0.7); upper = 10,
+                        thin(LogNormal(θ[1], θ[2]), 0.7), Uniform(0, 1); upper = 10,
                         interval = 1
                     ),
                     x
@@ -995,7 +974,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             (θ, obs) -> sum(
                 x -> logpdf(
                     double_interval_censored(
-                        modify(LogNormal(θ[1], θ[2]), 0.5); interval = 1
+                        modify(LogNormal(θ[1], θ[2]), 0.5), Uniform(0, 1); interval = 1
                     ),
                     x
                 ),
@@ -1008,7 +987,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             (θ, obs) -> sum(
                 x -> logpdf(
                     double_interval_censored(
-                        gate(Weibull(θ[1], θ[2]), 1.0, 3.0); upper = 10,
+                        gate(Weibull(θ[1], θ[2]), 1.0, 3.0), Uniform(0, 1); upper = 10,
                         interval = 1
                     ),
                     x
@@ -1042,8 +1021,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                     double_interval_censored(
                         CensoredDistributions.ConvolvedDistributions.Convolved(
                             (Gamma(θ[1], 1.0), LogNormal(θ[2], 0.4))
-                        );
-                        upper = 15, interval = 1
+                        ), Uniform(0, 1); upper = 15, interval = 1
                     ),
                     x
                 ),

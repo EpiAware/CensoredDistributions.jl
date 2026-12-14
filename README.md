@@ -35,7 +35,7 @@ CairoMakie.activate!(type = "png", px_per_unit = 2)
 
 # Create a censored distribution accounting for primary and secondary censoring
 original = Gamma(2, 3)
-censored = double_interval_censored(original; upper = 15, interval = 1)
+censored = double_interval_censored(original, Uniform(0, 1); upper = 15, interval = 1)
 
 # Compare the distributions
 x = 0:0.01:20
@@ -74,7 +74,9 @@ weights = [count(==(val), data) for val in values]
     θ ~ truncated(Normal(1, 2), 0, Inf)
 
     # Create the censored distribution
-    censored_dist = double_interval_censored(Gamma(α, θ); upper = 15, interval = 1)
+    censored_dist = double_interval_censored(
+        Gamma(α, θ), Uniform(0, 1); upper = 15, interval = 1
+    )
 
     # Vectorized weighted likelihood
     values ~ weight(censored_dist, weights)

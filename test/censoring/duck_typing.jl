@@ -175,17 +175,11 @@ end
     DuckCensoringHelpers,
 ] begin
     ref = double_interval_censored(
-        Exponential(2.0);
-        primary_event = Uniform(0.0, 1.0),
-        interval = 1.0,
-        upper = 8.0,
+        Exponential(2.0), Uniform(0.0, 1.0); interval = 1.0, upper = 8.0,
         method = NumericSolver()
     )
     dic = double_interval_censored(
-        DuckFixedExp();
-        primary_event = DuckUniform(0.0, 1.0),
-        interval = 1.0,
-        upper = 8.0
+        DuckFixedExp(), DuckUniform(0.0, 1.0); interval = 1.0, upper = 8.0
     )
 
     xs = 0.0:1.0:7.0
@@ -194,23 +188,21 @@ end
     @test cdf(dic, 2.0) ≈ cdf(ref, 2.0) atol = 1.0e-10
 
     # Primary-only pass-through when no interval/bounds are given
-    dic_primary = double_interval_censored(
-        DuckExponential(0.5); primary_event = DuckUniform(0.0, 1.0)
-    )
+    dic_primary = double_interval_censored(DuckExponential(0.5), DuckUniform(0.0, 1.0))
     @test dic_primary isa CensoredDistributions.PrimaryCensored
 
     # Reject Number and AbstractArray inputs cleanly
     for bad in (7, 1.5, [1.0, 2.0])
         @test_throws ArgumentError CensoredDistributions.PrimaryCensored(
             bad, Uniform(0, 1),
-            CensoredDistributions.NumericSolver(
-                CensoredDistributions.ConvolvedDistributions.GaussLegendre()
+            NumericSolver(
+                GaussLegendre()
             )
         )
         @test_throws ArgumentError CensoredDistributions.PrimaryCensored(
             DuckFixedExp(), bad,
-            CensoredDistributions.NumericSolver(
-                CensoredDistributions.ConvolvedDistributions.GaussLegendre()
+            NumericSolver(
+                GaussLegendre()
             )
         )
         @test_throws ArgumentError primary_censored(bad, Uniform(0, 1))
@@ -218,9 +210,11 @@ end
         @test_throws ArgumentError CensoredDistributions.IntervalCensored(bad, 1.0)
         @test_throws ArgumentError interval_censored(bad, 1.0)
         @test_throws ArgumentError interval_censored(bad, [0.0, 1.0, 2.0])
-        @test_throws ArgumentError double_interval_censored(bad; interval = 1.0)
         @test_throws ArgumentError double_interval_censored(
-            DuckFixedExp(); primary_event = bad, interval = 1.0
+            bad, Uniform(0, 1); interval = 1.0
+        )
+        @test_throws ArgumentError double_interval_censored(
+            DuckFixedExp(), bad; interval = 1.0
         )
     end
 end

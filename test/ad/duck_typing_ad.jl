@@ -98,7 +98,7 @@ end
         θ -> sum(
             logpdf(
                 double_interval_censored(
-                    DuckADExp(θ[1]); primary_event = Uniform(0.0, 1.0), interval = 1.0, upper = 8.0
+                    DuckADExp(θ[1]), Uniform(0.0, 1.0); interval = 1.0, upper = 8.0
                 ),
                 xs
             )
@@ -109,10 +109,7 @@ end
         θ -> sum(
             logpdf(
                 double_interval_censored(
-                    Exponential(inv(θ[1]));
-                    primary_event = Uniform(0.0, 1.0),
-                    interval = 1.0,
-                    upper = 8.0,
+                    Exponential(inv(θ[1])), Uniform(0.0, 1.0); interval = 1.0, upper = 8.0,
                     method = NumericSolver()
                 ),
                 xs
@@ -128,7 +125,11 @@ end
         Float32[0.4]
     )
     g_f32_ref = ForwardDiff.gradient(
-        θ -> sum(logpdf(interval_censored(Exponential(inv(θ[1])), 1.0f0), Float32[0.0, 1.0, 2.0])),
+        θ -> sum(
+            logpdf(
+                interval_censored(Exponential(inv(θ[1])), 1.0f0), Float32[0.0, 1.0, 2.0]
+            )
+        ),
         Float32[0.4]
     )
     @test g_f32 ≈ g_f32_ref rtol = 1.0e-6
@@ -149,7 +150,7 @@ end
         θ -> sum(
             logpdf(
                 double_interval_censored(
-                    DuckADExp(θ[1]); primary_event = Uniform(0.0, 1.0), interval = 1.0, upper = 8.0
+                    DuckADExp(θ[1]), Uniform(0.0, 1.0); interval = 1.0, upper = 8.0
                 ),
                 xs
             )
@@ -176,7 +177,7 @@ end
         θ -> sum(
             logpdf(
                 double_interval_censored(
-                    DuckADExp(θ[1]); primary_event = Uniform(0.0, 1.0), interval = 1.0, upper = 8.0
+                    DuckADExp(θ[1]), Uniform(0.0, 1.0); interval = 1.0, upper = 8.0
                 ),
                 xs
             )

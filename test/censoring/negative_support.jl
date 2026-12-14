@@ -84,8 +84,7 @@ end
     for dist in delays
         # Un-truncated (lower=nothing)
         d = double_interval_censored(
-            dist; upper = 10.0, interval = 1.0,
-            primary_event = Uniform(0.0, 1.0), lower = nothing
+            dist, Uniform(0.0, 1.0); upper = 10.0, interval = 1.0, lower = nothing
         )
 
         # Sampling within [L, D) is not natively bounded below for lower=nothing
