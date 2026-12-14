@@ -1,5 +1,6 @@
 @testsnippet DuckADHelpers begin
     using CensoredDistributions
+    using CensoredDistributions.ConvolvedDistributions: NumericSolver
     using Distributions
     using Random
 

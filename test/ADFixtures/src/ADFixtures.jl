@@ -622,7 +622,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
 
     # Pluggable integration path (#208). The numeric primary-censored CDF
     # routes its quadrature through ConvolvedDistributions' default `GaussLegendre`
-    # solver passed explicitly via the `solver` keyword. This is the cost
+    # solver passed explicitly via the `method` keyword. This is the cost
     # the integration refactor touches, so benchmarking it per backend
     # gives a clean before/after signal on the integration path; the test
     # suite runs it as a gradient-correctness check too. A 128-node rule
@@ -631,7 +631,10 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     # `PrimaryCensored` from 0.3; guarded so AirspeedVelocity can still build
     # an older baseline against this PR-tree fixtures module.
     if isdefined(CensoredDistributions, :ConvolvedDistributions)
+        # Build the solver outside the closure: a captured module breaks
+        # the scenario `deepcopy` in DifferentiationInterfaceTest.
         CVD = CensoredDistributions.ConvolvedDistributions
+        gl_solver = CVD.AnalyticalSolver(CVD.GaussLegendre(; n = 128))
         _push!(
             "PrimaryCensored Gamma+truncNormal numerical GaussLegendre solver",
             (
@@ -641,7 +644,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                 x -> logpdf(
                     primary_censored(
                         Gamma(θ[1], θ[2]), truncated(Normal(0.5, 0.3), 0.0, 1.0);
-                        method = CVD.AnalyticalSolver(CVD.GaussLegendre(; n = 128))
+                        method = gl_solver
                     ),
                     x
                 ),
