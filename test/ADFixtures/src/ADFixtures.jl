@@ -631,10 +631,13 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     # `PrimaryCensored` from 0.3; guarded so AirspeedVelocity can still build
     # an older baseline against this PR-tree fixtures module.
     if isdefined(CensoredDistributions, :ConvolvedDistributions)
-        # Build the solver outside the closure: a captured module breaks
-        # the scenario `deepcopy` in DifferentiationInterfaceTest.
-        CVD = CensoredDistributions.ConvolvedDistributions
-        gl_solver = CVD.AnalyticalSolver(CVD.GaussLegendre(; n = 128))
+        # Build the solver inside the closure through a capture-free helper.
+        # A captured module breaks the scenario `deepcopy` in
+        # DifferentiationInterfaceTest, and a captured solver (holding node
+        # arrays) is not provably read-only for Enzyme.
+        gl128() = CensoredDistributions.ConvolvedDistributions.AnalyticalSolver(
+            CensoredDistributions.ConvolvedDistributions.GaussLegendre(; n = 128)
+        )
         _push!(
             "PrimaryCensored Gamma+truncNormal numerical GaussLegendre solver",
             (
@@ -644,7 +647,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                 x -> logpdf(
                     primary_censored(
                         Gamma(θ[1], θ[2]), truncated(Normal(0.5, 0.3), 0.0, 1.0);
-                        method = gl_solver
+                        method = gl128()
                     ),
                     x
                 ),
