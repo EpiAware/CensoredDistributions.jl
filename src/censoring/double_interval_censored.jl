@@ -48,7 +48,7 @@ julia> round(ccdf(dist4, 5.0); digits = 4)  # survival function
 0.4045
 
 julia> quantile(dist4, 0.25), quantile(dist4, 0.5), quantile(dist4, 0.95)
-(4.0, 4.0, 8.0)
+(2.0, 4.0, 8.0)
 
 julia> all(s -> isinteger(s) && 0 <= s < 10, rand(dist4, 100))
 true

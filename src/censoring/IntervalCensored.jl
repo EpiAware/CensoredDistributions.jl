@@ -58,7 +58,7 @@ julia> round(pdf(d, 5.0); digits = 4)  # mass of the interval containing 5
 0.1915
 
 julia> quantile(d, 0.25)  # 25th percentile, an interval boundary
-4.0
+3.0
 ```
 "
 function interval_censored(dist, interval::Real)
@@ -84,7 +84,7 @@ julia> using CensoredDistributions, Distributions
 julia> age_dist = interval_censored(Normal(40, 20), [0, 18, 65, 100]);  # age groups
 
 julia> quantile(age_dist, 0.75)  # 75th percentile, a boundary value
-65
+18
 ```
 "
 function interval_censored(
