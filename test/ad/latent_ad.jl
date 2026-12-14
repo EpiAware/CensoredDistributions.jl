@@ -47,7 +47,7 @@ end
                 primary_event = Uniform(0, 3), upper = 12, interval = 1
             )
         )
-        return logpdf(ld, 0.0; primary = p)
+        return logpdf(PrimaryConditional(ld, p), 0.0)
     end
 
     θ = [1.5, 0.75]
@@ -79,7 +79,7 @@ end
                 primary_event = Uniform(0.0, 3.0), upper = 10.0, interval = 1.0
             )
         )
-        return logpdf(ld, [0.0, 2.0, 3.0]; primary = θ[3:5])
+        return logpdf(PrimaryConditional(ld, θ[3:5]), [0.0, 2.0, 3.0])
     end
     @test all(isfinite, g_batch)
 end

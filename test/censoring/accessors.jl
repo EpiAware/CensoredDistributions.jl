@@ -19,7 +19,7 @@
     @test CensoredDistributions.solver_method(pc_num) isa NumericSolver
 
     for f in (
-            :interval_width, :is_regular_intervals, :boundaries,
+            :interval_width, :is_regular_intervals,
             :get_primary_event, :solver_method,
         )
         @test Base.ispublic(CensoredDistributions, f)

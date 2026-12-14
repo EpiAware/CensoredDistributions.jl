@@ -663,7 +663,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         )
     end
 
-    # Latent scalar conditional `logpdf(latent(d), y; primary = p)`: the
+    # Latent scalar conditional `logpdf(PrimaryConditional(latent(d), p), y)`: the
     # deterministic `PrimaryConditional(d, p)` path (AD-safe, no quadrature).
     # Gradient flows w.r.t. the delay params; the primaries ride as inactive
     # `Constant`. Guarded on `latent` so the AirspeedVelocity baseline skips it.
@@ -676,13 +676,14 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                 prim
             ) -> sum(
                 i -> logpdf(
-                    latent(
-                        primary_censored(
-                            LogNormal(θ[1], θ[2]),
-                            Uniform(0.0, 1.0)
-                        )
-                    ),
-                    obs[i]; primary = prim[i]
+                    PrimaryConditional(
+                        latent(
+                            primary_censored(
+                                LogNormal(θ[1], θ[2]),
+                                Uniform(0.0, 1.0)
+                            )
+                        ), prim[i]
+                    ), obs[i]
                 ),
                 eachindex(obs)
             ),
@@ -700,14 +701,15 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                 prim
             ) -> sum(
                 i -> logpdf(
-                    latent(
-                        double_interval_censored(
-                            LogNormal(θ[1], θ[2]);
-                            primary_event = Uniform(0.0, 1.0),
-                            upper = 10.0, interval = 1.0
-                        )
-                    ),
-                    obs[i]; primary = prim[i]
+                    PrimaryConditional(
+                        latent(
+                            double_interval_censored(
+                                LogNormal(θ[1], θ[2]);
+                                primary_event = Uniform(0.0, 1.0),
+                                upper = 10.0, interval = 1.0
+                            )
+                        ), prim[i]
+                    ), obs[i]
                 ),
                 eachindex(obs)
             ),
@@ -727,14 +729,15 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                 prim
             ) -> sum(
                 i -> logpdf(
-                    latent(
-                        double_interval_censored(
-                            LogNormal(θ[1], θ[2]);
-                            primary_event = Uniform(0.0, 3.0),
-                            upper = 10.0, interval = 1.0
-                        )
-                    ),
-                    obs[i]; primary = prim[i]
+                    PrimaryConditional(
+                        latent(
+                            double_interval_censored(
+                                LogNormal(θ[1], θ[2]);
+                                primary_event = Uniform(0.0, 3.0),
+                                upper = 10.0, interval = 1.0
+                            )
+                        ), prim[i]
+                    ), obs[i]
                 ),
                 eachindex(obs)
             ),
@@ -742,7 +745,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         )
 
         # Batched interval-of-latent conditional: the vectorised
-        # `logpdf(latent(d), ys; primary = ps)`. Gradient w.r.t. the delay params
+        # `logpdf(PrimaryConditional(latent(d), ps), ys)`. Gradient w.r.t. the delay params
         # and the whole primary vector; a zero-delay record keeps the guard.
         batch_obs = [0.0, 1.0, 2.0, 0.0, 5.0, 3.0]
         _push!(
@@ -751,14 +754,15 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                 θ,
                 obs
             ) -> logpdf(
-                latent(
-                    double_interval_censored(
-                        LogNormal(θ[1], θ[2]);
-                        primary_event = Uniform(0.0, 3.0),
-                        upper = 10.0, interval = 1.0
-                    )
-                ),
-                obs; primary = θ[3:end]
+                PrimaryConditional(
+                    latent(
+                        double_interval_censored(
+                            LogNormal(θ[1], θ[2]);
+                            primary_event = Uniform(0.0, 3.0),
+                            upper = 10.0, interval = 1.0
+                        )
+                    ), θ[3:end]
+                ), obs
             ),
             vcat(1.0, 0.75, [0.2, 0.4, 0.6, 0.9, 0.5, 0.3]),
             (Constant(batch_obs),)
@@ -836,14 +840,15 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                 θ,
                 obs
             ) -> logpdf(
-                latent(
-                    double_interval_censored(
-                        Gamma(θ[1], θ[2]);
-                        primary_event = Uniform(0.0, 3.0),
-                        upper = 10.0, interval = 1.0
-                    )
-                ),
-                obs; primary = θ[3:end]
+                PrimaryConditional(
+                    latent(
+                        double_interval_censored(
+                            Gamma(θ[1], θ[2]);
+                            primary_event = Uniform(0.0, 3.0),
+                            upper = 10.0, interval = 1.0
+                        )
+                    ), θ[3:end]
+                ), obs
             ),
             vcat(2.0, 1.5, [0.2, 0.4, 0.6, 0.9, 0.5, 0.3]),
             (Constant(batch_obs),)

@@ -148,3 +148,78 @@ function Base.rand(rng::AbstractRNG, d::_BatchedPrimaryConditional)
             for i in eachindex(d.dists)
     ]
 end
+
+"""
+    _SharedPrimaryConditional
+
+Internal multivariate distribution backing `PrimaryConditional(d, ps)`: one
+censored distribution `d` shared by every record, each observed delay scored
+against its own primary in `ps`. Users build it through the public
+`PrimaryConditional` constructor, not directly.
+"""
+struct _SharedPrimaryConditional{D, PS <: AbstractVector} <:
+    Distribution{Multivariate, Continuous}
+    dist::D
+    ps::PS
+end
+
+@doc "
+
+Conditional distribution of a vector of observed delays that share one censored
+distribution, given each record's realised primary.
+
+`PrimaryConditional(d, ps)` scores every observed delay against `d` conditional
+on its own primary in `ps`, in one vectorised pass (one AD tape for a regular
+interval), so `logpdf(PrimaryConditional(d, ps), ys)` replaces a per-record
+loop. Use the vector-of-distributions form when the per-record windows differ.
+
+# Arguments
+- `d`: a censored distribution shared by every record (for example a
+  [`double_interval_censored`](@ref) distribution, optionally
+  [`latent`](@ref)-wrapped).
+- `ps`: the realised primary event time per record.
+
+# Examples
+```jldoctest
+julia> using CensoredDistributions, Distributions
+
+julia> d = double_interval_censored(LogNormal(1.5, 0.75); upper = 10, interval = 1);
+
+julia> ps = [0.2, 0.5, 0.9];
+
+julia> logpdf(PrimaryConditional(d, ps), [3.0, 4.0, 2.0]) ≈
+           sum(logpdf.(PrimaryConditional.(Ref(d), ps), [3.0, 4.0, 2.0]))
+true
+```
+"
+function PrimaryConditional(d::Distribution, ps::AbstractVector{<:Real})
+    _unwrap_primary_censored(d)
+    return _SharedPrimaryConditional(d, ps)
+end
+
+_shared_target(d::Latent) = d.dist
+_shared_target(d) = d
+
+Base.length(d::_SharedPrimaryConditional) = length(d.ps)
+Base.eltype(::Type{<:_SharedPrimaryConditional}) = Float64
+
+function insupport(d::_SharedPrimaryConditional, ys::AbstractVector)
+    length(ys) == length(d.ps) || return false
+    return all(
+        insupport(_conditional(d.dist, d.ps[i]), ys[i]) for i in eachindex(d.ps, ys)
+    )
+end
+
+function logpdf(d::_SharedPrimaryConditional, ys::AbstractVector)
+    length(ys) == length(d.ps) || throw(
+        DimensionMismatch(
+            "ys and ps must have equal length; got $(length(ys)) and " *
+                "$(length(d.ps))"
+        )
+    )
+    return _latent_batched_logpdf(_shared_target(d.dist), ys, d.ps)
+end
+
+function Base.rand(rng::AbstractRNG, d::_SharedPrimaryConditional)
+    return [rand(rng, _conditional(d.dist, p)) for p in d.ps]
+end

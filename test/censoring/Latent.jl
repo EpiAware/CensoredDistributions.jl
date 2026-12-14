@@ -107,41 +107,46 @@ end
     for (p, y) in [(0.3, 2.7), (0.1, 1.0), (0.9, 5.4)]
         cond = PrimaryConditional(d, p)
         # Deterministic: equals the conditional kernel, repeatable.
-        @test logpdf(ld, y; primary = p) == logpdf(cond, y)
-        @test logpdf(ld, y; primary = p) == logpdf(ld, y; primary = p)
-        @test pdf(ld, y; primary = p) == pdf(cond, y)
-        @test cdf(ld, y; primary = p) == cdf(cond, y)
-        @test logcdf(ld, y; primary = p) == logcdf(cond, y)
-        @test ccdf(ld, y; primary = p) == ccdf(cond, y)
-        @test logccdf(ld, y; primary = p) == logccdf(cond, y)
+        @test logpdf(PrimaryConditional(ld, p), y) == logpdf(cond, y)
+        @test logpdf(PrimaryConditional(ld, p), y) == logpdf(PrimaryConditional(ld, p), y)
+        @test pdf(PrimaryConditional(ld, p), y) == pdf(cond, y)
+        @test cdf(PrimaryConditional(ld, p), y) == cdf(cond, y)
+        @test logcdf(PrimaryConditional(ld, p), y) == logcdf(cond, y)
+        @test ccdf(PrimaryConditional(ld, p), y) == ccdf(cond, y)
+        @test logccdf(PrimaryConditional(ld, p), y) == logccdf(cond, y)
         # The bare conditional is the delay shifted by `p`, no quadrature.
-        @test logpdf(ld, y; primary = p) ≈ logpdf(delay, y - p)
+        @test logpdf(PrimaryConditional(ld, p), y) ≈ logpdf(delay, y - p)
     end
 
     # The conditional is not the marginal pointwise.
-    @test logpdf(ld, 2.7; primary = 0.3) != logpdf(marginal(ld), 2.7)
+    @test logpdf(PrimaryConditional(ld, 0.3), 2.7) != logpdf(marginal(ld), 2.7)
 end
 
-@testitem "latent scalar accessors require a primary" begin
+@testitem "latent conditionals are scored through PrimaryConditional" begin
     using Distributions
 
-    # A scalar density, tail or quantile of a latent distribution is
-    # conditional on its primary, so calling one without `primary` refuses
-    # rather than returning a single Monte Carlo draw.
+    # A latent law is the joint [primary, observed] law; its observed density
+    # given a primary is `PrimaryConditional`, the one way to score it.
     d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1))
     ld = latent(d)
     for f in (logpdf, pdf, cdf, logcdf, ccdf, logccdf)
-        @test_throws ArgumentError f(ld, 2.7)
-        @test f(ld, 2.7; primary = 0.3) == f(PrimaryConditional(d, 0.3), 2.7)
+        @test f(PrimaryConditional(ld, 0.3), 2.7) ==
+            f(PrimaryConditional(d, 0.3), 2.7)
     end
-    @test_throws ArgumentError quantile(ld, 0.5)
-    err = try
-        logpdf(ld, 2.7)
-    catch e
-        e
-    end
-    @test occursin("marginal(d)", err.msg)
-    @test occursin("primary = p", err.msg)
+    @test quantile(PrimaryConditional(ld, 0.3), 0.5) ==
+        quantile(PrimaryConditional(d, 0.3), 0.5)
+
+    # Many records sharing one law: one vectorised term, equal to the sum of
+    # the scalar conditionals, for the law or its latent wrapper.
+    ps = [0.2, 0.5, 0.9]
+    ys = [1.5, 3.0, 4.2]
+    scalar = sum(logpdf(PrimaryConditional(d, ps[i]), ys[i]) for i in 1:3)
+    @test logpdf(PrimaryConditional(d, ps), ys) ≈ scalar
+    @test logpdf(PrimaryConditional(ld, ps), ys) ≈ scalar
+    @test length(PrimaryConditional(d, ps)) == 3
+    @test insupport(PrimaryConditional(d, ps), ys)
+    @test length(rand(PrimaryConditional(d, ps))) == 3
+    @test_throws DimensionMismatch logpdf(PrimaryConditional(d, ps), ys[1:2])
 end
 
 @testitem "latent scalar density: equivalence in expectation only" begin
@@ -158,10 +163,10 @@ end
     rng = MersenneTwister(20260630)
     for y in (1.5, 3.0, 5.0)
         # Monte-Carlo mean of the conditional density over sampled primaries.
-        est = mean(pdf(ld, y; primary = rand(rng, pe)) for _ in 1:200_000)
+        est = mean(pdf(PrimaryConditional(ld, rand(rng, pe)), y) for _ in 1:200_000)
         @test isapprox(est, pdf(marginal(ld), y); rtol = 2.0e-2)
         # No single conditional draw equals the marginal; only the mean does.
-        @test pdf(ld, y; primary = 0.5) != pdf(marginal(ld), y)
+        @test pdf(PrimaryConditional(ld, 0.5), y) != pdf(marginal(ld), y)
     end
 end
 
@@ -177,9 +182,9 @@ end
     # Quantile given a passed primary equals the kernel's, the delay quantile
     # shifted by `p`.
     p = 0.4
-    @test quantile(ld, 0.5; primary = p) ==
+    @test quantile(PrimaryConditional(ld, p), 0.5) ==
         quantile(PrimaryConditional(d, p), 0.5)
-    @test quantile(ld, 0.5; primary = p) ≈ p + quantile(delay, 0.5)
+    @test quantile(PrimaryConditional(ld, p), 0.5) ≈ p + quantile(delay, 0.5)
 
     # A conditional draw given `p` lands above `p`; the observed-only draw is
     # just `rand` on the conditional.
@@ -512,17 +517,17 @@ end
     # Primary before the interval and primaries inside [1, 2): all finite, the
     # interior primaries kept in support by the clamp.
     for p in (0.5, 1.0, 1.5, 1.99)
-        @test isfinite(logpdf(ld, 1.0; primary = p))
+        @test isfinite(logpdf(PrimaryConditional(ld, p), 1.0))
     end
     # Primary at or after the interval upper: genuinely infeasible, `-Inf`.
-    @test logpdf(ld, 1.0; primary = 2.0) == -Inf
-    @test logpdf(ld, 1.0; primary = 2.5) == -Inf
+    @test logpdf(PrimaryConditional(ld, 2.0), 1.0) == -Inf
+    @test logpdf(PrimaryConditional(ld, 2.5), 1.0) == -Inf
 
     # A record flooring to zero sits in `[0, 1)`, with the interval's lower edge
     # at the delay's support boundary; the below-support term is omitted so the
     # log density stays finite (gradient safety covered in the AD suite).
     for p in (0.0, 0.3, 0.7, 0.99)
-        @test isfinite(logpdf(ld, 0.0; primary = p))
+        @test isfinite(logpdf(PrimaryConditional(ld, p), 0.0))
     end
 
     # The clamp is density-preserving: the conditional still matches the marginal
@@ -531,7 +536,7 @@ end
     rng = MersenneTwister(20260702)
     ps = rand(rng, pe, 400_000)
     for y in (1.0, 3.0, 5.0)
-        est = mean(pdf(ld, y; primary = p) for p in ps)
+        est = mean(pdf(PrimaryConditional(ld, p), y) for p in ps)
         @test isapprox(est, pdf(marginal(ld), y); atol = 5.0e-3)
     end
 end
@@ -550,21 +555,21 @@ end
 
     # The batched form equals the sum of the scalar conditional, for both the
     # pipeline and a bare primary-censored distribution.
-    @test logpdf(dist, ys; primary = ps) ≈
-        sum(logpdf(dist, ys[i]; primary = ps[i]) for i in eachindex(ys))
+    @test logpdf(PrimaryConditional(dist, ps), ys) ≈
+        sum(logpdf(PrimaryConditional(dist, ps[i]), ys[i]) for i in eachindex(ys))
     bare = latent(primary_censored(delay, Uniform(0, 1)))
     yb = [2.5, 3.0, 4.0]
     pb = [0.2, 0.5, 0.3]
-    @test logpdf(bare, yb; primary = pb) ≈
-        sum(logpdf(bare, yb[i]; primary = pb[i]) for i in eachindex(yb))
+    @test logpdf(PrimaryConditional(bare, pb), yb) ≈
+        sum(logpdf(PrimaryConditional(bare, pb[i]), yb[i]) for i in eachindex(yb))
 
     # A truncated-only pipeline dispatches to the `Truncated` methods; the batched
     # score still equals the per-record sum.
     tr = latent(truncated(primary_censored(delay, Uniform(0, 1)); upper = 10.0))
     yt = [2.5, 3.0, 4.0]
     pt = [0.2, 0.5, 0.3]
-    @test logpdf(tr, yt; primary = pt) ≈
-        sum(logpdf(tr, yt[i]; primary = pt[i]) for i in eachindex(yt))
+    @test logpdf(PrimaryConditional(tr, pt), yt) ≈
+        sum(logpdf(PrimaryConditional(tr, pt[i]), yt[i]) for i in eachindex(yt))
 
     # Arbitrary interval boundaries route through the elementwise fallback; still
     # equal to the per-record sum.
@@ -576,17 +581,17 @@ end
     )
     yb2 = [1.5, 3.0, 0.5]
     pb2 = [0.2, 0.4, 0.1]
-    @test logpdf(bnd, yb2; primary = pb2) ≈
-        sum(logpdf(bnd, yb2[i]; primary = pb2[i]) for i in eachindex(yb2))
+    @test logpdf(PrimaryConditional(bnd, pb2), yb2) ≈
+        sum(logpdf(PrimaryConditional(bnd, pb2[i]), yb2[i]) for i in eachindex(yb2))
 
     # Unequal `ys`/`primary` lengths error rather than silently broadcasting.
-    @test_throws DimensionMismatch logpdf(dist, [1.0, 2.0]; primary = [0.1])
+    @test_throws DimensionMismatch logpdf(PrimaryConditional(dist, [0.1]), [1.0, 2.0])
 
     # An infeasible primary (at/after its whole interval) makes the batch `-Inf`.
-    @test logpdf(dist, [0.0, 5.0]; primary = [2.5, 0.3]) == -Inf
+    @test logpdf(PrimaryConditional(dist, [2.5, 0.3]), [0.0, 5.0]) == -Inf
 
     # Records flooring to zero score finitely (the sub-support term is omitted).
-    @test isfinite(logpdf(dist, [0.0, 0.0, 0.0]; primary = [0.2, 0.5, 0.9]))
+    @test isfinite(logpdf(PrimaryConditional(dist, [0.2, 0.5, 0.9]), [0.0, 0.0, 0.0]))
 
     # The joint `[primary, observed]` vector form is unaffected (no `primary`).
     @test isfinite(logpdf(dist, [0.4, 3.0]))
@@ -761,13 +766,13 @@ end
     ld = latent(primary_censored(delay, Uniform(0, 1)))
 
     # With a `primary` each scalar method returns a finite/in-range value.
-    @test isfinite(logpdf(ld, 3.0; primary = 0.4))
-    @test isfinite(pdf(ld, 3.0; primary = 0.4))
-    @test 0 <= cdf(ld, 3.0; primary = 0.4) <= 1
-    @test isfinite(logcdf(ld, 3.0; primary = 0.4))
-    @test 0 <= ccdf(ld, 3.0; primary = 0.4) <= 1
-    @test isfinite(logccdf(ld, 3.0; primary = 0.4))
-    @test isfinite(quantile(ld, 0.5; primary = 0.4))
+    @test isfinite(logpdf(PrimaryConditional(ld, 0.4), 3.0))
+    @test isfinite(pdf(PrimaryConditional(ld, 0.4), 3.0))
+    @test 0 <= cdf(PrimaryConditional(ld, 0.4), 3.0) <= 1
+    @test isfinite(logcdf(PrimaryConditional(ld, 0.4), 3.0))
+    @test 0 <= ccdf(PrimaryConditional(ld, 0.4), 3.0) <= 1
+    @test isfinite(logccdf(PrimaryConditional(ld, 0.4), 3.0))
+    @test isfinite(quantile(PrimaryConditional(ld, 0.4), 0.5))
     # The observed-only draw is just `rand` on the joint record or the conditional.
     @test rand(Xoshiro(1), ld).observed isa Real
     @test rand(PrimaryConditional(ld, 0.3)) isa Real
@@ -813,13 +818,13 @@ end
     @test rand(Xoshiro(1), pct) > 0.4
 
     # A scalar boundaries-interval logpdf hits `_interval_bounds(boundaries, y)`.
-    @test isfinite(logpdf(latent(bnd), 3.0; primary = 0.2))
+    @test isfinite(logpdf(PrimaryConditional(latent(bnd), 0.2), 3.0))
 
     # `_unwrap_primary_censored` rejects an unwrapped distribution.
     @test_throws ArgumentError _unwrap_primary_censored(LogNormal(1.0, 1.0))
 
     # The batched `Truncated`-only method (continuous, no interval).
-    @test logpdf(latent(tr), [2.0, 3.0]; primary = [0.3, 0.5]) isa Real
+    @test logpdf(PrimaryConditional(latent(tr), [0.3, 0.5]), [2.0, 3.0]) isa Real
 
     # `Latent` distribution interface and the multi-draw `rand`.
     ld = latent(dic)
@@ -831,7 +836,7 @@ end
 
     # `PrimaryConditional` element type, and the scalar density given a primary.
     @test eltype(typeof(pc)) <: Real
-    @test isfinite(logpdf(ld, 3.0; primary = 0.4))
+    @test isfinite(logpdf(PrimaryConditional(ld, 0.4), 3.0))
 end
 
 # The parameter-gradient marginal==latent equivalence needs `using ForwardDiff`,
@@ -991,8 +996,8 @@ end
 
     # 3. Far-tail underflow matches between scalar and batched logpdf.
     ld = latent(dic_int)
-    @test logpdf(ld, [190.0]; primary = [0.5]) == logpdf(ld, 190.0; primary = 0.5)
-    @test logpdf(ld, [190.0]; primary = [0.5]) == -Inf
+    @test logpdf(PrimaryConditional(ld, [0.5]), [190.0]) == logpdf(PrimaryConditional(ld, 0.5), 190.0)
+    @test logpdf(PrimaryConditional(ld, [0.5]), [190.0]) == -Inf
 end
 
 @testitem "Latent, PrimaryConditional, and PrimaryEvent validation and idempotence" begin

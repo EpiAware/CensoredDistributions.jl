@@ -160,35 +160,19 @@ Base.rand(d::Latent, n::Int) = rand(default_rng(), d, n)
 
 @doc "
 
-Log density of a [`latent`](@ref) distribution over a vector argument, in two
-forms selected by the `primary` keyword.
+Joint log density of a [`latent`](@ref) record `x = [primary, observed]`: the
+primary prior density plus the [`PrimaryConditional`](@ref) of the observed
+time given the primary,
+`logpdf(get_primary_event(d), p) + logpdf(PrimaryConditional(d, p), y)`.
+The labelled `NamedTuple` `(primary = ..., observed = ...)` is also accepted.
 
-Without `primary`, the vector `x` is a single scored joint record
-`[primary, observed]` and the result is the joint log density, the primary prior
-density plus the [`PrimaryConditional`](@ref) of the observed time given the
-primary, `logpdf(get_primary_event(d), p) + logpdf(PrimaryConditional(d, p), y)`.
-The labelled `NamedTuple` `(primary = ..., observed = ...)` is also accepted and
-converted internally.
-
-With a `primary` vector, `x` is a vector of observed times and the result is the
-*batched* conditional log density: each observed time is scored against its own
-primary for the single distribution and the per-record log densities are summed,
-in one vectorised pass, so `logpdf(latent(d), ys; primary = ps)` scores a whole
-vector of records in place of a per-record loop. `ys` and `primary` must have
-equal length. Each record is
-truncated below by its own primary (see [`get_primary_event`](@ref)); a record
-whose primary falls at or after its whole interval is infeasible and contributes
-`-Inf`. This scales the latent form to many records; the marginal is the separate
-[`PrimaryCensored`](@ref) default, recovered by `marginal(d)`.
+To score observed times against known primaries, use
+[`PrimaryConditional`](@ref)`(d, p)` (one record) or `PrimaryConditional(d, ps)`
+(many records sharing `d`).
 
 See also: [`PrimaryConditional`](@ref), [`rand`](@ref)
 "
-function logpdf(d::Latent, x::AbstractVector; primary = nothing)
-    return _latent_vector_logpdf(d, x, primary)
-end
-
-# No `primary`: `x` is the scored joint record `[primary, observed]`.
-function _latent_vector_logpdf(d::Latent, x::AbstractVector, ::Nothing)
+function logpdf(d::Latent, x::AbstractVector)
     length(x) == 2 || throw(
         DimensionMismatch(
             "latent record vector must have length 2 ([primary, observed]); got $(length(x))"
@@ -197,24 +181,6 @@ function _latent_vector_logpdf(d::Latent, x::AbstractVector, ::Nothing)
     p = x[1]
     y = x[2]
     return logpdf(get_primary_event(d), p) + logpdf(PrimaryConditional(d, p), y)
-end
-
-# A `primary` vector: `x` is a vector of observed times scored per record against
-# its own primary for the single distribution, summed (the batched conditional).
-# Delegates
-# to `_latent_batched_logpdf`, dispatched on the wrapped distribution so the
-# truncation pipeline scores in one vectorised pass (see `secondary_conditional`).
-function _latent_vector_logpdf(
-        d::Latent, ys::AbstractVector,
-        primary::AbstractVector
-    )
-    length(ys) == length(primary) || throw(
-        DimensionMismatch(
-            "ys and primary must have equal length; got $(length(ys)) and " *
-                "$(length(primary))"
-        )
-    )
-    return _latent_batched_logpdf(d.dist, ys, primary)
 end
 
 # Accept the labelled NamedTuple draw directly without allocating a `[p, y]`
@@ -249,50 +215,6 @@ function insupport(d::Latent, x::NamedTuple)
         insupport(PrimaryConditional(d, x.primary), x.observed)
 end
 
-# Resolve the conditioning primary. A scalar density, tail or quantile of a
-# latent distribution is conditional on its primary, so one must be passed;
-# the density integrated over the primary is the marginal's.
-_latent_primary(::Latent, primary::Real, ::Symbol) = primary
-function _latent_primary(::Latent, ::Nothing, f::Symbol)
-    throw(
-        ArgumentError(
-            "$(f) of a latent distribution is conditional on its primary " *
-                "event; pass one with `$(f)(d, y; primary = p)`, or use " *
-                "`$(f)(marginal(d), y)` for the distribution integrated over " *
-                "the primary"
-        )
-    )
-end
-
-@doc "
-
-Scalar observed density / tail / quantile of a [`latent`](@ref) distribution,
-conditional on a primary event.
-
-These scalar accessors are the latent conditional form: `logpdf(d, y; primary = p)`
-is the deterministic [`PrimaryConditional`](@ref)`(d, p)` kernel. The `primary`
-keyword is required; calling without it throws an `ArgumentError`. For the
-observed distribution integrated over the primary, use [`marginal`](@ref)`(d)`.
-
-See also: [`PrimaryConditional`](@ref), [`logpdf`](@ref)
-"
-function logpdf(d::Latent, y::Real; primary = nothing)
-    return logpdf(PrimaryConditional(d, _latent_primary(d, primary, :logpdf)), y)
-end
-
-for f in (:pdf, :cdf, :logcdf, :ccdf, :logccdf)
-    @eval function $f(d::Latent, y::Real; primary = nothing)
-        return $f(PrimaryConditional(d, _latent_primary(d, primary, $(QuoteNode(f)))), y)
-    end
-end
-
-# Quantile of the observed time given the primary. The bare primary-censored
-# distribution has a closed-form conditional quantile; an interval/truncation
-# pipeline conditional does not.
-function quantile(d::Latent, q::Real; primary = nothing)
-    return quantile(PrimaryConditional(d, _latent_primary(d, primary, :quantile)), q)
-end
-
 # The joint `[primary, observed]` moments (and any untruncated observed marginal)
 # have no closed form in general, so estimate numeric components from a fixed-seed
 # Monte Carlo sample of `d` itself (keeping `mean`/`var`/`std` deterministic and
@@ -322,8 +244,7 @@ unless truncation or arbitrary interval boundaries select on the primary). The
 observed `median` uses the numeric marginal quantile. `std` is the elementwise
 square root of `var`.
 
-The per-primary conditional accessors (`quantile(d, q; primary)` and the scalar
-density/tail) are the separate conditional view.
+Conditional on a known primary, use [`PrimaryConditional`](@ref)`(d, p)`.
 
 See also: [`quantile`](@ref), [`marginal`](@ref)
 "
