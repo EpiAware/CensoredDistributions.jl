@@ -2,7 +2,7 @@
     using CensoredDistributions
     using Distributions
     using Random
-    using ConvolvedDistributions: NumericSolver
+    using ConvolvedDistributions: NumericSolver, GaussLegendre
 
     # Zero-type-parameter duck distribution with only the minimal 9 methods
     # (no UnivariateDistribution supertype, eltype, partype, insupport, or params).
