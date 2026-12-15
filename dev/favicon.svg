@@ -1,0 +1,12 @@
+<!-- CensoredDistributions.jl favicon: violet primary window, sky delay curve,
+     and emerald secondary window, drawn for 16 to 48 px.
+     Regenerate favicon.ico after editing:
+       for s in 16 32 48; do rsvg-convert -w $s favicon.svg -o $s.png; done
+       convert 16.png 32.png 48.png favicon.ico && rm 16.png 32.png 48.png -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="CensoredDistributions.jl favicon">
+  <title>CensoredDistributions.jl favicon</title>
+  <path d="M 2,26 H 30" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"/>
+  <rect x="3" y="16" width="6.5" height="10" rx="1.8" fill="#8b5cf6" fill-opacity="0.28" stroke="#8b5cf6" stroke-width="2"/>
+  <rect x="20" y="11" width="7" height="15" rx="1.8" fill="#10b981" fill-opacity="0.28" stroke="#10b981" stroke-width="2"/>
+  <path d="M 7,26 C 10,26 11.5,6 15.5,6 C 19.5,6 23,19 29,24.5" fill="none" stroke="#0ea5e9" stroke-width="2.8" stroke-linecap="round"/>
+</svg>
