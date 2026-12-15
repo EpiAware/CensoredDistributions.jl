@@ -42,7 +42,7 @@ ADFixtures = {path = "../test/ADFixtures"}
 CensoredDistributions = {path = ".."}
 ConvolvedDistributions = {url = "https://github.com/EpiAware/ConvolvedDistributions.jl", rev = "a4aa4217cde32d1eb7bd25faf96d2458099acd60"}
 EpiAwarePackageTools = {url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "0e0334d8b1d2b62a8965273b120086b5850590ed"}
-ModifiedDistributions = {url = "https://github.com/EpiAware/ModifiedDistributions.jl", rev = "0a53fe93c76b9fde3acbcdbb9df1931c41d8ea4b"}
+ModifiedDistributions = {url = "https://github.com/EpiAware/ModifiedDistributions.jl", rev = "91215c9a1d79689eb6e33d32d8c39ab81dd0fd15"}
 
 [compat]
 ADTypes = "1.25"

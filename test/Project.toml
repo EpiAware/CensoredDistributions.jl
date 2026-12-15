@@ -32,7 +32,7 @@ EpiAwarePackageTools = {url = "https://github.com/EpiAware/EpiAwarePackageTools.
 LegacyPrimaryCensored = {path = "fixtures/LegacyPrimaryCensored"}
 CensoredDistributions = {path = ".."}
 ComposedDistributions = {url = "https://github.com/EpiAware/ComposedDistributions.jl", rev = "46f1348cc9fb57af77bcba55acc709e6b47f31fc"}
-ModifiedDistributions = {url = "https://github.com/EpiAware/ModifiedDistributions.jl", rev = "0a53fe93c76b9fde3acbcdbb9df1931c41d8ea4b"}
+ModifiedDistributions = {url = "https://github.com/EpiAware/ModifiedDistributions.jl", rev = "91215c9a1d79689eb6e33d32d8c39ab81dd0fd15"}
 
 [compat]
 Aqua = "0.8"

@@ -198,7 +198,7 @@ to the observation step (`to_submodel(...; false)` keeps the delay parameters at
         censored_delays(pwindows, swindows, obs_times), false
     )
 
-    obs ~ weight(dists)
+    obs ~ product_distribution(weight.(dists))
 end
 
 md"""
@@ -437,7 +437,7 @@ and the full model.
             interval_censored(dist, sw), upper = D
         )
     end
-    obs ~ weight(icens_dists)
+    obs ~ product_distribution(weight.(icens_dists))
     return obs
 end
 
@@ -570,8 +570,9 @@ model and swaps only the final observation step:
 end
 
 md"""
-Where the marginal model ends in `obs ~ weight(dists)`, integrating each primary
-out, the latent model draws one within-window primary per record from
+Where the marginal model ends in
+`obs ~ product_distribution(weight.(dists))`, integrating each primary out, the
+latent model draws one within-window primary per record from
 `ps ~ PrimaryEvent(dists)`, the distribution of the primary event times, and the
 observed delays follow `obs ~ PrimaryConditional(dists, ps)`, their distribution
 given those primaries.

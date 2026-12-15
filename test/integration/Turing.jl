@@ -106,7 +106,7 @@ end
         icens_dists = map(obs_times, swindows) do D, sw
             truncated(interval_censored(dist, sw), upper = D)
         end
-        obs ~ weight(icens_dists)
+        obs ~ product_distribution(weight.(icens_dists))
         return obs
     end
 
@@ -194,7 +194,7 @@ end
             double_interval_censored(dist, pe; upper = D, interval = sw)
         end
 
-        obs ~ weight(pcens_dists)
+        obs ~ product_distribution(weight.(pcens_dists))
     end
 
     Random.seed!(333)
@@ -286,7 +286,7 @@ end
             double_interval_censored(dist, pe; upper = D, interval = sw)
         end
 
-        obs ~ weight(pcens_dists)
+        obs ~ product_distribution(weight.(pcens_dists))
     end
 
     Random.seed!(444)
