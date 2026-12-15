@@ -94,8 +94,12 @@ end
     end
 
     @model function interval_only_model(swindow_bounds, obs_time_bounds)
-        swindows ~ product_distribution([Uniform(sw[1], sw[2]) for sw in swindow_bounds])
-        obs_times ~ product_distribution([Uniform(ot[1], ot[2]) for ot in obs_time_bounds])
+        swindows ~ product_distribution(
+            [Uniform(sw[1], sw[2]) for sw in swindow_bounds]
+        )
+        obs_times ~ product_distribution(
+            [Uniform(ot[1], ot[2]) for ot in obs_time_bounds]
+        )
 
         dist ~ to_submodel(latent_delay_dist())
 
@@ -161,7 +165,9 @@ end
         return LogNormal(mu, sigma)
     end
 
-    @model function double_censored_model(pwindow_bounds, swindow_bounds, obs_time_bounds)
+    @model function double_censored_model(
+            pwindow_bounds, swindow_bounds, obs_time_bounds
+        )
         pwindows ~ product_distribution(
             [
                 DiscreteUniform(pw[1], pw[2])
@@ -204,7 +210,9 @@ end
     test_obs_times = [10, 9, 11, 10, 12, 10, 9, 11, 10, 12]
 
     # Create and condition the model
-    model = double_censored_model(pwindow_bounds, swindow_bounds, obs_time_bounds)
+    model = double_censored_model(
+        pwindow_bounds, swindow_bounds, obs_time_bounds
+    )
     conditioned_model = fix(
         model,
         (
@@ -234,7 +242,9 @@ end
     @test all(sigma_samples .> 0)
 end
 
-@testitem "Turing.jl simulation from double censored model" tags = [:turing] begin
+@testitem "Turing.jl simulation from double censored model" tags = [
+    :turing,
+] begin
     using Turing
     using DynamicPPL
     using Distributions
@@ -247,7 +257,9 @@ end
         return LogNormal(mu, sigma)
     end
 
-    @model function double_censored_model(pwindow_bounds, swindow_bounds, obs_time_bounds)
+    @model function double_censored_model(
+            pwindow_bounds, swindow_bounds, obs_time_bounds
+        )
         pwindows ~ product_distribution(
             [
                 DiscreteUniform(pw[1], pw[2])
@@ -289,7 +301,9 @@ end
     obs_time_bounds = fill((8, 12), n)
 
     # Create the model and fix parameters to true values
-    base_model = double_censored_model(pwindow_bounds, swindow_bounds, obs_time_bounds)
+    base_model = double_censored_model(
+        pwindow_bounds, swindow_bounds, obs_time_bounds
+    )
     simulation_model = fix(
         base_model,
         (
@@ -317,7 +331,9 @@ end
     @test all(simulated_data[@varname(obs_times)] .<= 12)
 end
 
-@testitem "Turing.jl double_interval_censored logpdf is valid" tags = [:turing] begin
+@testitem "Turing.jl double_interval_censored logpdf is valid" tags = [
+    :turing,
+] begin
     using Distributions
     using ModifiedDistributions: weight
     using Random

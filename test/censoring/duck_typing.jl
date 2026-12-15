@@ -4,16 +4,22 @@
     using Random
     using ConvolvedDistributions: NumericSolver, GaussLegendre
 
-    # Zero-type-parameter duck distribution with only the minimal 9 methods
-    # (no UnivariateDistribution supertype, eltype, partype, insupport, or params).
+    # Zero-type-parameter duck distribution with only the minimal 9 methods (no
+    # UnivariateDistribution supertype, eltype, partype, insupport, or params).
     struct DuckFixedExp end
 
-    Distributions.cdf(::DuckFixedExp, x::Real) = x <= 0 ? zero(float(x)) : -expm1(-0.5 * x)
+    function Distributions.cdf(::DuckFixedExp, x::Real)
+        return x <= 0 ? zero(float(x)) : -expm1(-0.5 * x)
+    end
     function Distributions.logcdf(::DuckFixedExp, x::Real)
         return x <= 0 ? -oftype(float(x), Inf) : log(-expm1(-0.5 * x))
     end
-    Distributions.ccdf(::DuckFixedExp, x::Real) = x <= 0 ? one(float(x)) : exp(-0.5 * x)
-    Distributions.logccdf(::DuckFixedExp, x::Real) = x <= 0 ? zero(float(x)) : -0.5 * x
+    function Distributions.ccdf(::DuckFixedExp, x::Real)
+        return x <= 0 ? one(float(x)) : exp(-0.5 * x)
+    end
+    function Distributions.logccdf(::DuckFixedExp, x::Real)
+        return x <= 0 ? zero(float(x)) : -0.5 * x
+    end
     function Distributions.pdf(::DuckFixedExp, x::Real)
         return x < 0 ? zero(float(x)) : 0.5 * exp(-0.5 * x)
     end
@@ -24,7 +30,8 @@
     Base.maximum(::DuckFixedExp) = Inf
     Base.rand(rng::AbstractRNG, ::DuckFixedExp) = randexp(rng) / 0.5
 
-    # Duck-typed primary event distribution implementing only the minimal contract.
+    # Duck-typed primary event distribution implementing only the minimal
+    # contract.
     struct DuckUniform
         a::Float64
         b::Float64
@@ -38,7 +45,9 @@
     end
     Distributions.logcdf(d::DuckUniform, x::Real) = log(Distributions.cdf(d, x))
     Distributions.ccdf(d::DuckUniform, x::Real) = 1 - Distributions.cdf(d, x)
-    Distributions.logccdf(d::DuckUniform, x::Real) = log(Distributions.ccdf(d, x))
+    Distributions.logccdf(d::DuckUniform, x::Real) = log(
+        Distributions.ccdf(d, x)
+    )
     function Distributions.pdf(d::DuckUniform, x::Real)
         T = float(promote_type(typeof(x), Float64))
         return d.a <= x <= d.b ? T(1 / (d.b - d.a)) : zero(T)
@@ -52,7 +61,8 @@
     Distributions.params(d::DuckUniform) = (d.a, d.b)
     Base.rand(rng::AbstractRNG, d::DuckUniform) = d.a + (d.b - d.a) * rand(rng)
 
-    # Parametric duck distribution without eltype, partype, insupport, or params.
+    # Parametric duck distribution without eltype, partype, insupport, or
+    # params.
     struct DuckExponential{T <: Real}
         rate::T
     end
@@ -87,10 +97,12 @@
     Base.rand(rng::AbstractRNG, d::DuckExponential) = randexp(rng) / d.rate
 end
 
-@testitem "Duck-typed PrimaryCensored parity and Distributions interface" setup = [
+@testitem "Duck-typed PrimaryCensored parity and interface" setup = [
     DuckCensoringHelpers,
 ] begin
-    ref = primary_censored(Exponential(2.0), Uniform(0.0, 1.0); method = NumericSolver())
+    ref = primary_censored(
+        Exponential(2.0), Uniform(0.0, 1.0); method = NumericSolver()
+    )
     cases = [
         primary_censored(DuckFixedExp(), Uniform(0.0, 1.0)),
         primary_censored(DuckFixedExp(), DuckUniform(0.0, 1.0)),
@@ -145,7 +157,9 @@ end
             @test maximum(ic) == maximum(ref)
             @test insupport(ic, 1.0)
             @test !insupport(ic, -1.0)
-            @test params(ic) == (duck isa DuckFixedExp ? (boundaries,) : (0.5, boundaries))
+            @test params(ic) == (
+                duck isa DuckFixedExp ? (boundaries,) : (0.5, boundaries)
+            )
 
             xs = boundaries isa Real ? [0.0, 1.0, 2.0, 5.0] : [0.0, 1.0, 3.0]
             @test pdf(ic, xs) ≈ pdf(ref, xs) atol = 1.0e-12
@@ -167,12 +181,13 @@ end
         end
     end
 
-    # Float32 duck leaf preserves Float32 parameter type without widening to Float64
+    # Float32 duck leaf preserves Float32 parameter type without widening to
+    # Float64
     ic_f32 = interval_censored(DuckExponential(0.5f0), 1.0f0)
     @test Distributions.partype(ic_f32) === Float32
 end
 
-@testitem "Duck-typed double_interval_censored parity and input validation" setup = [
+@testitem "Duck-typed double_interval_censored parity, validation" setup = [
     DuckCensoringHelpers,
 ] begin
     ref = double_interval_censored(
@@ -189,7 +204,9 @@ end
     @test cdf(dic, 2.0) ≈ cdf(ref, 2.0) atol = 1.0e-10
 
     # Primary-only pass-through when no interval/bounds are given
-    dic_primary = double_interval_censored(DuckExponential(0.5), DuckUniform(0.0, 1.0))
+    dic_primary = double_interval_censored(
+        DuckExponential(0.5), DuckUniform(0.0, 1.0)
+    )
     @test dic_primary isa CensoredDistributions.PrimaryCensored
 
     # Reject Number and AbstractArray inputs cleanly
@@ -208,7 +225,9 @@ end
         )
         @test_throws ArgumentError primary_censored(bad, Uniform(0, 1))
         @test_throws ArgumentError primary_censored(DuckFixedExp(), bad)
-        @test_throws ArgumentError CensoredDistributions.IntervalCensored(bad, 1.0)
+        @test_throws ArgumentError CensoredDistributions.IntervalCensored(
+            bad, 1.0
+        )
         @test_throws ArgumentError interval_censored(bad, 1.0)
         @test_throws ArgumentError interval_censored(bad, [0.0, 1.0, 2.0])
         @test_throws ArgumentError double_interval_censored(

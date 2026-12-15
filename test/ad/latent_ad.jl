@@ -1,6 +1,7 @@
 # AD coverage for the latent event-time form (ForwardDiff, in the AD env). Adds
 # the parameter-level marginal==latent equivalence over a trapezoidal integral;
-# the backend matrix covers the scalar conditional gradient in `test/ADFixtures`.
+# the backend matrix covers the scalar conditional gradient in
+# `test/ADFixtures`.
 
 @testitem "latent joint logpdf is ForwardDiff-safe in the parameters" tags = [
     :ad, :forwarddiff,
@@ -31,15 +32,16 @@
     @test isapprox(gm, gl; rtol = 1.0e-3)
 end
 
-@testitem "interval-of-latent conditional gradient is finite at a zero delay" tags = [
+@testitem "interval-of-latent gradient is finite at zero delay" tags = [
     :ad, :forwarddiff,
 ] begin
     using CensoredDistributions, Distributions
     using ForwardDiff: gradient
 
     # A record flooring to zero evaluates the delay cdf at its support boundary,
-    # where `cdf(LogNormal, 0)` is 0 but the naive derivative is `0 * Inf = NaN`;
-    # guarding the boundary keeps the gradient finite for the fit.
+    # where `cdf(LogNormal, 0)` is 0 but the naive derivative is
+    # `0 * Inf = NaN`; guarding the boundary keeps the gradient finite for the
+    # fit.
     function zero_delay_logpdf(θ; p = 0.5)
         ld = latent(
             double_interval_censored(
@@ -55,13 +57,14 @@ end
     @test all(isfinite, g)
 end
 
-@testitem "Gamma latent and PrimaryConditional gradients are ForwardDiff-safe" tags = [
+@testitem "Gamma latent and conditional gradients are ForwardDiff-safe" tags = [
     :ad, :forwarddiff,
 ] begin
     using CensoredDistributions, Distributions
     using ForwardDiff: gradient
 
-    # Bare PrimaryConditional CDF / logcdf / ccdf / logccdf route through *_ad_safe.
+    # Bare PrimaryConditional CDF / logcdf / ccdf / logccdf route through
+    # *_ad_safe.
     g_bare = gradient([2.0, 1.5]) do θ
         sc = PrimaryConditional(
             primary_censored(Gamma(θ[1], θ[2]), Uniform(0, 1)), 0.3
@@ -74,7 +77,8 @@ end
     g_batch = gradient([2.0, 1.5, 0.2, 0.4, 0.6]) do θ
         ld = latent(
             double_interval_censored(
-                Gamma(θ[1], θ[2]), Uniform(0.0, 3.0); upper = 10.0, interval = 1.0
+                Gamma(θ[1], θ[2]), Uniform(0.0, 3.0);
+                upper = 10.0, interval = 1.0
             )
         )
         return logpdf(PrimaryConditional(ld, θ[3:5]), [0.0, 2.0, 3.0])

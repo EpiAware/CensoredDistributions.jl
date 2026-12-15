@@ -16,7 +16,9 @@
     @test CensoredDistributions.get_primary_event(pc) === pe
     @test CensoredDistributions.solver_method(pc) isa
         AbstractSolverMethod
-    pc_num = primary_censored(LogNormal(1.5, 0.75), pe; method = NumericSolver())
+    pc_num = primary_censored(
+        LogNormal(1.5, 0.75), pe; method = NumericSolver()
+    )
     @test CensoredDistributions.solver_method(pc_num) isa NumericSolver
 
     for f in (
