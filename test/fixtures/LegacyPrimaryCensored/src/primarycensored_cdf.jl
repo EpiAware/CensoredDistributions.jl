@@ -2,8 +2,9 @@
 
 Function factory for optimized Weibull g function.
 
-Creates a specialized function with pre-computed constants for g(t; k, λ) = γ(1 + 1/k, (t/λ)^k)
-where γ is the lower incomplete gamma function.
+Creates a specialized function with pre-computed constants for
+g(t; k, λ) = γ(1 + 1/k, (t/λ)^k), where γ is the lower incomplete gamma
+function.
 
 Pre-computes `inv_k = 1/k` and `a = 1 + inv_k` to avoid repeated computation
 in the returned specialized function.
@@ -13,8 +14,8 @@ in the returned specialized function.
 - `λ::Real`: Weibull scale parameter
 
 # Returns
-A specialized function `weibull_g_specialized(t::Real)` that efficiently computes
-the Weibull g function using pre-computed constants.
+A specialized function `weibull_g_specialized(t::Real)` that efficiently
+computes the Weibull g function using pre-computed constants.
 
 # Examples
 ```julia
@@ -47,7 +48,8 @@ numerical integration is forced.
 abstract type AbstractSolverMethod end
 
 @doc "
-Solver that attempts analytical solutions when available, falling back to numerical integration.
+Solver that attempts analytical solutions when available, falling back to
+numerical integration.
 
 Stores a numerical integration solver for use when no analytical solution exists
 for a given distribution pair.
@@ -80,7 +82,11 @@ NumericSolver() = NumericSolver(GaussLegendre(; n = 64))
 
 # New route: an explicit solver method takes precedence and flows through
 # unchanged, so its concrete type fixes the distribution's element type.
-_resolve_solver_method(method::AbstractSolverMethod, solver, force_numeric) = method
+function _resolve_solver_method(
+        method::AbstractSolverMethod, solver, force_numeric
+    )
+    return method
+end
 
 # Default route: no method and no `force_numeric`, prefer analytical (with
 # numeric fallback) using the chosen quadrature solver.
@@ -90,8 +96,9 @@ _resolve_solver_method(::Nothing, solver, ::Nothing) = AnalyticalSolver(solver)
 function _resolve_solver_method(::Nothing, solver, force_numeric::Bool)
     Base.depwarn(
         "`force_numeric` is deprecated; pass `method = NumericSolver()` to " *
-            "force numeric integration or `method = AnalyticalSolver()` for the " *
-            "analytical path (each optionally takes a quadrature solver).",
+            "force numeric integration or `method = AnalyticalSolver()` " *
+            "for the analytical path (each optionally takes a quadrature " *
+            "solver).",
         :primary_censored
     )
     return force_numeric ? NumericSolver(solver) : AnalyticalSolver(solver)
@@ -100,13 +107,15 @@ end
 @doc "
 Compute the CDF of a primary event censored distribution.
 
-Dispatches to either analytical or numerical implementation based on the solver method.
-Analytical solutions are available for specific distribution pairs with Uniform primary events.
-Use `methods(primarycensored_cdf)` to see all available analytical implementations.
+Dispatches to either analytical or numerical implementation based on the
+solver method. Analytical solutions are available for specific distribution
+pairs with Uniform primary events. Use `methods(primarycensored_cdf)` to see
+all available analytical implementations.
 
-For distribution pairs without analytical solutions, numerical integration is used automatically
-when called with an `AnalyticalSolver`. Use `NumericSolver` to force numerical integration
-even when analytical solutions exist (useful for testing and validation).
+For distribution pairs without analytical solutions, numerical integration is
+used automatically when called with an `AnalyticalSolver`. Use `NumericSolver`
+to force numerical integration even when analytical solutions exist (useful
+for testing and validation).
 
 # Arguments
 - `dist`: The delay distribution from primary event to observation
@@ -127,11 +136,15 @@ gamma_dist = Gamma(2.0, 1.5)
 primary_uniform = Uniform(0, 2)
 analytical_method = AnalyticalSolver()
 
-cdf_val = primarycensored_cdf(gamma_dist, primary_uniform, 3.0, analytical_method)
+cdf_val = primarycensored_cdf(
+    gamma_dist, primary_uniform, 3.0, analytical_method
+)
 
 # Force numerical integration
 numeric_method = NumericSolver()
-cdf_numeric = primarycensored_cdf(gamma_dist, primary_uniform, 3.0, numeric_method)
+cdf_numeric = primarycensored_cdf(
+    gamma_dist, primary_uniform, 3.0, numeric_method
+)
 ```
 
 For improved accuracy, load Integrals.jl and pass an Integrals.jl
@@ -143,7 +156,10 @@ function primarycensored_cdf(
         x::Real,
         method::AbstractSolverMethod
     ) where {D1, D2}
-    error("primarycensored_cdf not implemented for method type $(typeof(method))")
+    error(
+        "primarycensored_cdf not implemented for method type " *
+            "$(typeof(method))"
+    )
 end
 
 @doc "
@@ -166,23 +182,29 @@ function primarycensored_cdf(
         method::AnalyticalSolver
     ) where {D1, D2}
     # Default behavior: use numerical integration
-    return primarycensored_cdf(dist, primary_event, x, NumericSolver(method.solver))
+    return primarycensored_cdf(
+        dist, primary_event, x, NumericSolver(method.solver)
+    )
 end
 
 @inline function _cdf_return_type(dist, primary_event, x::Real)
-    return promote_type(Float64, _partype(dist), _partype(primary_event), typeof(float(x)))
+    return promote_type(
+        Float64, _partype(dist), _partype(primary_event), typeof(float(x))
+    )
 end
 
 @doc "
 Numerical CDF implementation for primary event censored distributions.
 
-Computes the CDF using numerical integration when no analytical solution is available.
-The integral computed is:
+Computes the CDF using numerical integration when no analytical solution is
+available. The integral computed is:
 ```math
-F_{S+}(x) = \\int_{\\max(x-u_{\\max}, s_{\\min})}^{x-u_{\\min}} F_S(u) f_U(x-u) du
+F_{S+}(x) = \\int_{a}^{b} F_S(u) f_U(x-u) du,
 ```
-where F_S is the delay distribution CDF, f_U is the primary event distribution PDF,
-u_min and u_max are the primary event bounds, and s_min is the delay minimum.
+with ``a = \\max(x-u_{\\max}, s_{\\min})`` and ``b = x-u_{\\min}``,
+where F_S is the delay distribution CDF, f_U is the primary event
+distribution PDF, u_min and u_max are the primary event bounds, and s_min is
+the delay minimum.
 
 Handles edge cases and uses the solver stored in the NumericSolver method.
 "
@@ -249,8 +271,9 @@ F_{S+}(d) = \\frac{d \\, F_T(d) - q \\, F_T(q) - (M_T(d) - M_T(q))}{w_P}
 ```
 
 where ``d = x - u_{\\min}``, ``q = \\max(d - w_P, 0)``, ``w_P`` is the primary
-window width, ``F_T`` is the delay CDF, and ``M_T(t) = \\int_0^t u \\, f_T(u) \\, du``
-is the partial first moment of the delay.
+window width, ``F_T`` is the delay CDF, and
+``M_T(t) = \\int_0^t u \\, f_T(u) \\, du`` is the partial first moment of the
+delay.
 
 This helper is the shared arithmetic shape of the three built-in analytical
 pairs (Gamma / LogNormal / Weibull + Uniform) and is exposed as public (but
@@ -260,7 +283,8 @@ without re-deriving the formula. Supply ``M_T`` in whatever closed form the
 delay distribution admits - for the built-ins:
 
 - Gamma: ``M_T(t) = k\\theta \\cdot F_T(t; k+1, \\theta)``.
-- LogNormal: ``M_T(t) = e^{\\mu + \\sigma^2/2} \\cdot F_T(t; \\mu + \\sigma^2, \\sigma)``.
+- LogNormal: ``M_T(t) = E_T \\cdot F_T(t; \\mu + \\sigma^2, \\sigma)`` with
+  ``E_T = e^{\\mu + \\sigma^2/2}``.
 - Weibull: ``M_T(t) = \\lambda \\cdot \\gamma(1 + 1/k, (t/\\lambda)^k)``.
 
 When `q` is clamped to 0 (i.e. ``d \\le w_P``), pass `F_T_q = 0` and
@@ -320,12 +344,13 @@ end
 
 Analytical CDF for Gamma delay with Uniform primary event distribution.
 
-Partial first moment is ``M_T(t) = k\\theta \\cdot F_T(t; k+1, \\theta)``. See the
+Partial first moment is
+``M_T(t) = k\\theta \\cdot F_T(t; k+1, \\theta)``. See the
 [primarycensored R package](https://primarycensored.epinowcast.org/articles/analytic-solutions.html)
 for the derivation.
 
-``F_T(\\cdot; k+1, \\theta)`` is obtained from ``F_T(\\cdot; k, \\theta)`` via the
-recursion ``P(k+1, y) = P(k, y) - y^k e^{-y} / \\Gamma(k+1)``, halving the
+``F_T(\\cdot; k+1, \\theta)`` is obtained from ``F_T(\\cdot; k, \\theta)`` via
+the recursion ``P(k+1, y) = P(k, y) - y^k e^{-y} / \\Gamma(k+1)``, halving the
 number of hypergeometric evaluations. `y^k` and `inv(Γ(k+1))` are shared
 between ``F_T`` and ``M_T`` at each endpoint.
 "
@@ -379,8 +404,9 @@ end
 Analytical CDF for LogNormal delay with Uniform primary event distribution.
 
 Partial first moment is
-``M_T(t) = e^{\\mu + \\sigma^2/2} \\cdot F_T(t;\\, \\mu + \\sigma^2,\\, \\sigma)``,
-i.e. the mean times the CDF of the parameter-shifted LogNormal. See the
+``M_T(t) = E_T \\cdot F_T(t;\\, \\mu + \\sigma^2,\\, \\sigma)``, with
+``E_T = e^{\\mu + \\sigma^2/2}``, i.e. the mean times the CDF of the
+parameter-shifted LogNormal. See the
 [primarycensored R package](https://primarycensored.epinowcast.org/articles/analytic-solutions.html)
 for the derivation.
 "
@@ -417,7 +443,9 @@ function primarycensored_cdf(
         M_T_q = zero(T)
     end
 
-    return primarycensored_uniform_cdf_formula(d, q, F_T_d, F_T_q, M_T_d, M_T_q, pwindow)
+    return primarycensored_uniform_cdf_formula(
+        d, q, F_T_d, F_T_q, M_T_d, M_T_q, pwindow
+    )
 end
 
 @doc "
@@ -461,7 +489,9 @@ function primarycensored_cdf(
         M_T_q = zero(T)
     end
 
-    return primarycensored_uniform_cdf_formula(d, q, F_T_d, F_T_q, M_T_d, M_T_q, pwindow)
+    return primarycensored_uniform_cdf_formula(
+        d, q, F_T_d, F_T_q, M_T_d, M_T_q, pwindow
+    )
 end
 
 # ============================================================================
@@ -472,9 +502,10 @@ end
 
 Compute the log CDF of a primary event censored distribution.
 
-Dispatches to either analytical or numerical implementation based on the solver method.
-Computes log(CDF) with appropriate handling for edge cases where CDF = 0.
-Returns -Inf when the probability is zero or when numerical issues occur.
+Dispatches to either analytical or numerical implementation based on the
+solver method. Computes log(CDF) with appropriate handling for edge cases
+where CDF = 0. Returns -Inf when the probability is zero or when numerical
+issues occur.
 
 # Arguments
 - `dist`: The delay distribution from primary event to observation

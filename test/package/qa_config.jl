@@ -23,15 +23,4 @@ const QA_CONFIG = (
     # is not regenerated from docs_config.jl.
     docs_pages_in_sync = false,
     extensions = (),
-    # The legacy fixture is a frozen copy of the pre-0.3 implementation, kept
-    # verbatim as the parity reference, so it is not restyled.
-    style = (;
-        ignore = [
-            "test/fixtures/LegacyPrimaryCensored/src/" * f for f in (
-                    "LegacyPrimaryCensored.jl", "PrimaryCensored.jl",
-                    "duck_typing.jl", "integration.jl",
-                    "primarycensored_cdf.jl", "quantile_optimization.jl",
-                )
-        ],
-    ),
 )
