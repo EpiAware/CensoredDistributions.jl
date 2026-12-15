@@ -41,7 +41,7 @@ julia> round(cdf(d, 0.5); digits = 4)
 julia> round(mean(d); digits = 4)  # above the Uniform(0, 1) mean of 0.5
 0.6206
 
-julia> d_low = ExponentiallyTilted(0.0, 1.0, -1.5);  # tilted towards earlier times
+julia> d_low = ExponentiallyTilted(0.0, 1.0, -1.5);  # towards earlier times
 
 julia> round(mean(d_low); digits = 4)
 0.3794

@@ -1,4 +1,4 @@
-"""
+@doc """
     _check_dist(d, name::AbstractString = "dist")
 
 Validate that `d` is a distribution-like object rather than a scalar
@@ -16,7 +16,7 @@ function _check_dist(d, name::AbstractString = "dist")
     return d
 end
 
-"""
+@doc """
     _cdf_ad_safe(d, x::Real)
 
 Route `UnivariateDistribution` values through `EpiAwareADTools.cdf_ad_safe`
@@ -25,16 +25,18 @@ and fall back to `Distributions.cdf` for duck-typed distributions.
 @inline _cdf_ad_safe(d::UnivariateDistribution, x::Real) = cdf_ad_safe(d, x)
 @inline _cdf_ad_safe(d, x::Real) = cdf(d, x)
 
-"""
+@doc """
     _logcdf_ad_safe(d, x::Real)
 
 Route `UnivariateDistribution` values through `EpiAwareADTools.logcdf_ad_safe`
 and fall back to `Distributions.logcdf` for duck-typed distributions.
 """
-@inline _logcdf_ad_safe(d::UnivariateDistribution, x::Real) = logcdf_ad_safe(d, x)
+@inline function _logcdf_ad_safe(d::UnivariateDistribution, x::Real)
+    return logcdf_ad_safe(d, x)
+end
 @inline _logcdf_ad_safe(d, x::Real) = logcdf(d, x)
 
-"""
+@doc """
     _insupport(d, x::Real)
 
 Check whether `x` is in the support of `d`, falling back to
@@ -49,7 +51,7 @@ Check whether `x` is in the support of `d`, falling back to
     return minimum(d) <= x <= maximum(d)
 end
 
-"""
+@doc """
     _dist_eltype(::Type{D}) where {D}
 
 Return `eltype(D)` when defined specifically, mapping `Any` (default for
@@ -76,7 +78,7 @@ end
     return T === Union{} ? Float64 : T
 end
 
-"""
+@doc """
     _partype(d)
 
 Infer the floating-point parameter element type of `d` without falling back
@@ -86,7 +88,7 @@ numbers.
 @inline _partype(d::Distribution) = Distributions.partype(d)
 @inline _partype(d) = _struct_partype(typeof(d))
 
-"""
+@doc """
     _params(d)
 
 Return `Distributions.params(d)`, or `()` for zero-field duck types that do not
@@ -98,7 +100,7 @@ define `params`.
     return params(d)
 end
 
-"""
+@doc """
     _initial_mean(d)
 
 Compute an initial location estimate for `d`, using `mean(d)` for
@@ -114,14 +116,16 @@ Compute an initial location estimate for `d`, using `mean(d)` for
     return 0.0
 end
 
-"""
+@doc """
     _initial_quantile(d, p::Real)
 
 Compute an initial quantile guess for `d` at probability `p`, using
 `quantile(d, p)` for `UnivariateDistribution` and
 `ConvolvedDistributions.cdf_bracket_quantile` otherwise.
 """
-@inline _initial_quantile(d::UnivariateDistribution, p::Real) = float(quantile(d, p))
+@inline function _initial_quantile(d::UnivariateDistribution, p::Real)
+    return float(quantile(d, p))
+end
 @inline _initial_quantile(d, p::Real) = cdf_bracket_quantile(d, p)
 
 # `n` draws of `d`, typed from a single draw: `Float64` for a proper law, and

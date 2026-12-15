@@ -106,8 +106,9 @@ end
 function primary_event_on(pe, lower::Real, upper::Real)
     throw(
         ArgumentError(
-            "primary_event_on has no rule for a $(nameof(typeof(pe))) primary " *
-                "event; supported: Uniform, ExponentiallyTilted"
+            "primary_event_on has no rule for a " *
+                "$(nameof(typeof(pe))) primary event; supported: Uniform, " *
+                "ExponentiallyTilted"
         )
     )
 end
