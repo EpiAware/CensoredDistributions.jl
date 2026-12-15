@@ -35,8 +35,8 @@ end
             @test ccdf(new, x) ≈ ccdf(old, x) atol = 1.0e-8
             # Near log(1) = 0 the two agree to the cdf tolerance, not rtol.
             if cdf(old, x) > 1.0e-10
-                @test logcdf(new, x) ≈ logcdf(old, x) rtol = 1.0e-6 atol =
-                    1.0e-8
+                ref = logcdf(old, x)
+                @test logcdf(new, x) ≈ ref rtol = 1.0e-6 atol = 1.0e-8
             end
         end
     end

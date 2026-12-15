@@ -500,8 +500,8 @@ end
                         # default solver `GaussLegendre(; n = 64)` leaves a
                         # residual that propagates through both logpdf's
                         # internal FD and the cdf used here.
-                        @test logpdf_val ≈ log(numerical_derivative) rtol =
-                            1.0e-5
+                        ref = log(numerical_derivative)
+                        @test logpdf_val ≈ ref rtol = 1.0e-5
                     end
                 end
             end

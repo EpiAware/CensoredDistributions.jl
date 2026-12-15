@@ -52,8 +52,8 @@ end
         @test sum(pdf.(dic, 0.0:1.0:400.0)) ≈ occ atol = 1.0e-6
         # Each interval's mass is the difference of the window-averaged cdf.
         for k in (1.0, 3.0, 5.0)
-            @test pdf(dic, k) ≈ window_cdf(m, k + 1) - window_cdf(m, k) atol =
-                1.0e-6
+            mass = window_cdf(m, k + 1) - window_cdf(m, k)
+            @test pdf(dic, k) ≈ mass atol = 1.0e-6
         end
     end
 end
