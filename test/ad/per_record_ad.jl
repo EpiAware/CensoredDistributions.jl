@@ -5,6 +5,8 @@
     # whole product law must differentiate under plain Enzyme (no runtime
     # activity) in both modes and match ForwardDiff.
     using ADTypes: AutoEnzyme, AutoForwardDiff
+    using CensoredDistributions: double_interval_censored
+    using Distributions: Gamma, Uniform, logpdf
     using DifferentiationInterface: gradient, Constant
     using Enzyme: Enzyme
     using ForwardDiff: ForwardDiff
