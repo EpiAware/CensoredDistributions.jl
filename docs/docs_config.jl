@@ -19,4 +19,8 @@ const BENCHMARK_STUBS = [
 const LINKCHECK_IGNORE = [
     r"censoreddistributions\.epiaware\.org/stable",
 ]
+# Docs link CITATION.cff on `dev`; drop once CITATION.cff is on `main`.
+const INDEX_REWRITES = [
+    "blob/main/CITATION.cff" => "blob/dev/CITATION.cff",
+]
 const DEVELOPMENT_OWNED_PAGES = ["contributing.md"]
