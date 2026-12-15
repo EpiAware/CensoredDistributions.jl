@@ -96,8 +96,15 @@ function double_interval_censored(
         interval::Union{Real, Nothing} = nothing,
         method = nothing
     )
-    # Start with primary censoring (always applied)
-    pc = primary_censored(dist, primary_event; method = method)
+    return _double_interval_censored(
+        dist, primary_event, lower, upper, interval, method
+    )
+end
+
+# Positional core. Enzyme on Julia 1.13 miscompiles the keyword body of the
+# constructor above (an LLVM verification failure), so the work happens here.
+function _double_interval_censored(dist, primary_event, lower, upper, interval, method)
+    pc = PrimaryCensored(dist, primary_event, _resolve_method(method))
     return _truncate_and_censor(pc, lower, upper, interval)
 end
 
