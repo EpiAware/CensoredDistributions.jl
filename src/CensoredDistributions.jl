@@ -38,7 +38,7 @@ import Base: minimum, maximum
 # extension)
 using Distributions: Distributions, Distribution, UnivariateDistribution,
     Continuous, Multivariate,
-    ValueSupport, Discrete, Truncated, truncated,
+    ValueSupport, Discrete, Truncated, truncated, Product,
     product_distribution, Exponential, Gamma, LogNormal, Uniform,
     Weibull, _in_closed_interval
 
