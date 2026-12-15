@@ -1,5 +1,6 @@
 @doc "
-Internal utilities for quantile optimization shared across censored distributions.
+Internal utilities for quantile optimization shared across censored
+distributions.
 
 Provides common optimization logic for computing quantiles when analytical
 solutions are not available.

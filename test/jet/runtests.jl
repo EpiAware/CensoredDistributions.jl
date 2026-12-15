@@ -31,5 +31,7 @@ if @isdefined(JET_REPORT_FILTER)
     isempty(kept) || error("JET found $(length(kept)) report(s)")
     println("JET: no reports survived the configured filter")
 else
-    JET.test_package(CensoredDistributions; target_modules = (CensoredDistributions,))
+    JET.test_package(
+        CensoredDistributions; target_modules = (CensoredDistributions,)
+    )
 end

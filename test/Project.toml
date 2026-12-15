@@ -28,10 +28,11 @@ TestItems = "1c621080-faea-4a02-84b6-bbd5e436b8fe"
 Turing = "fce5fe82-541a-59a6-adf8-730c64b5f9a0"
 
 [sources]
+EpiAwarePackageTools = {url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "0e0334d8b1d2b62a8965273b120086b5850590ed"}
 LegacyPrimaryCensored = {path = "fixtures/LegacyPrimaryCensored"}
 CensoredDistributions = {path = ".."}
-ComposedDistributions = {url = "https://github.com/EpiAware/ComposedDistributions.jl", rev = "46f1348cc9fb57af77bcba55acc709e6b47f31fc"}  # pragma: allowlist secret
-ModifiedDistributions = {url = "https://github.com/EpiAware/ModifiedDistributions.jl", rev = "0a53fe93c76b9fde3acbcdbb9df1931c41d8ea4b"}  # pragma: allowlist secret
+ComposedDistributions = {url = "https://github.com/EpiAware/ComposedDistributions.jl", rev = "46f1348cc9fb57af77bcba55acc709e6b47f31fc"}
+ModifiedDistributions = {url = "https://github.com/EpiAware/ModifiedDistributions.jl", rev = "0a53fe93c76b9fde3acbcdbb9df1931c41d8ea4b"}
 
 [compat]
 Aqua = "0.8"
@@ -42,7 +43,7 @@ Coverage = "1.9"
 Distributions = "0.25"
 Documenter = "1.20"
 DynamicPPL = "0.39, 0.40, 0.41, 0.42"
-EpiAwarePackageTools = "0.5.3"
+EpiAwarePackageTools = "0.6"
 ExplicitImports = "1.15"
 FlexiChains = "0.4, 0.5, 0.6"
 HypothesisTests = "0.12"

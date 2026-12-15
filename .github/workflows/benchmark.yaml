@@ -50,11 +50,10 @@ permissions:
   pull-requests: write
   issues: write
 
-# The Julia version and thread count the benchmarks run on. Set them with the
-# `benchmark_julia_version` and `benchmark_threads` scaffold options. One
-# version is enough for timings, so there is no version matrix.
+# The thread count the benchmarks run on, set with the `benchmark_threads`
+# scaffold option. One Julia version (the current release) is enough for
+# timings, so there is no version matrix.
 env:
-  BENCHMARK_JULIA_VERSION: '1'
   JULIA_NUM_THREADS: '1'
   # Rounds of base and pull request, set with `benchmark_rounds`.
   BENCHMARK_ROUNDS: 2
@@ -79,7 +78,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
       - uses: julia-actions/setup-julia@v3
         with:
-          version: ${{ env.BENCHMARK_JULIA_VERSION }}
+          version: '1'
       - uses: julia-actions/cache@v3
       # The benchmark environment installs the package as a dependency
       # (`Pkg.develop` + `Pkg.instantiate` below), and Pkg honours only the
@@ -108,7 +107,7 @@ jobs:
                 Pkg.PackageSpec(name = "LocalRegistry"),
                 Pkg.PackageSpec(
                     name = "EpiAwarePackageTools",
-                    version = "0.5")])
+                    url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "0e0334d8b1d2b62a8965273b120086b5850590ed")])
             using EpiAwarePackageTools.Benchmarks: bootstrap_sources_registry
             done = bootstrap_sources_registry(pwd())
             println(isempty(done) ? "no unregistered [sources] deps" :
@@ -172,7 +171,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
       - uses: julia-actions/setup-julia@v3
         with:
-          version: ${{ env.BENCHMARK_JULIA_VERSION }}
+          version: '1'
       - uses: julia-actions/cache@v3
       # The benchmark environment installs the package as a dependency
       # (`Pkg.develop` + `Pkg.instantiate` below), and Pkg honours only the
@@ -201,7 +200,7 @@ jobs:
                 Pkg.PackageSpec(name = "LocalRegistry"),
                 Pkg.PackageSpec(
                     name = "EpiAwarePackageTools",
-                    version = "0.5")])
+                    url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "0e0334d8b1d2b62a8965273b120086b5850590ed")])
             using EpiAwarePackageTools.Benchmarks: bootstrap_sources_registry
             done = bootstrap_sources_registry(pwd())
             println(isempty(done) ? "no unregistered [sources] deps" :
@@ -235,8 +234,13 @@ jobs:
               order="pr main"
             fi
             for rev in $order; do
+              # A base that failed in this cell is not run again.
+              if [ -e "rounds/main-failed-${{ matrix.slug }}" ] &&
+                  [ "$rev" = main ]; then
+                continue
+              fi
               echo "::group::round $round, $rev"
-              (cd "$RUNNER_TEMP/rev/$rev" &&
+              if ! (cd "$RUNNER_TEMP/rev/$rev" &&
                 julia --project=benchmark -e '
                   using BenchmarkTools
                   include("benchmark/benchmarks.jl")
@@ -259,6 +263,16 @@ jobs:
                   results = run(suite; verbose = true, seconds = 1)
                   BenchmarkTools.save(ARGS[1], results)' \
                   "$GITHUB_WORKSPACE/rounds/$rev-${{ matrix.slug }}-$round.json")
+              then
+                echo "::endgroup::"
+                # Only the base is tolerated: its failure is not this pull
+                # request's. The comment then shows the head alone.
+                [ "$rev" = main ] || exit 1
+                echo "::warning::The base revision failed to run for ${{ matrix.slug }}; its results are head-only."
+                rm -f rounds/main-${{ matrix.slug }}-*.json
+                touch "rounds/main-failed-${{ matrix.slug }}"
+                continue
+              fi
               echo "::endgroup::"
             done
           done
@@ -278,7 +292,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
       - uses: julia-actions/setup-julia@v3
         with:
-          version: ${{ env.BENCHMARK_JULIA_VERSION }}
+          version: '1'
       - uses: actions/download-artifact@v8
         with:
           pattern: bench-*
@@ -287,7 +301,9 @@ jobs:
       - name: Build comparison comment
         # Merges the rounds and cells of each revision to their minimum, then
         # builds the comment from the two merged files. Runs in a scratch env
-        # that always carries the kit and `BenchmarkTools`.
+        # that always carries the kit and `BenchmarkTools`. A base that failed
+        # to run left a `main-failed-*` marker and no results: the comment
+        # then shows the head alone, with a note naming those cells.
         run: |
           julia -e '
             using Pkg
@@ -295,16 +311,23 @@ jobs:
             Pkg.add([
                 Pkg.PackageSpec(
                     name = "EpiAwarePackageTools",
-                    version = "0.5"),
+                    url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "0e0334d8b1d2b62a8965273b120086b5850590ed"),
                 Pkg.PackageSpec(name = "BenchmarkTools")])
             using EpiAwarePackageTools.Benchmarks: min_merge
             for rev in ("pr", "main")
                 files = filter(
-                    f -> startswith(f, rev * "-"), readdir("rounds"))
-                min_merge("results-$rev.json", joinpath.("rounds", files))
+                    f -> startswith(f, rev * "-") && endswith(f, ".json"),
+                    readdir("rounds"))
+                isempty(files) ||
+                    min_merge("results-$rev.json", joinpath.("rounds", files))
             end
+            failed = [replace(f, "main-failed-" => "")
+                      for f in readdir("rounds")
+                      if startswith(f, "main-failed-")]
+            ENV["BENCHMARK_BASE_FAILED"] = join(failed, ",")
             empty!(ARGS)
-            append!(ARGS, ["results-pr.json", "results-main.json",
+            append!(ARGS, ["results-pr.json",
+                           isfile("results-main.json") ? "results-main.json" : "",
                            "comment.md"])
             include("benchmark/compare.jl")'
       - uses: actions/upload-artifact@v7
