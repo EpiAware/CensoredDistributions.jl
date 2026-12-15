@@ -29,9 +29,27 @@ When r → 0, all functions reduce to the uniform distribution on [min, max].
 - For r > 0: distribution is tilted towards higher values (increasing density)
 - For r < 0: distribution is tilted towards lower values (decreasing density)
 
+# Examples
+```jldoctest
+julia> using CensoredDistributions, Distributions
+
+julia> d = ExponentiallyTilted(0.0, 1.0, 1.5);  # tilted towards later times
+
+julia> round(cdf(d, 0.5); digits = 4)
+0.3208
+
+julia> round(mean(d); digits = 4)  # above the Uniform(0, 1) mean of 0.5
+0.6206
+
+julia> d_low = ExponentiallyTilted(0.0, 1.0, -1.5);  # towards earlier times
+
+julia> round(mean(d_low); digits = 4)
+0.3794
+```
+
 """
 struct ExponentiallyTilted{T <: Real} <:
-       UnivariateDistribution{Continuous}
+    UnivariateDistribution{Continuous}
     "Lower bound of the distribution support."
     min::T
     "Upper bound of the distribution support."
@@ -44,7 +62,7 @@ struct ExponentiallyTilted{T <: Real} <:
         isfinite(min) || throw(ArgumentError("min must be finite"))
         isfinite(max) || throw(ArgumentError("max must be finite"))
         isfinite(r) || throw(ArgumentError("r must be finite"))
-        new{T}(min, max, r)
+        return new{T}(min, max, r)
     end
 end
 
@@ -57,16 +75,21 @@ For r > 0, the distribution is tilted towards higher values; for r < 0, towards
 lower values. When r ≈ 0, it approaches a uniform distribution.
 
 # Examples
-```@example
-using CensoredDistributions, Distributions
+```jldoctest
+julia> using CensoredDistributions, Distributions
 
-# Exponentially increasing distribution
-d1 = ExponentiallyTilted(0.0, 1.0, 2.0)
-pdf(d1, 0.5)
+julia> d1 = ExponentiallyTilted(0.0, 1.0, 2.0);  # exponentially increasing
 
-# Nearly uniform distribution (small r)
-d3 = ExponentiallyTilted(0.0, 1.0, 1e-10)
-rand(d3, 5)
+julia> round(pdf(d1, 0.5); digits = 4)
+0.8509
+
+julia> d3 = ExponentiallyTilted(0.0, 1.0, 1e-10);  # nearly uniform (small r)
+
+julia> round(pdf(d3, 0.5); digits = 4)
+1.0
+
+julia> all(x -> 0 <= x <= 1, rand(d3, 5))
+true
 ```
 "
 function ExponentiallyTilted(min::Real, max::Real, r::Real)
@@ -87,7 +110,7 @@ insupport(d::ExponentiallyTilted, x::Real) = d.min ≤ x ≤ d.max
 
 # Helper function to compute log normalisation constant
 function _log_normalisation_constant(min::Real, max::Real, r::Real)
-    if abs(r) < 1e-10
+    if abs(r) < 1.0e-10
         # For r ≈ 0, reduces to uniform: log(max - min)
         return log(max - min)
     else
@@ -119,7 +142,7 @@ function logpdf(d::ExponentiallyTilted, x::Real)
     if !insupport(d, x)
         return -Inf
     end
-    if abs(d.r) < 1e-10
+    if abs(d.r) < 1.0e-10
         # For r ≈ 0, uniform distribution: log(1/(max-min))
         return -log(d.max - d.min)
     else
@@ -143,7 +166,7 @@ function cdf(d::ExponentiallyTilted, x::Real)
         return 1.0
     end
 
-    if abs(d.r) < 1e-10
+    if abs(d.r) < 1.0e-10
         # For r ≈ 0, uniform distribution: (x - min) / (max - min)
         return (x - d.min) / (d.max - d.min)
     else
@@ -171,7 +194,7 @@ function logcdf(d::ExponentiallyTilted, x::Real)
     elseif x ≥ d.max
         return 0.0
     end
-    if abs(d.r) < 1e-10
+    if abs(d.r) < 1.0e-10
         # For r ≈ 0, uniform distribution: log((x - min) / (max - min))
         return log((x - d.min) / (d.max - d.min))
     else
@@ -197,7 +220,7 @@ function quantile(d::ExponentiallyTilted, p::Real)
         return d.max
     end
 
-    if abs(d.r) < 1e-10
+    if abs(d.r) < 1.0e-10
         # For r ≈ 0, uniform distribution: min + p * (max - min)
         return d.min + p * (d.max - d.min)
     else
@@ -234,14 +257,14 @@ Compute the mean of the distribution.
 See also: [`var`](@ref), [`std`](@ref)
 "
 function mean(d::ExponentiallyTilted)
-    if abs(d.r) < 1e-10
+    if abs(d.r) < 1.0e-10
         # For r ≈ 0, uniform distribution: (min + max) / 2
         return (d.min + d.max) / 2
     else
         r_range = d.r * (d.max - d.min)
         exp_r_range = exp(r_range)
         return d.min + (d.max - d.min) *
-                       (exp_r_range / (exp_r_range - 1) - 1 / r_range)
+            (exp_r_range / (exp_r_range - 1) - 1 / r_range)
     end
 end
 
@@ -253,7 +276,7 @@ Compute the variance of the distribution.
 See also: [`mean`](@ref), [`std`](@ref)
 "
 function var(d::ExponentiallyTilted)
-    if abs(d.r) < 1e-10
+    if abs(d.r) < 1.0e-10
         # For r ≈ 0, uniform distribution: (max - min)² / 12
         range = d.max - d.min
         return range^2 / 12
@@ -264,9 +287,11 @@ function var(d::ExponentiallyTilted)
 
         mean_y = range * exp_r_range / (exp_r_range - 1) - 1 / d.r
 
-        second_moment_y = (range^2 * exp_r_range - 2 * range * exp_r_range / d.r +
-                           2 * exp_r_range / d.r^2 - 2 / d.r^2) /
-                          (exp_r_range - 1)
+        second_moment_y = (
+            range^2 * exp_r_range - 2 * range * exp_r_range / d.r +
+                2 * exp_r_range / d.r^2 - 2 / d.r^2
+        ) /
+            (exp_r_range - 1)
 
         second_moment = d.min^2 + 2 * d.min * mean_y + second_moment_y
 

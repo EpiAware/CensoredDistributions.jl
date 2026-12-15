@@ -1,0 +1,30 @@
+# MANAGED by EpiAwarePackageTools.scaffold — do not edit by hand.
+name: Registrability
+
+# Registration-safety checks (thin caller of the EpiAware/.github reusable):
+# that every dependency is registrable, and that no org reverse-dependency's
+# compat is stranded by the version under test. Runs when a change could
+# affect registrability (a Project.toml edit), on demand, and on main so the
+# default branch is always known-registrable.
+#
+# The reverse-dep check is a warning by default; a breaking release
+# legitimately strands a downstream bound. Set fail_on_revdep_break: true on
+# the caller job to gate on it.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Project.toml'
+  pull_request:
+    paths:
+      - 'Project.toml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  registrability:
+    uses: EpiAware/.github/.github/workflows/registrability.yml@71983c1c783b3e7195a64ba2c34a6bb4c686c07f

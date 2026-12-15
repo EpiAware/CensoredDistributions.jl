@@ -104,7 +104,7 @@ julia --project=test test/runtests.jl skip_quality
 
 ### Literate.jl tutorials
 
-The tutorials use [Literate.jl](https://fredrikekre.github.io/Literate.jl/) scripts located in `docs/src/getting-started/tutorials/`.
+The tutorials use [Literate.jl](https://fredrikekre.github.io/Literate.jl/) scripts located in `docs/src/tutorials/`.
 These are converted to markdown during the documentation build.
 
 #### Working with tutorials
@@ -113,7 +113,7 @@ Tutorials are plain Julia `.jl` files using `md"""..."""` blocks for markdown.
 You can run them directly in the REPL or as scripts.
 
 1. **Adding new tutorials**:
-   - Create a `.jl` file in `docs/src/getting-started/tutorials/`
+   - Create a `.jl` file in `docs/src/tutorials/`
    - Add a `Literate.markdown()` call in `docs/make.jl`
    - Add the generated `.md` file to `docs/pages.jl`
 
@@ -136,7 +136,7 @@ You can run them directly in the REPL or as scripts.
 
 ### Documentation structure
 
-- `docs/src/getting-started/`: User-facing documentation
+- `docs/src/tutorials/`: User-facing documentation
 - `docs/src/lib/`: API documentation (auto-generated)
 - `docs/src/developer/`: Developer and contributor documentation
 

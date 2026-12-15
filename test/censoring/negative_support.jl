@@ -23,8 +23,9 @@
             cdfs = [cdf(d, x) for x in xs]
             @test issorted(cdfs)
 
-            # PMF as CDF difference (consistency check implicitly via logpdf structure)
-            # logpdf is computed via difference in CDFs for PrimaryCensored
+            # PMF as CDF difference (consistency check implicitly via logpdf
+            # structure) logpdf is computed via difference in CDFs for
+            # PrimaryCensored
             for x in -5.0:2.0:5.0
                 @test exp(logpdf(d, x)) >= 0.0
             end
@@ -39,7 +40,7 @@
             for p in ps
                 q = quantile(d, p)
                 @test isfinite(q)
-                @test cdf(d, q) ≈ p atol=1e-3
+                @test cdf(d, q) ≈ p atol = 1.0e-3
             end
         end
     end
@@ -83,8 +84,10 @@ end
 
     for dist in delays
         # Un-truncated (lower=nothing)
-        d = double_interval_censored(dist; upper = 10.0, interval = 1.0,
-            primary_event = Uniform(0.0, 1.0), lower = nothing)
+        d = double_interval_censored(
+            dist, Uniform(0.0, 1.0);
+            upper = 10.0, interval = 1.0, lower = nothing
+        )
 
         # Sampling within [L, D) is not natively bounded below for lower=nothing
         # but the sampler should not fail.

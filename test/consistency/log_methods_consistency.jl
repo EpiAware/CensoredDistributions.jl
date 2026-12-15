@@ -1,4 +1,4 @@
-@testitem "Test log methods consistency across all CensoredDistributions types" begin
+@testitem "log methods consistency across CensoredDistributions types" begin
     using Distributions
 
     # Helper function to safely extract underlying distribution type
@@ -24,7 +24,7 @@
         primary_censored(Gamma(2.0, 1.5), Uniform(0, 1)),
         primary_censored(LogNormal(1.0, 0.5), Uniform(0.5, 1.5)),
         primary_censored(Exponential(2.0), Uniform(0, 2)),
-        primary_censored(Weibull(1.5, 2.0), Uniform(0, 0.5))
+        primary_censored(Weibull(1.5, 2.0), Uniform(0, 0.5)),
     ]
 
     # Test IntervalCensored distributions (regular intervals)
@@ -32,7 +32,7 @@
         interval_censored(Normal(5, 2), 1.0),
         interval_censored(Gamma(3, 1), 0.5),
         interval_censored(LogNormal(1, 0.5), 0.25),
-        interval_censored(Exponential(1), 2.0)
+        interval_censored(Exponential(1), 2.0),
     ]
 
     # Test IntervalCensored distributions (arbitrary intervals)
@@ -40,22 +40,24 @@
         interval_censored(Normal(0, 1), [0.0, 2.0, 5.0]),
         interval_censored(Gamma(2, 1), [0.0, 1.0, 3.0, 6.0]),
         interval_censored(Exponential(0.5), [-1.0, 1.0, 4.0]),
-        interval_censored(truncated(Normal(0, 1), -3, 3), [-2.0, 0.0, 2.0])
+        interval_censored(truncated(Normal(0, 1), -3, 3), [-2.0, 0.0, 2.0]),
     ]
 
     # Test DoubleIntervalCensored distributions
     dic_distributions = [
-        double_interval_censored(Gamma(2, 1); primary_event = Uniform(0, 1)),
+        double_interval_censored(Gamma(2, 1), Uniform(0, 1)),
+        double_interval_censored(LogNormal(1, 0.5), Uniform(0, 1); upper = 10),
+        double_interval_censored(Exponential(1), Uniform(0, 1); interval = 0.5),
         double_interval_censored(
-            LogNormal(1, 0.5); primary_event = Uniform(0, 1), upper = 10),
-        double_interval_censored(
-            Exponential(1); primary_event = Uniform(0, 1), interval = 0.5),
-        double_interval_censored(Weibull(2, 1); primary_event = Uniform(0, 0.5),
-            lower = 1.0, upper = 8.0, interval = 0.25)
+            Weibull(2, 1), Uniform(0, 0.5);
+            lower = 1.0, upper = 8.0, interval = 0.25
+        ),
     ]
 
-    all_distributions = [pc_distributions; ic_regular_distributions;
-                         ic_arbitrary_distributions; dic_distributions]
+    all_distributions = [
+        pc_distributions; ic_regular_distributions;
+        ic_arbitrary_distributions; dic_distributions
+    ]
 
     for (i, d) in enumerate(all_distributions)
         # Determine distribution type for testset name
@@ -103,13 +105,15 @@
                         logcdf_val = logcdf(d, x)
                         @test logcdf_val ≠ NaN
                         @test isfinite(logcdf_val) || logcdf_val == -Inf
-                        @test logcdf_val <= 1e-12  # Log CDF must be ≤ 0 (allow small numerical errors)
+                        # Log CDF must be ≤ 0 (allow small numerical errors)
+                        @test logcdf_val <= 1.0e-12
 
                         # Test logccdf consistency
                         logccdf_val = logccdf(d, x)
                         @test logccdf_val ≠ NaN
                         @test isfinite(logccdf_val) || logccdf_val == -Inf
-                        @test logccdf_val <= 1e-12  # Log CCDF must be ≤ 0 (allow small numerical errors)
+                        # Log CCDF must be ≤ 0 (allow small numerical errors)
+                        @test logccdf_val <= 1.0e-12
 
                         # Test relationships between log methods
                         cdf_val = cdf(d, x)
@@ -119,19 +123,20 @@
                         if isfinite(logcdf_val) && isfinite(logccdf_val)
                             # log(cdf + ccdf) should be approximately log(1) = 0
                             combined_prob = exp(logcdf_val) + exp(logccdf_val)
-                            @test combined_prob ≈ 1.0 rtol=1e-10
+                            @test combined_prob ≈ 1.0 rtol = 1.0e-10
                         end
 
                         # Test consistency: logcdf(d, x) ≈ log(cdf(d, x))
                         if cdf_val > 0
-                            @test logcdf_val≈log(cdf_val) atol=1e-12
+                            @test logcdf_val ≈ log(cdf_val) atol = 1.0e-12
                         else
                             @test logcdf_val == -Inf
                         end
 
                         # Test consistency: logccdf(d, x) ≈ log(ccdf(d, x))
                         if ccdf_val > 0
-                            @test logccdf_val≈log(ccdf_val) atol=1e-1  # Relaxed tolerance for numerical stability
+                            # Relaxed tolerance for numerical stability
+                            @test logccdf_val ≈ log(ccdf_val) atol = 1.0e-1
                         else
                             @test logccdf_val == -Inf
                         end
@@ -144,7 +149,7 @@
 
             @testset "Extreme value handling" begin
                 # Test extreme values and special cases
-                extreme_vals = [-1e10, 1e10, -Inf, Inf, NaN]
+                extreme_vals = [-1.0e10, 1.0e10, -Inf, Inf, NaN]
                 for x in extreme_vals
                     logpdf_val = logpdf(d, x)
                     logcdf_val = logcdf(d, x)
@@ -158,9 +163,15 @@
                     end
 
                     # Should be -Inf or finite
-                    @test isfinite(logpdf_val) || logpdf_val == -Inf || isnan(logpdf_val)
-                    @test isfinite(logcdf_val) || logcdf_val == -Inf || isnan(logcdf_val)
-                    @test isfinite(logccdf_val) || logccdf_val == -Inf || isnan(logccdf_val)
+                    @test isfinite(logpdf_val) || logpdf_val == -Inf || isnan(
+                        logpdf_val
+                    )
+                    @test isfinite(logcdf_val) || logcdf_val == -Inf || isnan(
+                        logcdf_val
+                    )
+                    @test isfinite(logccdf_val) || logccdf_val == -Inf || isnan(
+                        logccdf_val
+                    )
                 end
             end
         end
@@ -188,21 +199,27 @@ end
         end
     end
 
-    # Test distributions with extreme parameters that might cause numerical issues
+    # Test distributions with extreme parameters that might cause numerical
+    # issues
     extreme_distributions = [
         # Very concentrated distributions
-        interval_censored(Normal(0, 1e-10), 1e-12),
-        primary_censored(Exponential(1e8), Uniform(0, 1e-10)),
+        interval_censored(Normal(0, 1.0e-10), 1.0e-12),
+        primary_censored(Exponential(1.0e8), Uniform(0, 1.0e-10)),
 
         # Very spread out distributions
-        interval_censored(Normal(0, 1e6), 1e3),
-        primary_censored(Gamma(0.1, 1e4), Uniform(0, 1e2)),
+        interval_censored(Normal(0, 1.0e6), 1.0e3),
+        primary_censored(Gamma(0.1, 1.0e4), Uniform(0, 1.0e2)),
 
         # Distributions with extreme support
         interval_censored(
-            truncated(Exponential(1), 1e-15, 1e15), [1e-15, 1e-10, 1e10, 1e15]),
-        double_interval_censored(Gamma(0.5, 2e7); primary_event = Uniform(0, 1e6),
-            lower = 1e7, upper = 1e9, interval = 1e5)
+            truncated(Exponential(1), 1.0e-15, 1.0e15), [
+                1.0e-15, 1.0e-10, 1.0e10, 1.0e15,
+            ]
+        ),
+        double_interval_censored(
+            Gamma(0.5, 2.0e7), Uniform(0, 1.0e6); lower = 1.0e7, upper = 1.0e9,
+            interval = 1.0e5
+        ),
     ]
 
     for (i, d) in enumerate(extreme_distributions)
@@ -280,7 +297,8 @@ end
         interval_censored(Normal(0, 1), 0.5),
         primary_censored(Gamma(2, 1), Uniform(0, 1)),
         double_interval_censored(
-            Exponential(1); primary_event = Uniform(0, 1), interval = 0.25)
+            Exponential(1), Uniform(0, 1); interval = 0.25
+        ),
     ]
 
     for (i, d) in enumerate(test_distributions)
@@ -302,7 +320,8 @@ end
 
         @testset "Monotonicity for $(dist_type)" begin
             # Create test sequence
-            x_vals = sort(rand(20) * 10 .- 5)  # Random values in [-5, 5], sorted
+            # Random values in [-5, 5], sorted
+            x_vals = sort(rand(20) * 10 .- 5)
 
             logcdf_vals = [logcdf(d, x) for x in x_vals]
             logccdf_vals = [logccdf(d, x) for x in x_vals]
@@ -314,17 +333,28 @@ end
                 end
 
                 if isfinite(logccdf_vals[i]) && isfinite(logccdf_vals[i + 1])
-                    @test logccdf_vals[i] >= logccdf_vals[i + 1]  # Non-increasing
+                    # Non-increasing
+                    @test logccdf_vals[i] >= logccdf_vals[i + 1]
                 end
             end
 
             # Test boundary behavior
             if isfinite(minimum(d))
-                @test logcdf(d, minimum(d)) ≈ logcdf(d, minimum(d) - 1e-10) rtol=1e-6
+                if Distributions.value_support(typeof(d)) === Discrete
+                    # A discrete law has an atom at its minimum.
+                    @test logcdf(d, minimum(d) - 1.0e-10) == -Inf
+                    @test logcdf(d, minimum(d)) ≈ logpdf(d, minimum(d))
+                else
+                    @test logcdf(
+                        d, minimum(d)
+                    ) ≈ logcdf(d, minimum(d) - 1.0e-10) rtol = 1.0e-6
+                end
             end
 
             if isfinite(maximum(d))
-                @test logccdf(d, maximum(d)) ≈ logccdf(d, maximum(d) + 1e-10) rtol=1e-6
+                @test logccdf(
+                    d, maximum(d)
+                ) ≈ logccdf(d, maximum(d) + 1.0e-10) rtol = 1.0e-6
             end
         end
     end
@@ -355,7 +385,7 @@ end
     base_distributions = [
         primary_censored(Gamma(2, 1), Uniform(0, 1)),
         interval_censored(Normal(0, 1), 0.5),
-        double_interval_censored(LogNormal(1, 0.5); primary_event = Uniform(0, 1))
+        double_interval_censored(LogNormal(1, 0.5), Uniform(0, 1)),
     ]
 
     for (i, base_d) in enumerate(base_distributions)
@@ -439,7 +469,7 @@ end
         pdf_val = pdf(pc_exp, x)
 
         if pdf_val > 0
-            @test logpdf_val ≈ log(pdf_val) rtol=1e-12
+            @test logpdf_val ≈ log(pdf_val) rtol = 1.0e-12
         else
             @test logpdf_val == -Inf
         end
@@ -448,7 +478,7 @@ end
         cdf_val = cdf(pc_exp, x)
 
         if cdf_val > 0
-            @test logcdf_val ≈ log(cdf_val) rtol=1e-12
+            @test logcdf_val ≈ log(cdf_val) rtol = 1.0e-12
         else
             @test logcdf_val == -Inf
         end
@@ -456,20 +486,22 @@ end
         # Test that the numerical differentiation in logpdf is working
         if isfinite(logpdf_val)
             # logpdf should be the derivative of logcdf
-            h = 1e-8
+            h = 1.0e-8
             if x + h <= maximum(pc_exp)
                 logcdf_upper = logcdf(pc_exp, x + h)
                 logcdf_lower = logcdf(pc_exp, x)
 
                 if isfinite(logcdf_upper) && isfinite(logcdf_lower)
                     # Numerical derivative approximation
-                    numerical_derivative = (exp(logcdf_upper) - exp(logcdf_lower)) / h
+                    numerical_derivative =
+                        (exp(logcdf_upper) - exp(logcdf_lower)) / h
                     if numerical_derivative > 0
                         # rtol is 1e-5 rather than tighter because the
                         # default solver `GaussLegendre(; n = 64)` leaves a
                         # residual that propagates through both logpdf's
                         # internal FD and the cdf used here.
-                        @test logpdf_val ≈ log(numerical_derivative) rtol=1e-5
+                        ref = log(numerical_derivative)
+                        @test logpdf_val ≈ ref rtol = 1.0e-5
                     end
                 end
             end

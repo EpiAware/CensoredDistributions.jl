@@ -7,14 +7,15 @@ using Mooncake: Mooncake
 # functions of the (constant) lags `x` and interval spec, NOT the AD
 # parameters, so they carry no tangent. Without a rule Mooncake traces the
 # `unique`/sort internals (a `Dict` seen-set and a `Float64`->`UInt64`
-# bitcast it refuses, #699). `@zero_derivative` (both modes) runs the primal
+# bitcast it refuses). `@zero_derivative` (both modes) runs the primal
 # and returns a zero tangent; the parameter gradient flows through the CDF
-# evaluation in `_compute_boundary_cdfs`, not here (#701).
+# evaluation in `_compute_boundary_cdfs`, not here.
 #
 # The gamma-CDF `@from_chainrules` lift formerly here now lives in
-# `EpiAwareADToolsMooncakeExt` (EpiAware/CensoredDistributions.jl#850); only
+# `EpiAwareADToolsMooncakeExt`; only
 # this censoring-specific boundary rule stays local.
 Mooncake.@zero_derivative Mooncake.DefaultCtx Tuple{
-    typeof(_collect_unique_boundaries), IntervalCensored, AbstractVector}
+    typeof(_collect_unique_boundaries), IntervalCensored, AbstractVector,
+}
 
 end

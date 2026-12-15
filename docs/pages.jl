@@ -1,31 +1,32 @@
-getting_started_pages = Any[
-    "Overview" => "getting-started/index.md",
-    "Installation" => "getting-started/installation.md",
-    "Tutorials" => [
-        "Analytical CDF solutions" => "getting-started/tutorials/analytical-primarycensored-cdfs.md",
-        "Exponentially tilted primary events" => "getting-started/tutorials/exponentially-tilted-primary-events.md",
-        "Automatic differentiation backends" => "getting-started/tutorials/ad-backends.md",
-        "Fitting with Turing.jl" => "getting-started/tutorials/fitting-with-turing.md"
-    ],
-    "Julia" => "getting-started/julia.md",
-    "FAQ" => "getting-started/faq.md"
+tutorial_pages = [
+    "Overview" => "tutorials/index.md",
+    "Installation" => "tutorials/installation.md",
+    "Analytical CDF solutions" => "tutorials/analytical-primarycensored-cdfs.md",
+    "Exponentially tilted primary events" => "tutorials/exponentially-tilted-primary-events.md",
+    "Fitting with Turing.jl" => "tutorials/fitting-with-turing.md",
+    "Julia" => "tutorials/julia.md",
+    "FAQ" => "tutorials/faq.md",
 ]
 
 module_pages = [
     "Public API" => "lib/public.md",
-    "Internal API" => "lib/internals.md"
+    "Internal API" => "lib/internals.md",
 ]
 
 dev_pages = [
     "Overview" => "developer/index.md",
     "Contributing" => "developer/contributing.md",
     "Developer FAQ" => "developer/faq.md",
-    "Release process" => "developer/release-process.md"
+    "Release process" => "developer/release-process.md",
 ]
 
 pages = [
-    "Getting started" => getting_started_pages,
+    "Tutorials" => tutorial_pages,
     "Modules" => module_pages,
+    "Benchmarks" => [
+        "Performance over time" => "benchmarks/over-time.md",
+        "AD comparison" => "benchmarks/ad-comparison.md",
+    ],
     "Development" => dev_pages,
-    "Release notes" => "release-notes.md"
+    "Release notes" => "release-notes.md",
 ]

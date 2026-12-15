@@ -7,12 +7,11 @@ using ChainRulesCore: ChainRulesCore
 # functions of the (constant) lags and interval spec, not the AD parameters,
 # so they carry no tangent. `@non_differentiable` covers reverse-mode AD
 # (ReverseDiff) without tracing the `unique`/sort internals; the parameter
-# gradient flows through the CDF evaluation in `_compute_boundary_cdfs`
-# (#699, #701).
+# gradient flows through the CDF evaluation in `_compute_boundary_cdfs`.
 #
 # The gamma-CDF `rrule`/`frule` formerly defined here now live in
-# `EpiAwareADToolsChainRulesCoreExt` (EpiAware/CensoredDistributions.jl#850);
-# only this censoring-specific boundary rule stays local.
+# `EpiAwareADToolsChainRulesCoreExt`; only this censoring-specific boundary
+# rule stays local.
 ChainRulesCore.@non_differentiable _collect_unique_boundaries(::Any, ::Any)
 
 end

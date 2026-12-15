@@ -1,21 +1,37 @@
+# MANAGED by EpiAwarePackageTools.scaffold — do not edit by hand.
 name: Test
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   pull_request:
   merge_group:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # A pull request keeps one group, so a new push cancels its superseded
+  # run. Every other run (each merge to `main`) gets its own group and
+  # completes.
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
   test:
     uses: EpiAware/.github/.github/workflows/tests.yml@25424fb7f3b6bec94209bab86a42971bd01621ea
-    secrets: inherit  # pragma: allowlist secret
-
-  downgrade-compat:
-    uses: EpiAware/.github/.github/workflows/downgrade.yml@25424fb7f3b6bec94209bab86a42971bd01621ea
-    secrets: inherit  # pragma: allowlist secret
+    with:
+      # The matrix this package tests on. Seeded, not managed: name your own
+      # value here and a resync keeps it. The lts leg runs
+      # Pkg.test, which develops the package under test, so the [sources] pin
+      # in test/Project.toml being a Pkg 1.11 feature costs it nothing; the
+      # jet/ad/docs/benchmark environments that do need the pin are separate
+      # jobs on the current release. A package pinning an unregistered
+      # dependency by git [sources] is seeded without lts instead.
+      julia_versions: '["1", "pre"]'
+      # Collect coverage on the ubuntu leg that already runs the whole
+      # suite and upload it, rather than running a second full suite just
+      # for coverage. The reusable's `fail_ci_if_error` defaults to true,
+      # so a repo with no CODECOV_TOKEN still goes red rather than green
+      # with silently missing coverage; that is org policy and is left at
+      # the default rather than restated here.
+      upload_coverage: true
+    secrets:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}

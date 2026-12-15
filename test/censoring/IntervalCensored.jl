@@ -21,11 +21,13 @@
     @test_throws ArgumentError interval_censored(d, 0.0)  # Zero interval
     @test_throws ArgumentError interval_censored(d, -1.0)  # Negative interval
     @test_throws ArgumentError interval_censored(d, [1.0])  # Too few boundaries
-    @test_throws ArgumentError interval_censored(d, [2.0, 1.0])  # Unsorted boundaries
-    @test_throws ArgumentError interval_censored(d, [1.0, 1.0, 2.0])  # Non-increasing boundaries
+    # Unsorted boundaries
+    @test_throws ArgumentError interval_censored(d, [2.0, 1.0])
+    # Non-increasing boundaries
+    @test_throws ArgumentError interval_censored(d, [1.0, 1.0, 2.0])
 end
 
-@testitem "Test IntervalCensored distribution interface - regular intervals" begin
+@testitem "IntervalCensored distribution interface: regular intervals" begin
     using Distributions
     using Random
 
@@ -34,8 +36,12 @@ end
     ic = interval_censored(d, interval)
 
     # Test basic properties
-    @test minimum(ic) == CensoredDistributions.floor_to_interval(minimum(d), interval)
-    @test maximum(ic) == CensoredDistributions.floor_to_interval(maximum(d), interval)
+    @test minimum(ic) == CensoredDistributions._floor_to_interval(
+        minimum(d), interval
+    )
+    @test maximum(ic) == CensoredDistributions._floor_to_interval(
+        maximum(d), interval
+    )
 
     # Test params
     p = params(ic)
@@ -49,7 +55,7 @@ end
     @test insupport(ic, -1.0) == false  # Negative, not in LogNormal support
 end
 
-@testitem "Test IntervalCensored distribution interface - arbitrary intervals" begin
+@testitem "IntervalCensored distribution interface: arbitrary intervals" begin
     using Distributions
 
     d = Normal(5, 2)
@@ -58,7 +64,7 @@ end
 
     # Test basic properties
     @test minimum(ic) == 0.0  # First interval boundary
-    @test maximum(ic) == 5.0  # Last interval boundary that could contain values
+    @test maximum(ic) == 10.0  # Mass at or above the last boundary sits on it
 
     # Test params
     p = params(ic)
@@ -88,10 +94,11 @@ end
     # Test logpdf
     @test logpdf(ic, x) ≈ log(expected_pdf)
 
-    # Test cdf - should floor to interval
-    @test cdf(ic, 5.3) ≈ cdf(d, 5.0)  # 5.3 floors to 5.0
-    @test cdf(ic, 5.9) ≈ cdf(d, 5.0)  # 5.9 floors to 5.0
-    @test cdf(ic, 6.0) ≈ cdf(d, 6.0)  # 6.0 floors to 6.0
+    # Test cdf - P(Y <= x) is the underlying cdf at the end of x's interval
+    @test cdf(ic, 5.3) ≈ cdf(d, 6.0)  # 5.3 is in [5, 6)
+    @test cdf(ic, 5.9) ≈ cdf(d, 6.0)  # 5.9 is in [5, 6)
+    @test cdf(ic, 6.0) ≈ cdf(d, 7.0)  # 6.0 is in [6, 7)
+    @test cdf(ic, 5.3) ≈ sum(pdf(ic, k) for k in -20.0:1.0:5.0)
 
     # Test ccdf and log versions
     @test ccdf(ic, x) ≈ 1 - cdf(ic, x)
@@ -107,20 +114,20 @@ end
     ic = interval_censored(d, intervals)
 
     # Test pdf for values in intervals
-    @test pdf(ic, 1.0) ≈ cdf(d, 2.0) - cdf(d, 0.0)  # In [0, 2]
+    @test pdf(ic, 1.0) ≈ cdf(d, 2.0)  # In [0, 2), with the lower tail on 0
     @test pdf(ic, 3.0) ≈ cdf(d, 5.0) - cdf(d, 2.0)  # In [2, 5]
     @test pdf(ic, 7.0) ≈ cdf(d, 10.0) - cdf(d, 5.0)  # In [5, 10]
 
     # Test pdf outside intervals
     @test pdf(ic, -1.0) ≈ 0.0  # Before first interval
-    @test pdf(ic, 11.0) ≈ 0.0  # After last interval
+    @test pdf(ic, 11.0) ≈ ccdf(d, 10.0)  # Upper tail sits on the last boundary
 
-    # Test cdf - should use lower bound of containing interval
-    @test cdf(ic, 1.0) ≈ cdf(d, 0.0)  # In [0, 2], use 0
-    @test cdf(ic, 3.0) ≈ cdf(d, 2.0)  # In [2, 5], use 2
-    @test cdf(ic, 7.0) ≈ cdf(d, 5.0)  # In [5, 10], use 5
+    # Test cdf - the underlying cdf at the end of the containing interval
+    @test cdf(ic, 1.0) ≈ cdf(d, 2.0)  # In [0, 2), use 2
+    @test cdf(ic, 3.0) ≈ cdf(d, 5.0)  # In [2, 5), use 5
+    @test cdf(ic, 7.0) ≈ cdf(d, 10.0)  # In [5, 10), use 10
     @test cdf(ic, -1.0) ≈ 0.0  # Before intervals
-    @test cdf(ic, 11.0) ≈ cdf(d, 10.0)  # After intervals
+    @test cdf(ic, 11.0) ≈ 1.0  # After intervals, including the upper tail
 end
 
 @testitem "Test IntervalCensored single interval compatibility" begin
@@ -132,7 +139,7 @@ end
 
     # pdf at boundary points should work
     @test pdf(ic, 2.0) > 0
-    @test pdf(ic, 4.0) ≈ 0  # At upper boundary, no mass
+    @test pdf(ic, 4.0) ≈ ccdf(d, 4.0)  # Upper tail sits on the last boundary
 
     # Should behave consistently with multi-interval case
     ic_multi = interval_censored(d, [2.0, 4.0, 6.0])
@@ -159,9 +166,11 @@ end
     # Samples should be discretized versions of the underlying distribution
     # Test by checking that sample mean is close to discretized mean
     continuous_samples = rand(MersenneTwister(123), d, n_samples)
-    discretized_samples = [CensoredDistributions.floor_to_interval(s, interval)
-                           for s in continuous_samples]
-    @test mean(samples)≈mean(discretized_samples) rtol=0.1
+    discretized_samples = [
+        CensoredDistributions._floor_to_interval(s, interval)
+            for s in continuous_samples
+    ]
+    @test mean(samples) ≈ mean(discretized_samples) rtol = 0.1
 end
 
 @testitem "Test IntervalCensored sampling - arbitrary intervals" begin
@@ -171,24 +180,28 @@ end
     rng = MersenneTwister(456)
     d = Normal(5, 2)
 
-    # Test single interval case - should return interval boundaries based on where samples fall
+    # Test single interval case - should return interval boundaries based on
+    # where samples fall
     ic_single = interval_censored(d, [2.0, 4.0])
     samples_single = rand(rng, ic_single, 100)
-    @test all(s in [2.0, 4.0] for s in samples_single)  # Samples should be interval boundaries
+    # Samples should be interval boundaries
+    @test all(s in [2.0, 4.0] for s in samples_single)
 
     # Test multiple intervals case
     intervals = [0.0, 2.0, 5.0, 10.0]
     ic_multi = interval_censored(d, intervals)
     samples_multi = rand(rng, ic_multi, 1000)
 
-    # When sampling from intervals, we get the lower bound of the interval containing the sample
+    # When sampling from intervals, we get the lower bound of the interval
+    # containing the sample
     unique_samples = unique(samples_multi)
     @test all([s in intervals for s in unique_samples])
 
     # Roughly check distribution of samples across intervals
     # Most samples should be in middle interval [2.0, 5.0] for Normal(5, 2)
     count_middle = sum([s == 2.0 for s in samples_multi])
-    @test count_middle > length(samples_multi) * 0.3  # At least 30% in middle interval
+    # At least 30% in middle interval
+    @test count_middle > length(samples_multi) * 0.3
 end
 
 @testitem "Test IntervalCensored with negative boundaries" begin
@@ -199,7 +212,8 @@ end
     d = Normal(0, 2)  # Centered at 0, samples can be negative or positive
 
     # Test with boundaries including negative values
-    boundaries = [-5.0, -2.0, 1.0, 4.0]  # Creates intervals [-5,-2), [-2,1), [1,4)
+    # Creates intervals [-5,-2), [-2,1), [1,4)
+    boundaries = [-5.0, -2.0, 1.0, 4.0]
     ic = interval_censored(d, boundaries)
 
     # Test sampling
@@ -213,18 +227,18 @@ end
     @test pdf(ic, -5.0) > 0  # Should have mass in first interval [-5,-2)
     @test pdf(ic, -2.0) > 0  # Should have mass in second interval [-2,1)
     @test pdf(ic, 1.0) > 0   # Should have mass in third interval [1,4)
-    @test pdf(ic, 4.0) ≈ 0   # At upper boundary, no mass (outside intervals)
+    @test pdf(ic, 4.0) ≈ ccdf(d, 4.0)  # Upper tail sits on the last boundary
 
     # Test cdf behavior
     @test cdf(ic, -6.0) ≈ 0.0  # Before first boundary
-    @test cdf(ic, -5.0) ≈ cdf(d, -5.0)  # At first boundary
-    @test cdf(ic, -2.0) ≈ cdf(d, -2.0)  # At second boundary
-    @test cdf(ic, 1.0) ≈ cdf(d, 1.0)    # At third boundary
-    @test cdf(ic, 5.0) ≈ cdf(d, 4.0)    # Beyond last boundary
+    @test cdf(ic, -5.0) ≈ cdf(d, -2.0)  # In [-5, -2)
+    @test cdf(ic, -2.0) ≈ cdf(d, 1.0)  # In [-2, 1)
+    @test cdf(ic, 1.0) ≈ cdf(d, 4.0)    # In [1, 4)
+    @test cdf(ic, 5.0) ≈ 1.0    # Beyond last boundary, including the upper tail
 
     # Test distribution interface
     @test minimum(ic) == -5.0  # Should be first boundary
-    @test maximum(ic) == 1.0   # Should be last interval start (where sample can occur)
+    @test maximum(ic) == 4.0   # The upper tail sits on the last boundary
     @test insupport(ic, -5.0) == true
     @test insupport(ic, -2.0) == true
     @test insupport(ic, 1.0) == true
@@ -232,52 +246,66 @@ end
     @test insupport(ic, 0.0) == true  # In Normal support
 
     # Test interval bounds computation
-    lower, upper = CensoredDistributions.get_interval_bounds(ic, -3.0)  # In [-5,-2) interval
-    @test lower == -5.0 && upper == -2.0
+    # In [-5,-2): the first interval also carries the mass below -5
+    lower, upper = CensoredDistributions._get_interval_bounds(ic, -3.0)
+    @test lower == -Inf && upper == -2.0
 
-    lower, upper = CensoredDistributions.get_interval_bounds(ic, 0.0)   # In [-2,1) interval
+    # In [-2,1) interval
+    lower, upper = CensoredDistributions._get_interval_bounds(ic, 0.0)
     @test lower == -2.0 && upper == 1.0
 
-    lower, upper = CensoredDistributions.get_interval_bounds(ic, 2.0)   # In [1,4) interval
+    # In [1,4) interval
+    lower, upper = CensoredDistributions._get_interval_bounds(ic, 2.0)
     @test lower == 1.0 && upper == 4.0
 
     # Outside boundaries
-    lower, upper = CensoredDistributions.get_interval_bounds(ic, -10.0)  # Before first
+    # Before first
+    lower, upper = CensoredDistributions._get_interval_bounds(ic, -10.0)
     @test isnan(lower) && isnan(upper)
 
-    lower, upper = CensoredDistributions.get_interval_bounds(ic, 10.0)   # After last
-    @test isnan(lower) && isnan(upper)
+    # At or after the last boundary: the upper tail sits on it
+    lower, upper = CensoredDistributions._get_interval_bounds(ic, 10.0)
+    @test lower == 4.0 && upper == Inf
 end
 
-@testitem "Test IntervalCensored floor_to_interval helper" begin
-    # Test the floor_to_interval function
-    @test CensoredDistributions.floor_to_interval(5.7, 1.0) == 5.0
-    @test CensoredDistributions.floor_to_interval(5.7, 0.5) == 5.5
-    @test CensoredDistributions.floor_to_interval(5.7, 2.0) == 4.0
-    @test CensoredDistributions.floor_to_interval(0.0, 1.0) == 0.0
-    @test CensoredDistributions.floor_to_interval(-1.3, 0.5) == -1.5
+@testitem "Test IntervalCensored _floor_to_interval helper" begin
+    # Test the _floor_to_interval function
+    @test CensoredDistributions._floor_to_interval(5.7, 1.0) == 5.0
+    @test CensoredDistributions._floor_to_interval(5.7, 0.5) == 5.5
+    @test CensoredDistributions._floor_to_interval(5.7, 2.0) == 4.0
+    @test CensoredDistributions._floor_to_interval(0.0, 1.0) == 0.0
+    @test CensoredDistributions._floor_to_interval(-1.3, 0.5) == -1.5
 end
 
-@testitem "Test IntervalCensored find_interval_index helper" begin
+@testitem "Test IntervalCensored _find_interval_index helper" begin
     intervals = [0.0, 2.0, 5.0, 10.0]
 
     # Test values in intervals
-    @test CensoredDistributions.find_interval_index(1.0, intervals) == 1  # In [0, 2]
-    @test CensoredDistributions.find_interval_index(3.0, intervals) == 2  # In [2, 5]
-    @test CensoredDistributions.find_interval_index(7.0, intervals) == 3  # In [5, 10]
+    # In [0, 2]
+    @test CensoredDistributions._find_interval_index(1.0, intervals) == 1
+    # In [2, 5]
+    @test CensoredDistributions._find_interval_index(3.0, intervals) == 2
+    # In [5, 10]
+    @test CensoredDistributions._find_interval_index(7.0, intervals) == 3
 
     # Test boundary values
-    @test CensoredDistributions.find_interval_index(0.0, intervals) == 1  # At 0
-    @test CensoredDistributions.find_interval_index(2.0, intervals) == 2  # At 2
-    @test CensoredDistributions.find_interval_index(5.0, intervals) == 3  # At 5
+    # At 0
+    @test CensoredDistributions._find_interval_index(0.0, intervals) == 1
+    # At 2
+    @test CensoredDistributions._find_interval_index(2.0, intervals) == 2
+    # At 5
+    @test CensoredDistributions._find_interval_index(5.0, intervals) == 3
 
     # Test outside intervals
-    @test CensoredDistributions.find_interval_index(-1.0, intervals) == 0  # Before
-    @test CensoredDistributions.find_interval_index(10.0, intervals) == 4  # After (at last boundary)
-    @test CensoredDistributions.find_interval_index(11.0, intervals) == 4  # After
+    # Before
+    @test CensoredDistributions._find_interval_index(-1.0, intervals) == 0
+    # After (at last boundary)
+    @test CensoredDistributions._find_interval_index(10.0, intervals) == 4
+    # After
+    @test CensoredDistributions._find_interval_index(11.0, intervals) == 4
 end
 
-@testitem "Test IntervalCensored logpdf extreme value handling and -Inf edge cases" begin
+@testitem "IntervalCensored logpdf extreme values and -Inf edge cases" begin
     using Distributions
 
     # Test with regular intervals
@@ -288,17 +316,18 @@ end
     # Test out-of-support values for underlying distribution
     # For Normal distribution, all real values are technically in support
     # but we can test extreme values
-    @test logpdf(ic, -1e10) ≠ NaN  # Very large negative value
-    @test logpdf(ic, 1e10) ≠ NaN   # Very large positive value
-    @test isfinite(logpdf(ic, -1e10)) || logpdf(ic, -1e10) == -Inf
-    @test isfinite(logpdf(ic, 1e10)) || logpdf(ic, 1e10) == -Inf
+    @test logpdf(ic, -1.0e10) ≠ NaN  # Very large negative value
+    @test logpdf(ic, 1.0e10) ≠ NaN   # Very large positive value
+    @test isfinite(logpdf(ic, -1.0e10)) || logpdf(ic, -1.0e10) == -Inf
+    @test isfinite(logpdf(ic, 1.0e10)) || logpdf(ic, 1.0e10) == -Inf
 
     # Test with bounded distribution
     bounded_dist = truncated(Exponential(1.0), 0.0, 10.0)
     ic_bounded = interval_censored(bounded_dist, 0.5)
 
     # Test values outside underlying distribution support
-    @test logpdf(ic_bounded, -1.0) == -Inf  # Negative (outside Exponential support)
+    # Negative (outside Exponential support)
+    @test logpdf(ic_bounded, -1.0) == -Inf
     @test logpdf(ic_bounded, -100.0) == -Inf  # Large negative
     @test logpdf(ic_bounded, 15.0) == -Inf   # Above truncation bound
 
@@ -308,10 +337,9 @@ end
 
     # Test values outside interval boundaries
     @test logpdf(ic_arb, -5.0) == -Inf   # Before first interval
-    @test logpdf(ic_arb, 12.0) == -Inf   # After last interval
-
-    # Test edge cases at interval boundaries
-    @test logpdf(ic_arb, 8.0) == -Inf   # At upper boundary (no mass)
+    # The upper tail sits on the last boundary
+    @test logpdf(ic_arb, 12.0) ≈ logccdf(Normal(3, 1), 8.0)
+    @test logpdf(ic_arb, 8.0) ≈ logccdf(Normal(3, 1), 8.0)
     @test logpdf(ic_arb, 0.0) > -Inf    # At lower boundary (has mass)
     @test logpdf(ic_arb, 2.0) > -Inf    # At interval boundary (has mass)
     @test logpdf(ic_arb, 5.0) > -Inf    # At interval boundary (has mass)
@@ -322,11 +350,11 @@ end
 
     # Test with very small intervals that might cause numerical issues
     d = Normal(0, 1)
-    tiny_interval = 1e-10
+    tiny_interval = 1.0e-10
     ic_tiny = interval_censored(d, tiny_interval)
 
     # Test values that should have very small probability mass
-    test_vals = [0.0, 1e-11, 5.0, -3.0]
+    test_vals = [0.0, 1.0e-11, 5.0, -3.0]
     for x in test_vals
         logpdf_val = logpdf(ic_tiny, x)
         @test logpdf_val ≠ NaN
@@ -335,7 +363,7 @@ end
     end
 
     # Test with very wide intervals
-    huge_interval = 1e10
+    huge_interval = 1.0e10
     ic_huge = interval_censored(d, huge_interval)
 
     for x in test_vals
@@ -346,11 +374,11 @@ end
     end
 
     # Test with extreme distribution parameters
-    extreme_dist = Normal(1e6, 1e-6)  # Very concentrated distribution
+    extreme_dist = Normal(1.0e6, 1.0e-6)  # Very concentrated distribution
     ic_extreme = interval_censored(extreme_dist, 1.0)
 
     # Test near the distribution centre
-    centre = 1e6
+    centre = 1.0e6
     nearby_vals = [centre - 1.0, centre, centre + 1.0]
     for x in nearby_vals
         logpdf_val = logpdf(ic_extreme, x)
@@ -369,7 +397,8 @@ end
 
     # Most values should return -Inf except those in the narrow interval
     @test logpdf(ic_narrow, 4.0) == -Inf   # Outside interval
-    @test logpdf(ic_narrow, 6.0) == -Inf   # Outside interval
+    # Upper tail on the last boundary
+    @test logpdf(ic_narrow, 6.0) ≈ logccdf(d, 5.00001)
     @test logpdf(ic_narrow, 4.99999) > -Inf  # At interval boundary
 
     # Test with very narrow intervals (nearly degenerate case)
@@ -378,7 +407,7 @@ end
 
     # Should have very little mass in these narrow intervals
     @test logpdf(ic_narrow2, 2.0) > -Inf   # At narrow interval start
-    @test logpdf(ic_narrow2, 4.0001) == -Inf  # At upper boundary (no mass there)
+    @test logpdf(ic_narrow2, 4.0001) ≈ logccdf(d, 4.0001)  # Upper tail atom
     @test logpdf(ic_narrow2, 1.0) == -Inf  # Outside all intervals
 
     # Test with minimum gap intervals
@@ -404,22 +433,22 @@ end
         logpdf_val = logpdf(ic, x)
 
         if pdf_val > 0
-            @test logpdf_val≈log(pdf_val) rtol=1e-12
-            @test pdf_val≈exp(logpdf_val) rtol=1e-12
+            @test logpdf_val ≈ log(pdf_val) rtol = 1.0e-12
+            @test pdf_val ≈ exp(logpdf_val) rtol = 1.0e-12
         else
             @test logpdf_val == -Inf
             @test pdf_val == 0.0
         end
     end
 
-    # Test that logpdf handles get_interval_bounds edge cases
+    # Test that logpdf handles _get_interval_bounds edge cases
     intervals = [-5.0, 0.0, 5.0]
     ic_mixed = interval_censored(Normal(0, 2), intervals)
 
-    # Test values that return NaN from get_interval_bounds
+    # Test values that return NaN from _get_interval_bounds
     extreme_vals = [-100.0, 100.0]
     for x in extreme_vals
-        lower, upper = CensoredDistributions.get_interval_bounds(ic_mixed, x)
+        lower, upper = CensoredDistributions._get_interval_bounds(ic_mixed, x)
         if isnan(lower) || isnan(upper)
             @test logpdf(ic_mixed, x) == -Inf
         end
@@ -431,7 +460,7 @@ end
     @test logpdf(ic, -Inf) == -Inf
 end
 
-@testitem "Test IntervalCensored logpdf with different underlying distributions" begin
+@testitem "IntervalCensored logpdf with different underlying laws" begin
     using Distributions
 
     # Test with various underlying distributions and interval types
@@ -440,7 +469,7 @@ end
         (Gamma(2, 1), [0.0, 1.0, 3.0, 6.0]),  # Arbitrary intervals
         (Exponential(2), 1.0),         # Regular interval
         (Weibull(1.5, 2), [0.0, 0.5, 2.0]),   # Arbitrary intervals
-        (truncated(Normal(0, 1), -2, 2), 0.25)  # Truncated underlying dist
+        (truncated(Normal(0, 1), -2, 2), 0.25),  # Truncated underlying dist
     ]
 
     for (dist, intervals) in test_distributions
@@ -451,7 +480,8 @@ end
             # Test a range of values
             if isa(intervals, AbstractVector)
                 test_range = range(
-                    minimum(intervals) - 1, maximum(intervals) + 1, length = 10)
+                    minimum(intervals) - 1, maximum(intervals) + 1, length = 10
+                )
             else
                 test_range = range(-3, 10, length = 10)
             end
@@ -464,7 +494,8 @@ end
 
                 # Test consistency with insupport
                 if !insupport(dist, x)
-                    # If underlying distribution doesn't support x, logpdf should be -Inf
+                    # If underlying distribution doesn't support x, logpdf
+                    # should be -Inf
                     @test logpdf_val == -Inf
                 end
             end
@@ -483,14 +514,15 @@ end
     # Test values exactly at boundaries
     @test logpdf(ic, -2.0) > -Inf  # Lower boundary of first interval
     @test logpdf(ic, 0.0) > -Inf   # Boundary between intervals
-    @test logpdf(ic, 2.0) == -Inf  # Upper boundary of last interval (no mass)
+    # Upper tail sits on the last boundary
+    @test logpdf(ic, 2.0) ≈ logccdf(d, 2.0)
 
     # Test values just inside/outside boundaries
-    ε = 1e-12
+    ε = 1.0e-12
     @test logpdf(ic, -2.0 + ε) > -Inf  # Just inside first interval
     @test logpdf(ic, -2.0 - ε) == -Inf # Just outside first interval
     @test logpdf(ic, 2.0 - ε) > -Inf   # Just inside last interval
-    @test logpdf(ic, 2.0 + ε) == -Inf  # Just outside last interval
+    @test logpdf(ic, 2.0 + ε) ≈ logccdf(d, 2.0)  # Upper tail atom
 
     # Test with regular intervals at boundaries
     ic_reg = interval_censored(d, 1.0)
@@ -505,6 +537,7 @@ end
 end
 
 @testitem "Test vectorised PDF methods - performance benchmark" begin
+    using ConvolvedDistributions: NumericSolver
     using Distributions
     using BenchmarkTools
 
@@ -512,8 +545,10 @@ end
     # integration), so boundary caching provides real speedup
     # We force numerical integration here to ensure the CDF is expensive enough
     # for the caching overhead to be worthwhile in this benchmark.
-    d = primary_censored(LogNormal(1.0, 0.5), Uniform(0, 1);
-        method = NumericSolver())
+    d = primary_censored(
+        LogNormal(1.0, 0.5), Uniform(0, 1);
+        method = NumericSolver()
+    )
     ic_regular = interval_censored(d, 1.0)
     ic_arbitrary = interval_censored(
         d, [0.0, 2.0, 4.0, 6.0, 8.0, 10.0]
@@ -542,11 +577,11 @@ end
     )
     speedup_regular = time_broadcast_reg / time_vectorised_reg
     @info "Regular intervals speedup:" *
-          " $(round(speedup_regular, digits=1))x" *
-          " (vectorised=" *
-          "$(round(time_vectorised_reg*1000, digits=3)) ms" *
-          " vs broadcast=" *
-          "$(round(time_broadcast_reg*1000, digits=3)) ms)"
+        " $(round(speedup_regular, digits = 1))x" *
+        " (vectorised=" *
+        "$(round(time_vectorised_reg * 1000, digits = 3)) ms" *
+        " vs broadcast=" *
+        "$(round(time_broadcast_reg * 1000, digits = 3)) ms)"
     @test speedup_regular > 1.0
 
     # Test arbitrary intervals
@@ -558,11 +593,11 @@ end
     )
     speedup_arbitrary = time_broadcast_arb / time_vectorised_arb
     @info "Arbitrary intervals speedup:" *
-          " $(round(speedup_arbitrary, digits=1))x" *
-          " (vectorised=" *
-          "$(round(time_vectorised_arb*1000, digits=3)) ms" *
-          " vs broadcast=" *
-          "$(round(time_broadcast_arb*1000, digits=3)) ms)"
+        " $(round(speedup_arbitrary, digits = 1))x" *
+        " (vectorised=" *
+        "$(round(time_vectorised_arb * 1000, digits = 3)) ms" *
+        " vs broadcast=" *
+        "$(round(time_broadcast_arb * 1000, digits = 3)) ms)"
     @test speedup_arbitrary > 1.0
 
     # Test correctness for both approaches
@@ -570,7 +605,7 @@ end
     @test pdf(ic_arbitrary, x_arbitrary) ≈ pdf.(ic_arbitrary, x_arbitrary)
 end
 
-@testitem "Test vectorised PDF methods - edge cases and boundary conditions" begin
+@testitem "vectorised PDF methods: edge cases and boundary conditions" begin
     using Distributions
 
     d = Normal(0.0, 1.0)
@@ -606,17 +641,19 @@ end
     @test pdf_vectorised_edge ≈ pdf_broadcast_edge
     @test logpdf_vectorised_edge ≈ logpdf_broadcast_edge
 
-    # Values outside intervals should have zero pdf and -Inf logpdf
-    @test pdf_vectorised_edge[1] ≈ 0.0  # -5.0 outside intervals
-    @test pdf_vectorised_edge[end] ≈ 0.0  # 5.0 outside intervals
-    @test logpdf_vectorised_edge[1] == -Inf  # -5.0 outside intervals
-    @test logpdf_vectorised_edge[end] == -Inf  # 5.0 outside intervals
+    # Below the first boundary there is no atom; at or above the last boundary
+    # the upper tail sits on it.
+    @test pdf_vectorised_edge[1] ≈ 0.0  # -5.0 below the first boundary
+    # upper tail atom
+    @test pdf_vectorised_edge[end] ≈ pdf(ic_arbitrary, intervals[end])
+    @test logpdf_vectorised_edge[1] == -Inf  # -5.0 below the first boundary
+    @test isfinite(logpdf_vectorised_edge[end])
 
     # Test with extreme distribution parameters
-    extreme_d = Normal(1e6, 1e-3)  # Very concentrated distribution
+    extreme_d = Normal(1.0e6, 1.0e-3)  # Very concentrated distribution
     ic_extreme = interval_censored(extreme_d, 1.0)
 
-    x_extreme = [1e6 - 1, 1e6, 1e6 + 1]
+    x_extreme = [1.0e6 - 1, 1.0e6, 1.0e6 + 1]
 
     pdf_broadcast_extreme = pdf.(ic_extreme, x_extreme)
     pdf_vectorised_extreme = pdf(ic_extreme, x_extreme)
@@ -635,10 +672,12 @@ end
     x_regular = [2.0, 2.3, 2.7, 3.0, 3.2]
 
     boundaries_regular = CensoredDistributions._collect_unique_boundaries(
-        ic_regular, x_regular)
+        ic_regular, x_regular
+    )
 
     @test issorted(boundaries_regular)
-    @test length(unique(boundaries_regular)) == length(boundaries_regular)  # All unique
+    # All unique
+    @test length(unique(boundaries_regular)) == length(boundaries_regular)
     @test 2.0 in boundaries_regular  # Lower bound for 2.0-2.5 interval
     @test 2.5 in boundaries_regular  # Upper bound for 2.0-2.5 interval
     @test 3.0 in boundaries_regular  # Lower bound for 3.0-3.5 interval
@@ -650,22 +689,28 @@ end
     x_arbitrary = [1.0, 3.0, 6.0, 9.0]  # One in each interval, one outside
 
     boundaries_arbitrary = CensoredDistributions._collect_unique_boundaries(
-        ic_arbitrary, x_arbitrary)
+        ic_arbitrary, x_arbitrary
+    )
 
     @test issorted(boundaries_arbitrary)
     @test length(unique(boundaries_arbitrary)) == length(boundaries_arbitrary)
-    @test 0.0 in boundaries_arbitrary  # For value 1.0 in [0,2)
-    @test 2.0 in boundaries_arbitrary  # For value 1.0 in [0,2) and value 3.0 in [2,5)
-    @test 5.0 in boundaries_arbitrary  # For value 3.0 in [2,5) and value 6.0 in [5,8)
+    # 1.0 is in [0,2), which carries the lower tail
+    @test -Inf in boundaries_arbitrary
+    # For value 1.0 in [0,2) and value 3.0 in [2,5)
+    @test 2.0 in boundaries_arbitrary
+    # For value 3.0 in [2,5) and value 6.0 in [5,8)
+    @test 5.0 in boundaries_arbitrary
     @test 8.0 in boundaries_arbitrary  # For value 6.0 in [5,8)
 
     # Test _compute_pdfs_with_cache with the parallel sorted-boundary /
     # cdf-value arrays (replaces the old `Dict` cache, #699).
     cdf_values_regular = CensoredDistributions._compute_boundary_cdfs(
-        ic_regular, boundaries_regular)
+        ic_regular, boundaries_regular
+    )
 
     pdfs_cached = CensoredDistributions._compute_pdfs_with_cache(
-        ic_regular, x_regular, boundaries_regular, cdf_values_regular)
+        ic_regular, x_regular, boundaries_regular, cdf_values_regular
+    )
     pdfs_direct = pdf.(ic_regular, x_regular)
 
     @test pdfs_cached ≈ pdfs_direct
@@ -675,8 +720,10 @@ end
     # Test type promotion in helper functions
     x_int = [2, 3, 4]  # Integer array
     boundaries_promoted = CensoredDistributions._collect_unique_boundaries(
-        ic_regular, x_int)
-    @test eltype(boundaries_promoted) == promote_type(Int, Float64)  # Should be Float64
+        ic_regular, x_int
+    )
+    # Should be Float64
+    @test eltype(boundaries_promoted) == promote_type(Int, Float64)
 end
 
 @testitem "Test quantile - regular intervals" begin
@@ -689,18 +736,21 @@ end
     @test all(q -> q % 1.0 ≈ 0.0, quantiles)  # All multiples of interval width
     @test all(diff(quantiles) .≥ 0)  # Monotonic
 
-    # Test step function property: quantile should find the best available interval boundary
-    # For step functions, cdf(quantile(p)) may be < p when p doesn't align with jump points
+    # Test step function property: quantile should find the best available
+    # interval boundary For step functions, cdf(quantile(p)) may be < p when p
+    # doesn't align with jump points
     for (p, q) in zip([0.1, 0.25, 0.5, 0.75, 0.9], quantiles)
         cdf_val = cdf(d, q)
 
         # The quantile should be an interval boundary
         @test q % 1.0 ≈ 0.0
 
-        # For step functions: either cdf(q) ≥ p, or q is the rightmost boundary with cdf(q) < p
-        # This is the correct mathematical property for discrete/step function quantiles
+        # For step functions: either cdf(q) ≥ p, or q is the rightmost boundary
+        # with cdf(q) < p This is the correct mathematical property for
+        # discrete/step function quantiles
         if cdf_val < p
-            # If cdf(q) < p, then q+1 should give cdf ≥ p (or be outside support)
+            # If cdf(q) < p, then q+1 should give cdf ≥ p (or be outside
+            # support)
             next_boundary = q + 1.0
             if next_boundary ≤ maximum(d)
                 @test cdf(d, next_boundary) ≥ p
@@ -717,17 +767,20 @@ end
 
     # Test quantiles land on boundary values
     quantiles = [quantile(d, p) for p in [0.1, 0.25, 0.5, 0.75, 0.9]]
-    @test all(q -> q in boundaries, quantiles)  # Should be boundary values (including last boundary)
+    # Should be boundary values (including last boundary)
+    @test all(q -> q in boundaries, quantiles)
     @test all(diff(quantiles) .≥ 0)  # Monotonic
 
-    # Test step function property: quantile should find the best available boundary
+    # Test step function property: quantile should find the best available
+    # boundary
     for (p, q) in zip([0.1, 0.25, 0.5, 0.75, 0.9], quantiles)
         cdf_val = cdf(d, q)
 
         # The quantile should be a boundary value
         @test q in boundaries
 
-        # For step functions: either cdf(q) ≥ p, or q is the rightmost boundary with cdf(q) < p
+        # For step functions: either cdf(q) ≥ p, or q is the rightmost boundary
+        # with cdf(q) < p
         if cdf_val < p
             # Find the next boundary after q
             q_idx = findfirst(==(q), boundaries)
@@ -766,4 +819,39 @@ end
     @test_throws ArgumentError quantile(d_arb, -0.1)
     @test_throws ArgumentError quantile(d_arb, 1.1)
     @test_throws ArgumentError quantile(d_arb, NaN)
+end
+
+@testitem "IntervalCensored quantile inverts the step CDF without bias" begin
+    using Distributions, Statistics
+
+    d = double_interval_censored(
+        LogNormal(-0.1, 0.8), Uniform(0.0, 1.0); interval = 1.0
+    )
+    # The step CDF jumps from cdf(d, 0) to cdf(d, 1) at the bin starting at 1;
+    # a p in the upper half of that range still belongs to bin 1.
+    p_hi = cdf(d, 0.0) + 0.9 * (cdf(d, 1.0) - cdf(d, 0.0))
+    @test quantile(d, p_hi) == 1.0
+
+    # Quantiles are the continuous quantile floored to its interval, as `rand`
+    # maps draws, so their mean over a uniform grid matches the discretised
+    # inverse CDF rather than sitting half a bin above it.
+    u = range(1.0e-4, 1 - 1.0e-4; length = 2000)
+    qs = quantile.(Ref(d), u)
+    @test qs == floor.(quantile.(Ref(get_dist(d)), u))
+    @test mean(qs) ≈ mean(floor.(quantile.(Ref(get_dist(d)), u))) atol = 1.0e-12
+
+    # The step-CDF quantile property: cdf(q - w) <= p <= cdf(q).
+    for p in (0.05, 0.3, 0.5, 0.7, 0.95)
+        q = quantile(d, p)
+        @test cdf(d, q - 1.0) <= p
+        @test cdf(d, q) >= p
+    end
+
+    # Arbitrary boundaries map to the lower boundary of the containing interval.
+    b = [0.0, 2.0, 5.0, 8.0]
+    ic = interval_censored(Normal(4, 2), b)
+    for p in (0.1, 0.5, 0.9)
+        x = quantile(Normal(4, 2), p)
+        @test quantile(ic, p) == b[searchsortedlast(b, x)]
+    end
 end
