@@ -2,7 +2,7 @@
 # Abstract type: the primary-censored family the package dispatches on
 # ============================================================================
 
-"""
+@doc """
     AbstractPrimaryCensored
 
 Supertype of the primary-censored family the package dispatches on:
@@ -27,15 +27,17 @@ under this supertype.
 ```jldoctest
 julia> using CensoredDistributions, Distributions
 
+julia> using CensoredDistributions: AbstractPrimaryCensored
+
 julia> d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1));
 
-julia> d isa CensoredDistributions.AbstractPrimaryCensored
+julia> d isa AbstractPrimaryCensored
 true
 
-julia> PrimaryConditional(d, 0.5) isa CensoredDistributions.AbstractPrimaryCensored
+julia> PrimaryConditional(d, 0.5) isa AbstractPrimaryCensored
 true
 
-julia> interval_censored(d, 1.0) isa CensoredDistributions.AbstractPrimaryCensored
+julia> interval_censored(d, 1.0) isa AbstractPrimaryCensored
 false
 ```
 """

@@ -25,7 +25,9 @@
     )
 end
 
-@testitem "PrimaryCensored matches the legacy cdf and logcdf" setup = [PrimaryCensoredParity] begin
+@testitem "PrimaryCensored matches the legacy cdf and logcdf" setup = [
+    PrimaryCensoredParity,
+] begin
     for delay in PARITY_DELAYS, pe in PARITY_WINDOWS
         new, old = pair(delay, pe)
         for x in parity_grid(pe)
@@ -33,24 +35,31 @@ end
             @test ccdf(new, x) ≈ ccdf(old, x) atol = 1.0e-8
             # Near log(1) = 0 the two agree to the cdf tolerance, not rtol.
             if cdf(old, x) > 1.0e-10
-                @test logcdf(new, x) ≈ logcdf(old, x) rtol = 1.0e-6 atol = 1.0e-8
+                ref = logcdf(old, x)
+                @test logcdf(new, x) ≈ ref rtol = 1.0e-6 atol = 1.0e-8
             end
         end
     end
 end
 
-@testitem "PrimaryCensored matches the legacy numeric path" setup = [PrimaryCensoredParity] begin
+@testitem "PrimaryCensored matches the legacy numeric path" setup = [
+    PrimaryCensoredParity,
+] begin
     using ConvolvedDistributions: NumericSolver
     for delay in PARITY_DELAYS, pe in PARITY_WINDOWS
         new = primary_censored(delay, pe; method = NumericSolver())
-        old = Legacy.primary_censored(delay, pe; method = Legacy.NumericSolver())
+        old = Legacy.primary_censored(
+            delay, pe; method = Legacy.NumericSolver()
+        )
         for x in parity_grid(pe)
             @test cdf(new, x) ≈ cdf(old, x) atol = 1.0e-8
         end
     end
 end
 
-@testitem "PrimaryCensored pdf matches the legacy finite difference" setup = [PrimaryCensoredParity] begin
+@testitem "PrimaryCensored pdf matches the legacy finite difference" setup = [
+    PrimaryCensoredParity,
+] begin
     # The legacy density was a central difference of logcdf with step 1e-8,
     # so it agrees with the exact density only to that order.
     for delay in PARITY_DELAYS, pe in PARITY_WINDOWS
@@ -62,7 +71,9 @@ end
     end
 end
 
-@testitem "PrimaryCensored quantile matches the legacy quantile" setup = [PrimaryCensoredParity] begin
+@testitem "PrimaryCensored quantile matches the legacy quantile" setup = [
+    PrimaryCensoredParity,
+] begin
     for delay in PARITY_DELAYS, pe in PARITY_WINDOWS
         new, old = pair(delay, pe)
         # Both invert the cdf numerically to a loose tolerance; the shared
@@ -78,7 +89,9 @@ end
     end
 end
 
-@testitem "PrimaryCensored matches the legacy non-Uniform primary" setup = [PrimaryCensoredParity] begin
+@testitem "PrimaryCensored matches the legacy non-Uniform primary" setup = [
+    PrimaryCensoredParity,
+] begin
     pe = ExponentiallyTilted(0.0, 1.0, 0.5)
     for delay in (Gamma(2.0, 1.5), LogNormal(1.5, 0.75))
         new, old = pair(delay, pe)
@@ -88,9 +101,13 @@ end
     end
 end
 
-@testitem "double_interval_censored matches the legacy pipeline" setup = [PrimaryCensoredParity] begin
+@testitem "double_interval_censored matches the legacy pipeline" setup = [
+    PrimaryCensoredParity,
+] begin
     for delay in PARITY_DELAYS
-        new = double_interval_censored(delay, Uniform(0, 1); upper = 15.0, interval = 1.0)
+        new = double_interval_censored(
+            delay, Uniform(0, 1); upper = 15.0, interval = 1.0
+        )
         old_pc = Legacy.primary_censored(delay, Uniform(0.0, 1.0))
         old = interval_censored(truncated(old_pc; upper = 15.0), 1.0)
         for x in 0.0:1.0:14.0
@@ -105,7 +122,9 @@ end
     end
 end
 
-@testitem "PrimaryCensored matches the legacy support, moments and truncation" setup = [PrimaryCensoredParity] begin
+@testitem "PrimaryCensored legacy support, moments and truncation" setup = [
+    PrimaryCensoredParity,
+] begin
     for delay in PARITY_DELAYS, pe in PARITY_WINDOWS
         new, old = pair(delay, pe)
         @test minimum(new) == minimum(old)

@@ -12,7 +12,8 @@ struct IntervalCensored{D, T} <:
     UnivariateDistribution{Discrete}
     "The underlying continuous distribution"
     dist::D
-    "Either a scalar (regular intervals) or vector (boundaries for arbitrary intervals)"
+    "Either a scalar (regular intervals) or vector (boundaries for arbitrary
+    intervals)"
     boundaries::T
 
     function IntervalCensored(dist::D, interval::Real) where {D}
@@ -21,7 +22,9 @@ struct IntervalCensored{D, T} <:
         return new{D, typeof(interval)}(dist, interval)
     end
 
-    function IntervalCensored(dist::D, boundaries::AbstractVector{<:Real}) where {D}
+    function IntervalCensored(
+            dist::D, boundaries::AbstractVector{<:Real}
+        ) where {D}
         _check_dist(dist, "dist")
         length(boundaries) >= 2 ||
             throw(ArgumentError("Must provide at least 2 interval boundaries"))
@@ -82,13 +85,16 @@ and 10 and sum to one (to the occurrence probability for a defective law), and
 
 # Arguments
 - `dist`: The underlying continuous distribution
-- `boundaries`: Vector of interval boundaries (must be sorted and strictly increasing, minimum length 2)
+- `boundaries`: Vector of interval boundaries (must be sorted and strictly
+  increasing, minimum length 2)
 
 # Examples
 ```jldoctest
 julia> using CensoredDistributions, Distributions
 
-julia> age_dist = interval_censored(Normal(40, 20), [0, 18, 65, 100]);  # age groups
+julia> age_groups = [0, 18, 65, 100];
+
+julia> age_dist = interval_censored(Normal(40, 20), age_groups);
 
 julia> quantile(age_dist, 0.75)  # 75th percentile, a boundary value
 18
@@ -162,7 +168,11 @@ julia> support(d)
  100
 ```
 """
-Distributions.support(d::IntervalCensored{D, <:AbstractVector}) where {D} = d.boundaries
+function Distributions.support(
+        d::IntervalCensored{D, <:AbstractVector}
+    ) where {D}
+    return d.boundaries
+end
 
 # Floor value to interval
 function _floor_to_interval(x::Real, interval::Real)
@@ -194,7 +204,8 @@ function _find_interval_boundary(x::Real, intervals::AbstractVector)
     end
 end
 
-# Shared interval-bounds helpers for both `IntervalCensored` and `_SecondaryConditional`.
+# Shared interval-bounds helpers for both `IntervalCensored` and
+# `_SecondaryConditional`.
 function _interval_bounds(width::Real, x::Real)
     lower = _floor_to_interval(x, width)
     return (lower, lower + width)
@@ -212,7 +223,9 @@ end
 # start. With arbitrary boundaries the mass below the second boundary sits on
 # the first, and the mass at or above the last boundary sits on the last,
 # matching where `rand` puts draws that fall outside the boundaries.
-_get_interval_bounds(d::IntervalCensored, x::Real) = _mass_bounds(d.boundaries, x)
+function _get_interval_bounds(d::IntervalCensored, x::Real)
+    return _mass_bounds(d.boundaries, x)
+end
 _mass_bounds(width::Real, x::Real) = _interval_bounds(width, x)
 function _mass_bounds(boundaries::AbstractVector, x::Real)
     T = float(promote_type(typeof(x), eltype(boundaries)))
@@ -225,16 +238,14 @@ end
 
 # Distribution interface methods
 function params(d::IntervalCensored)
-    if is_regular_intervals(d)
-        return (_params(get_dist(d))..., d.boundaries)
-    else
-        return (_params(get_dist(d))..., d.boundaries)
-    end
+    return (_params(get_dist(d))..., d.boundaries)
 end
 
 Base.eltype(::Type{<:IntervalCensored{D, T}}) where {D, T} = _dist_eltype(D)
 function Distributions.partype(d::IntervalCensored)
-    return promote_type(_partype(get_dist(d)), _numeric_partype(eltype(d.boundaries)))
+    return promote_type(
+        _partype(get_dist(d)), _numeric_partype(eltype(d.boundaries))
+    )
 end
 
 function minimum(d::IntervalCensored)
@@ -319,7 +330,7 @@ end
 
 #### Vectorised PDF optimization
 
-"""
+@doc """
     _collect_unique_boundaries(d::IntervalCensored, x::AbstractVector)
 
 Collect all unique interval boundaries needed for vectorised PDF computation.
@@ -329,7 +340,9 @@ The boundaries are functions of the (constant) lags and the interval spec, not
 the distribution's AD parameters, so AD rules mark this non-differentiable (the
 `unique`/sort internals are never traced); see the AD extensions.
 """
-function _collect_unique_boundaries(d::IntervalCensored, x::AbstractVector{<:Real})
+function _collect_unique_boundaries(
+        d::IntervalCensored, x::AbstractVector{<:Real}
+    )
     T = promote_type(eltype(x), eltype(d.boundaries))
 
     boundaries = T[]
@@ -351,7 +364,7 @@ function _collect_unique_boundaries(d::IntervalCensored, x::AbstractVector{<:Rea
     return sort(unique(boundaries))
 end
 
-"""
+@doc """
     _lookup_boundary_cdf(boundaries, cdf_values, b)
 
 Look up the cached CDF for boundary `b` in the sorted, unique `boundaries`
@@ -359,12 +372,14 @@ vector via `searchsortedfirst`, returning the matching `cdf_values` entry.
 The concretely-typed parallel arrays plus an index lookup keep the boundary
 CDF cache type-stable so the AD tangent is tracked through it.
 """
-function _lookup_boundary_cdf(boundaries::AbstractVector, cdf_values::AbstractVector, b)
+function _lookup_boundary_cdf(
+        boundaries::AbstractVector, cdf_values::AbstractVector, b
+    )
     idx = searchsortedfirst(boundaries, b)
     return cdf_values[idx]
 end
 
-"""
+@doc """
     _compute_boundary_cdfs(d::IntervalCensored, boundaries)
 
 Evaluate the boundary CDF once per unique boundary, returning a vector
@@ -392,7 +407,7 @@ function _compute_boundary_cdfs(d::IntervalCensored, boundaries::AbstractVector)
     end
 end
 
-"""
+@doc """
     _compute_pdfs_with_cache(d, x, boundaries, cdf_values)
 
 Compute PDFs efficiently using the cached boundary CDFs held in the
@@ -417,7 +432,8 @@ function _compute_pdfs_with_cache(
 
         # Handle boundary cases for distributions with bounded support
         # For lower bound at or below distribution minimum, CDF is 0
-        cdf_lower = lower <= dist_min ? zero(promote_type(eltype(x), eltype(d))) :
+        cdf_lower = lower <= dist_min ?
+            zero(promote_type(eltype(x), eltype(d))) :
             _lookup_boundary_cdf(boundaries, cdf_values, lower)
 
         # At or above the top of the support the CDF is the total mass
@@ -458,7 +474,8 @@ end
 
 @doc "
 
-Compute log probability masses for an array of values using optimised PDF computation.
+Compute log probability masses for an array of values using optimised PDF
+computation.
 
 See also: [`pdf`](@ref), [`logpdf`](@ref)
 "
@@ -605,7 +622,8 @@ agree in distribution:
 See also: [`cdf`](@ref)
 "
 function quantile(d::IntervalCensored, p::Real)
-    0 <= p <= 1 || throw(ArgumentError("quantile requires p in [0, 1]; got $(p)"))
+    0 <= p <= 1 ||
+        throw(ArgumentError("quantile requires p in [0, 1]; got $(p)"))
     p == 0 && return minimum(d)
     p == 1 && return maximum(d)
     # Invert the step CDF: the continuous quantile mapped onto its interval

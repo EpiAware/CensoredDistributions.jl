@@ -1,8 +1,9 @@
 # Public-API tests for the interval-censored / truncated primary conditional
 # (`src/censoring/secondary_conditional.jl`), reached through
-# `PrimaryConditional` and the batched `logpdf(PrimaryConditional(latent(d), ps), ys)`.
+# `PrimaryConditional` and the batched
+# `logpdf(PrimaryConditional(latent(d), ps), ys)`.
 
-@testitem "PrimaryConditional support on a regular-width interval pipeline" begin
+@testitem "PrimaryConditional support on a regular-width pipeline" begin
     using Distributions
 
     delay = Gamma(2.0, 1.5)
@@ -54,7 +55,7 @@ end
     @test maximum(PrimaryConditional(d_low, 0.0)) == 2.0
 end
 
-@testitem "PrimaryConditional on a truncated-only pipeline is the shifted delay" begin
+@testitem "PrimaryConditional on a truncated pipeline: shifted delay" begin
     using Distributions
 
     delay = Gamma(2.0, 1.5)
@@ -77,7 +78,7 @@ end
     @test logpdf(pc, 0.2) == -Inf
 end
 
-@testitem "PrimaryConditional rand stays on the interval grid and in support" begin
+@testitem "PrimaryConditional rand stays on the grid and in support" begin
     using Distributions
     using Random
 
@@ -121,7 +122,9 @@ end
     # Truncated-only pipeline: continuous observed times.
     d_trunc = double_interval_censored(delay, pe; upper = 10)
     ys_t = [2.3, 4.1, 6.7]
-    @test logpdf(PrimaryConditional(latent(d_trunc), ps), ys_t) ≈ per_record(d_trunc, ys_t)
+    @test logpdf(PrimaryConditional(latent(d_trunc), ps), ys_t) ≈ per_record(
+        d_trunc, ys_t
+    )
 
     # Arbitrary boundaries: scored per record through the scalar conditional.
     b = [0.0, 1.0, 2.5, 4.0, 7.0, 10.0]

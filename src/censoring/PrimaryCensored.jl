@@ -65,7 +65,7 @@ julia> round(quantile(d, 0.5); digits = 4)  # median
 julia> using ConvolvedDistributions: NumericSolver
 
 julia> d_numeric = primary_censored(incubation, infection_window;
-                                    method = NumericSolver());  # force quadrature
+                                    method = NumericSolver());
 
 julia> round(cdf(d_numeric, 5.0); digits = 4)
 0.5011
@@ -168,7 +168,8 @@ params(d::PrimaryCensored) = (_params(d.dist)..., _params(d.primary_event)...)
 
 The solver method `d` uses for evaluation.
 
-Returns a ConvolvedDistributions solver method, e.g. `AnalyticalSolver` or `NumericSolver`.
+Returns a ConvolvedDistributions solver method, e.g. `AnalyticalSolver` or
+`NumericSolver`.
 
 # Examples
 ```jldoctest

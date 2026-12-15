@@ -24,8 +24,8 @@ julia> round(pdf(d, 3.0); digits = 4)  # mass of the day starting at 3
 module CensoredDistributions
 
 # Non-submodule imports
-using DocStringExtensions: @template, DOCSTRING, EXPORTS, IMPORTS, TYPEDEF, TYPEDFIELDS,
-    TYPEDSIGNATURES
+using DocStringExtensions: @template, DOCSTRING, EXPORTS, IMPORTS, TYPEDEF,
+    TYPEDFIELDS, TYPEDSIGNATURES
 using Random: AbstractRNG, default_rng, Xoshiro
 
 # Import functions that we extend (for method extension)
@@ -34,7 +34,8 @@ import Distributions: params, insupport, pdf, logpdf, cdf, logcdf,
     loglikelihood
 # Import from Base for functions we extend that are re-exported by Distributions
 import Base: minimum, maximum
-# Use explicit using for types, constructors, and utility functions (no method extension)
+# Use explicit using for types, constructors, and utility functions (no method
+# extension)
 using Distributions: Distributions, Distribution, UnivariateDistribution,
     Continuous, Multivariate,
     ValueSupport, Discrete, Truncated, truncated,
@@ -45,10 +46,11 @@ using PrecompileTools: @setup_workload, @compile_workload
 
 using LogExpFunctions: log1mexp, logsubexp
 
-# Shared AD-safety machinery from EpiAwareADTools: the AD-safe cdf/logcdf hooks, which
-# route a `Gamma` through the gamma CDF whose per-backend rules the analytical
-# Weibull/Gamma path relies on.
-using EpiAwareADTools: cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_safe
+# Shared AD-safety machinery from EpiAwareADTools: the AD-safe cdf/logcdf hooks,
+# which route a `Gamma` through the gamma CDF whose per-backend rules the
+# analytical Weibull/Gamma path relies on.
+using EpiAwareADTools: cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe,
+    logccdf_ad_safe
 
 # Shared vocabulary owned by ConvolvedDistributions: the cdf-bracketing
 # quantile for duck-typed inputs, and `get_dist`/`get_dist_recursive`, which

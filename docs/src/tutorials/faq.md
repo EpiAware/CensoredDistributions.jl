@@ -1,6 +1,7 @@
 # [Frequently Asked Questions](@id faq)
 
-This page contains frequently asked questions about CensoredDistributions.jl. If you have a question that is not answered here, please open a discussion on the GitHub repository.
+This page contains frequently asked questions about CensoredDistributions.jl.
+If you have a question that is not answered here, please open a discussion on the GitHub repository.
 
 ## Working with tutorials
 
@@ -42,9 +43,12 @@ censored_dist = primary_censored(delay_dist, primary_dist)
 ### Q: What's the difference between the different types of censoring?
 
 **A:**
-- **Primary event censoring**: The timing of the initial event in a delay distribution is uncertain. See the [tutorials](@ref tutorials) for detailed examples.
-- **Interval censoring**: Continuous values are observed only within discrete intervals. See the [API documentation](@ref "Public API") for `interval_censored`.
-- **Double interval censoring**: Combines both types of censoring. See `double_interval_censored` in the [API documentation](@ref "Public API").
+- **Primary event censoring**: The timing of the initial event in a delay distribution is uncertain.
+  See the [tutorials](@ref tutorials) for detailed examples.
+- **Interval censoring**: Continuous values are observed only within discrete intervals.
+  See the [API documentation](@ref "Public API") for `interval_censored`.
+- **Double interval censoring**: Combines both types of censoring.
+  See `double_interval_censored` in the [API documentation](@ref "Public API").
 
 ### Q: How do I convolve a censored delay with a timeseries?
 
@@ -75,9 +79,9 @@ weekly_expected = Convolution(weekly_delay; lags = 7, width = 7)(infections)
 
 ### Q: Can I use this with automatic differentiation?
 
-**A:** Yes. See the [Automatic differentiation backends](@ref ad-backends) tutorial for
-a worked example and per-backend timings. The CI badges on the repo README
-track which backend/scenario pairs currently pass.
+**A:** Yes.
+See the [Automatic differentiation backends](@ref ad-backends) tutorial for a worked example and per-backend timings.
+The CI badges on the repo README track which backend/scenario pairs currently pass.
 
 ## Common issues
 
@@ -94,7 +98,8 @@ Pkg.add("CensoredDistributions")  # Add the package if needed
 
 ### Q: How do I cite this package?
 
-**A:** Please cite the GitHub repository and mention the version you used. Citation information for the associated paper will be added when available.
+**A:** Please cite the GitHub repository and mention the version you used.
+Citation information for the associated paper will be added when available.
 
 ### Q: I want to contribute to development
 

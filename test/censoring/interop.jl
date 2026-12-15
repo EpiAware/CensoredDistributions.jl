@@ -26,7 +26,7 @@
     ]
 end
 
-@testitem "primary censoring a Modified law matches the window-averaged cdf" setup = [
+@testitem "primary censoring a Modified law: window-averaged cdf" setup = [
     InteropHelpers,
 ] begin
     for (name, m) in MODIFIED_LAWS
@@ -52,22 +52,27 @@ end
         @test sum(pdf.(dic, 0.0:1.0:400.0)) ≈ occ atol = 1.0e-6
         # Each interval's mass is the difference of the window-averaged cdf.
         for k in (1.0, 3.0, 5.0)
-            @test pdf(dic, k) ≈ window_cdf(m, k + 1) - window_cdf(m, k) atol = 1.0e-6
+            mass = window_cdf(m, k + 1) - window_cdf(m, k)
+            @test pdf(dic, k) ≈ mass atol = 1.0e-6
         end
     end
 end
 
-@testitem "truncation normalises a censored Modified law, defective or not" setup = [
+@testitem "truncation normalises a censored Modified law" setup = [
     InteropHelpers,
 ] begin
     for (name, m) in MODIFIED_LAWS
-        dic = double_interval_censored(m, Uniform(0, 1); upper = 10, interval = 1)
+        dic = double_interval_censored(
+            m, Uniform(0, 1); upper = 10, interval = 1
+        )
         masses = pdf.(dic, 0.0:1.0:9.0)
         @test sum(masses) ≈ 1.0 atol = 1.0e-10
         # Truncation rescales by the censored mass below the bound.
         z = window_cdf(m, 10.0)
-        @test masses[4] ≈ (window_cdf(m, 4.0) - window_cdf(m, 3.0)) / z atol = 1.0e-6
-        @test cdf(truncated(primary_censored(m, Uniform(0.0, 1.0)); upper = 10), 10.0) ≈ 1
+        window = window_cdf(m, 4.0) - window_cdf(m, 3.0)
+        @test masses[4] ≈ window / z atol = 1.0e-6
+        trunc_pc = truncated(primary_censored(m, Uniform(0.0, 1.0)); upper = 10)
+        @test cdf(trunc_pc, 10.0) ≈ 1
     end
 end
 
@@ -76,9 +81,13 @@ end
 ] begin
     # `weight` scales the likelihood and `thin` the forward count; neither
     # changes the delay law, so the censored law is the base law's.
-    ref = double_interval_censored(BASE, Uniform(0, 1); upper = 10, interval = 1)
+    ref = double_interval_censored(
+        BASE, Uniform(0, 1); upper = 10, interval = 1
+    )
     for m in (weight(BASE, 2.0), thin(BASE, 0.7))
-        dic = double_interval_censored(m, Uniform(0, 1); upper = 10, interval = 1)
+        dic = double_interval_censored(
+            m, Uniform(0, 1); upper = 10, interval = 1
+        )
         @test pdf.(dic, 0.0:1.0:9.0) ≈ pdf.(ref, 0.0:1.0:9.0) atol = 1.0e-12
     end
 end
@@ -130,7 +139,8 @@ end
     # cdf(ic, x) = P(Y <= x): the sum of the masses at the interval starts up
     # to x, which is the underlying cdf at the end of x's interval.
     for x in (0.0, 0.3, 2.0, 4.7)
-        @test cdf(ic, x) ≈ sum(pdf(ic, k) for k in 0.0:1.0:floor(x)) atol = 1.0e-12
+        mass_to_x = sum(pdf(ic, k) for k in 0.0:1.0:floor(x))
+        @test cdf(ic, x) ≈ mass_to_x atol = 1.0e-12
         @test cdf(ic, x) ≈ cdf(d, floor(x) + 1)
     end
     b = [0.0, 2.0, 5.0, 8.0]
@@ -156,7 +166,7 @@ end
     @test sum(pdf.(truncated(ic; lower = 2.0), 0.0:1.0:80.0)) ≈ 1.0
 end
 
-@testitem "censored laws forward the occurrence probability of a defective delay" setup = [
+@testitem "censored laws forward a defective delay's occurrence" setup = [
     InteropHelpers,
 ] begin
     g = gate(Weibull(1.5, 2.0), 1.0, 3.0)
@@ -198,10 +208,11 @@ end
     @test all(x -> !ismissing(x) && 0 <= x < 10, rand(Xoshiro(2), dt, 1000))
     # A proper delay keeps a concrete Float64 batch.
     @test rand(Xoshiro(3), interval_censored(BASE, 1.0), 5) isa Vector{Float64}
-    @test rand(Xoshiro(3), primary_censored(BASE, Uniform(0.0, 1.0)), 5) isa Vector{Float64}
+    pc_base = primary_censored(BASE, Uniform(0.0, 1.0))
+    @test rand(Xoshiro(3), pc_base, 5) isa Vector{Float64}
 end
 
-@testitem "arbitrary boundaries keep the tail mass on the end boundaries" setup = [
+@testitem "arbitrary boundaries keep tail mass on the end boundaries" setup = [
     InteropHelpers,
 ] begin
     using Random
@@ -229,7 +240,7 @@ end
     @test cdf(icg, 10.0) ≈ occurrence_probability(g)
 end
 
-@testitem "censored_logmass is the log window mass of a primary-censored law" setup = [
+@testitem "censored_logmass is the log window mass of a censored law" setup = [
     InteropHelpers,
 ] begin
     using CensoredDistributions: censored_logmass
@@ -246,7 +257,8 @@ end
     # Far in the upper tail the cdf difference rounds to zero; the survival
     # difference keeps it.
     @test isfinite(censored_logmass(d, 60.0, 61.0))
-    @test censored_logmass(d, 60.0, 61.0) ≈ log(ccdf(d, 60.0) - ccdf(d, 61.0)) rtol = 1.0e-6
+    tail_mass = ccdf(d, 60.0) - ccdf(d, 61.0)
+    @test censored_logmass(d, 60.0, 61.0) ≈ log(tail_mass) rtol = 1.0e-6
 
     # A defective delay: an open upper end is the occurrence probability less
     # the cdf, not the survival function (which counts never-occurring mass).
@@ -268,8 +280,12 @@ end
     @test (minimum(et), maximum(et), et.r) == (2.0, 3.0, 1.5)
     @test_throws ArgumentError primary_event_on(Exponential(1.0), 0.0, 1.0)
     # A record's window feeds straight into primary censoring.
-    d = primary_censored(Gamma(2.0, 1.0), primary_event_on(Uniform(0, 1), 0.0, 3.0))
-    @test cdf(d, 4.0) ≈ cdf(primary_censored(Gamma(2.0, 1.0), Uniform(0.0, 3.0)), 4.0)
+    d = primary_censored(
+        Gamma(2.0, 1.0), primary_event_on(Uniform(0, 1), 0.0, 3.0)
+    )
+    @test cdf(d, 4.0) ≈ cdf(
+        primary_censored(Gamma(2.0, 1.0), Uniform(0.0, 3.0)), 4.0
+    )
 end
 
 @testitem "arbitrary boundaries expose their atoms as the support" setup = [
@@ -284,7 +300,7 @@ end
     @test CensoredDistributions.is_regular_intervals(ic_reg)
 end
 
-@testitem "a first interval the inner support starts inside keeps its mass" setup = [
+@testitem "a first interval that starts the support keeps its mass" setup = [
     InteropHelpers,
 ] begin
     using Random: MersenneTwister
@@ -293,7 +309,10 @@ end
     a = affine(Gamma(2, 1); shift = 0.5)
     mass = cdf(a, 1.0) - cdf(a, 0.0)
     @test mass > 0.09
-    for ic in (interval_censored(a, 1.0), interval_censored(a, [0.0, 1.0, 2.0, 4.0]))
+    for ic in (
+            interval_censored(a, 1.0),
+            interval_censored(a, [0.0, 1.0, 2.0, 4.0]),
+        )
         @test insupport(ic, 0.0)
         @test pdf(ic, 0.0) ≈ mass
         @test logpdf(ic, 0.0) ≈ log(mass)
@@ -311,7 +330,7 @@ end
     @test !insupport(bounded, -1.0)
 end
 
-@testitem "censoring a gated delay keeps its occurrence and missing draws" setup = [
+@testitem "censoring a gated delay keeps occurrence and missing draws" setup = [
     InteropHelpers,
 ] begin
     using Random: MersenneTwister
@@ -325,7 +344,10 @@ end
         )
         @test ConvolvedDistributions.occurrence_probability(d) ≈ occ
     end
-    for ic in (interval_censored(g, 1.0), interval_censored(g, [0.0, 1.0, 2.0, 4.0]))
+    for ic in (
+            interval_censored(g, 1.0),
+            interval_censored(g, [0.0, 1.0, 2.0, 4.0]),
+        )
         draws = rand(MersenneTwister(2), ic, 400)
         @test any(ismissing, draws)
         @test all(x -> ismissing(x) || insupport(ic, x), draws)

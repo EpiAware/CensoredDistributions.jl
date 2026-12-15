@@ -1,14 +1,19 @@
 @doc """
 
 
-Create a distribution that combines primary interval censoring, optional truncation, and optional secondary interval censoring in the correct order.
+Create a distribution that combines primary interval censoring, optional
+truncation, and optional secondary interval censoring in the correct order.
 
-This is a convenience function that applies the following transformations in sequence:
+This is a convenience function that applies the following transformations in
+sequence:
 1. Primary event censoring using `primary_censored(dist, primary_event)`
-2. Truncation using `truncated(dist; lower=lower, upper=upper)` (if bounds are provided)
-3. Secondary interval censoring using `interval_censored(dist, interval)` (if interval is provided)
+2. Truncation using `truncated(dist; lower=lower, upper=upper)` (if bounds are
+   provided)
+3. Secondary interval censoring using `interval_censored(dist, interval)` (if
+   interval is provided)
 
-The order of operations ensures mathematical correctness, particularly that truncation occurs before secondary interval censoring.
+The order of operations ensures mathematical correctness, particularly that
+truncation occurs before secondary interval censoring.
 
 # Arguments
 - `dist`: The delay distribution from primary event to observation
@@ -17,7 +22,8 @@ The order of operations ensures mathematical correctness, particularly that trun
 
 # Keyword Arguments
 - `lower`: Lower truncation bound. If `nothing`, no lower truncation is applied.
-- `upper`: Upper truncation bound (e.g., observation time `D`). If `nothing`, no upper truncation is applied.
+- `upper`: Upper truncation bound (e.g., observation time `D`). If `nothing`,
+  no upper truncation is applied.
 - `interval`: Secondary censoring interval width (e.g., daily reporting). If
   `nothing`, no interval censoring is applied.
 - `method`: Primary-censoring solver method and quadrature payload; see
@@ -31,8 +37,10 @@ bounds. A scalar bound is shared by every record, and two vector bounds must
 have the same length.
 
 # Returns
-A composed distribution that can be used with all standard `Distributions.jl` methods (`rand`, `pdf`, `cdf`, etc.).
-With vector bounds, a product of per-record laws (`logpdf`, `rand` and friends act record by record).
+A composed distribution that can be used with all standard `Distributions.jl`
+methods (`rand`, `pdf`, `cdf`, etc.).
+With vector bounds, a product of per-record laws (`logpdf`, `rand` and friends
+act record by record).
 
 # Examples
 ```jldoctest
@@ -44,11 +52,11 @@ julia> pe = Uniform(0, 1);  # daily primary event window
 
 julia> dist1 = double_interval_censored(delay, pe);  # primary censoring only
 
-julia> dist2 = double_interval_censored(delay, pe; upper = 10);  # plus truncation
+julia> dist2 = double_interval_censored(delay, pe; upper = 10);  # truncated
 
-julia> dist3 = double_interval_censored(delay, pe; interval = 1);  # plus interval censoring
+julia> dist3 = double_interval_censored(delay, pe; interval = 1);  # censored
 
-julia> dist4 = double_interval_censored(delay, pe; upper = 10, interval = 1);  # both
+julia> dist4 = double_interval_censored(delay, pe; upper = 10, interval = 1);
 
 julia> round(pdf(dist4, 3.0); digits = 4)  # mass of the day starting at 3
 0.1801
@@ -73,7 +81,9 @@ Parameters:
   a = 0.0
   b = 2.0
 
-julia> dist6 = double_interval_censored(delay, pe; upper = [12, 9, 10], interval = 1);
+julia> ub = [12, 9, 10];
+
+julia> dist6 = double_interval_censored(delay, pe; upper = ub, interval = 1);
 
 julia> length(dist6)  # one law per record, each with its own bound
 3
@@ -83,11 +93,14 @@ julia> round(logpdf(dist6, [4, 6, 3]); digits = 4)
 ```
 
 # Mathematical Background
-This function implements the complete workflow for handling censored delay distributions as described in [park2024estimating](@cite) and [charniga2024best](@cite):
+This function implements the complete workflow for handling censored delay
+distributions as described in [park2024estimating](@cite) and
+[charniga2024best](@cite):
 
 1. **Primary censoring**: Accounts for uncertainty in the primary event timing
 2. **Truncation**: Handles observation windows and finite study periods
-3. **Secondary censoring**: Models interval censoring effects (e.g., daily reporting)
+3. **Secondary censoring**: Models interval censoring effects (e.g., daily
+   reporting)
 """
 function double_interval_censored(
         dist, primary_event;
