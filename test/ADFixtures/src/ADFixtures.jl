@@ -1,4 +1,4 @@
-"""
+@doc """
     ADFixtures
 
 Shared AD gradient scenarios and backend metadata for CensoredDistributions.
@@ -31,10 +31,12 @@ export scenarios, backends, working_backends, broken_backends,
     broken_scenario_names, backend_broken_scenarios
 
 function _reference(f, θ, contexts)
-    return DifferentiationInterface.gradient(f, AutoForwardDiff(), θ, contexts...)
+    return DifferentiationInterface.gradient(
+        f, AutoForwardDiff(), θ, contexts...
+    )
 end
 
-"""
+@doc """
     working_backends()
 
 AD backends that compute correct gradients on at least one scenario.
@@ -73,7 +75,7 @@ function working_backends()
     ]
 end
 
-"""
+@doc """
     broken_backends()
 
 AD backends that fail on at least some scenarios. `check_broken` in
@@ -89,14 +91,14 @@ function broken_backends()
     return NamedTuple{(:name, :backend)}[]
 end
 
-"""
+@doc """
     backends()
 
 Union of [`working_backends`](@ref) and [`broken_backends`](@ref).
 """
 backends() = vcat(working_backends(), broken_backends())
 
-"""
+@doc """
     broken_scenario_names()
 
 Scenario names that fail for every backend (universal scenario-level
@@ -112,7 +114,7 @@ function broken_scenario_names()
     return String[]
 end
 
-"""
+@doc """
     backend_broken_scenarios()
 
 Per-backend scenario names that fail even though the backend works on
@@ -136,7 +138,7 @@ function backend_broken_scenarios()
     )
 end
 
-"""
+@doc """
     gradient_tolerance()
 
 Tolerance for every backend's gradient against the ForwardDiff reference.
@@ -147,7 +149,7 @@ just above that.
 """
 gradient_tolerance() = (; rtol = 1.0e-5, atol = 1.0e-6)
 
-"""
+@doc """
     scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
 
 Return a `Vector{DIT.Scenario{:gradient, :out}}`. When
@@ -387,7 +389,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         ) -> sum(
             x -> logpdf(
                 double_interval_censored(
-                    LogNormal(θ[1], θ[2]), Uniform(0.0, 1.0); upper = 10.0, interval = 1.0
+                    LogNormal(θ[1], θ[2]), Uniform(0.0, 1.0);
+                    upper = 10.0, interval = 1.0
                 ), x
             ),
             obs
@@ -427,7 +430,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         ) -> sum(
             pdf(
                 double_interval_censored(
-                    LogNormal(θ[1], θ[2]), Uniform(0.0, 1.0); upper = 10.0, interval = 1.0
+                    LogNormal(θ[1], θ[2]), Uniform(0.0, 1.0);
+                    upper = 10.0, interval = 1.0
                 ),
                 obs
             )
@@ -442,7 +446,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         ) -> sum(
             logpdf(
                 double_interval_censored(
-                    LogNormal(θ[1], θ[2]), Uniform(0.0, 1.0); upper = 10.0, interval = 1.0
+                    LogNormal(θ[1], θ[2]), Uniform(0.0, 1.0);
+                    upper = 10.0, interval = 1.0
                 ),
                 obs
             )
@@ -501,7 +506,9 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             flags
         ) -> sum(
             i -> logpdf(
-                indicate_censoring(interval_censored(LogNormal(θ[1], θ[2]), 1.0)),
+                indicate_censoring(
+                    interval_censored(LogNormal(θ[1], θ[2]), 1.0)
+                ),
                 (value = obs[i], censored = flags[i])
             ),
             eachindex(obs)
@@ -539,7 +546,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         ) -> sum(
             x -> logpdf(
                 double_interval_censored(
-                    Gamma(θ[1], θ[2]), Uniform(0.0, 1.0); upper = 10.0, interval = 1.0
+                    Gamma(θ[1], θ[2]), Uniform(0.0, 1.0);
+                    upper = 10.0, interval = 1.0
                 ), x
             ),
             obs
@@ -556,7 +564,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         ) -> sum(
             x -> logpdf(
                 double_interval_censored(
-                    Weibull(θ[1], θ[2]), Uniform(0.0, 1.0); upper = 10.0, interval = 1.0
+                    Weibull(θ[1], θ[2]), Uniform(0.0, 1.0);
+                    upper = 10.0, interval = 1.0
                 ), x
             ),
             obs
@@ -614,23 +623,25 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         [2.0, 1.5], (Constant(obs_int),)
     )
 
-    # Pluggable integration path (#208). The numeric primary-censored CDF
-    # routes its quadrature through ConvolvedDistributions' default `GaussLegendre`
-    # solver passed explicitly via the `method` keyword. This is the cost
-    # the integration refactor touches, so benchmarking it per backend
-    # gives a clean before/after signal on the integration path; the test
-    # suite runs it as a gradient-correctness check too. A 128-node rule
-    # (twice the default) makes the quadrature cost the dominant term.
-    # The solver comes from ConvolvedDistributions, which backs
-    # `PrimaryCensored` from 0.3; guarded so AirspeedVelocity can still build
-    # an older baseline against this PR-tree fixtures module.
+    # Pluggable integration path (#208). The numeric primary-censored CDF routes
+    # its quadrature through ConvolvedDistributions' default `GaussLegendre`
+    # solver passed explicitly via the `method` keyword. This is the cost the
+    # integration refactor touches, so benchmarking it per backend gives a clean
+    # before/after signal on the integration path; the test suite runs it as a
+    # gradient-correctness check too. A 128-node rule (twice the default) makes
+    # the quadrature cost the dominant term. The solver comes from
+    # ConvolvedDistributions, which backs `PrimaryCensored` from 0.3; guarded so
+    # AirspeedVelocity can still build an older baseline against this PR-tree
+    # fixtures module.
     if isdefined(CensoredDistributions, :ConvolvedDistributions)
         # Build the solver inside the closure through a capture-free helper.
         # A captured module breaks the scenario `deepcopy` in
         # DifferentiationInterfaceTest, and a captured solver (holding node
         # arrays) is not provably read-only for Enzyme.
         gl128() = CensoredDistributions.ConvolvedDistributions.AnalyticalSolver(
-            CensoredDistributions.ConvolvedDistributions.GaussLegendre(; n = 128)
+            CensoredDistributions.ConvolvedDistributions.GaussLegendre(;
+                n = 128
+            )
         )
         _push!(
             "PrimaryCensored Gamma+truncNormal numerical GaussLegendre solver",
@@ -640,7 +651,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             ) -> sum(
                 x -> logpdf(
                     primary_censored(
-                        Gamma(θ[1], θ[2]), truncated(Normal(0.5, 0.3), 0.0, 1.0);
+                        Gamma(θ[1], θ[2]),
+                        truncated(Normal(0.5, 0.3), 0.0, 1.0);
                         method = gl128()
                     ),
                     x
@@ -651,10 +663,11 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         )
     end
 
-    # Latent scalar conditional `logpdf(PrimaryConditional(latent(d), p), y)`: the
-    # deterministic `PrimaryConditional(d, p)` path (AD-safe, no quadrature).
-    # Gradient flows w.r.t. the delay params; the primaries ride as inactive
-    # `Constant`. Guarded on `latent` so the AirspeedVelocity baseline skips it.
+    # Latent scalar conditional `logpdf(PrimaryConditional(latent(d), p), y)`:
+    # the deterministic `PrimaryConditional(d, p)` path (AD-safe, no
+    # quadrature). Gradient flows w.r.t. the delay params; the primaries ride as
+    # inactive `Constant`. Guarded on `latent` so the AirspeedVelocity baseline
+    # skips it.
     if isdefined(CensoredDistributions, :latent)
         primaries = [0.2, 0.5, 0.3, 0.7, 0.4]
         _push!(
@@ -680,7 +693,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
 
         # Interval-of-latent conditional: scored with a passed primary through
         # `_SecondaryConditional` (interval + truncation, secondary >= primary).
-        # Gradient w.r.t. the delay params flows via the interval-mass cdf and Z.
+        # Gradient w.r.t. the delay params flows via the interval-mass cdf and
+        # Z.
         dic_obs = [2.0, 3.0, 4.0, 5.0, 6.0]
         _push!(
             "Latent double_interval_censored LogNormal scalar logpdf",
@@ -692,7 +706,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                     PrimaryConditional(
                         latent(
                             double_interval_censored(
-                                LogNormal(θ[1], θ[2]), Uniform(0.0, 1.0); upper = 10.0,
+                                LogNormal(θ[1], θ[2]), Uniform(0.0, 1.0);
+                                upper = 10.0,
                                 interval = 1.0
                             )
                         ), prim[i]
@@ -704,9 +719,10 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         )
 
         # Zero-delay interval-of-latent conditional: an obs floored to zero puts
-        # the interval's lower edge at the delay's support boundary, where a naive
-        # `cdf(LogNormal, 0)` has a `0 * Inf = NaN` derivative. Regresses that the
-        # value and delay-parameter gradient stay finite on every backend.
+        # the interval's lower edge at the delay's support boundary, where a
+        # naive `cdf(LogNormal, 0)` has a `0 * Inf = NaN` derivative. Regresses
+        # that the value and delay-parameter gradient stay finite on every
+        # backend.
         zero_obs = [0.0, 0.0, 0.0, 1.0, 2.0]
         zero_prim = [0.2, 0.4, 0.6, 0.3, 0.5]
         _push!(
@@ -719,7 +735,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                     PrimaryConditional(
                         latent(
                             double_interval_censored(
-                                LogNormal(θ[1], θ[2]), Uniform(0.0, 3.0); upper = 10.0,
+                                LogNormal(θ[1], θ[2]), Uniform(0.0, 3.0);
+                                upper = 10.0,
                                 interval = 1.0
                             )
                         ), prim[i]
@@ -731,8 +748,9 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         )
 
         # Batched interval-of-latent conditional: the vectorised
-        # `logpdf(PrimaryConditional(latent(d), ps), ys)`. Gradient w.r.t. the delay params
-        # and the whole primary vector; a zero-delay record keeps the guard.
+        # `logpdf(PrimaryConditional(latent(d), ps), ys)`. Gradient w.r.t. the
+        # delay params and the whole primary vector; a zero-delay record keeps
+        # the guard.
         batch_obs = [0.0, 1.0, 2.0, 0.0, 5.0, 3.0]
         _push!(
             "Latent double_interval_censored LogNormal batched logpdf",
@@ -743,7 +761,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                 PrimaryConditional(
                     latent(
                         double_interval_censored(
-                            LogNormal(θ[1], θ[2]), Uniform(0.0, 3.0); upper = 10.0,
+                            LogNormal(θ[1], θ[2]), Uniform(0.0, 3.0);
+                            upper = 10.0,
                             interval = 1.0
                         )
                     ), θ[3:end]
@@ -753,9 +772,10 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             (Constant(batch_obs),)
         )
 
-        # Batched multivariate `PrimaryConditional(dists, ps)` over heterogeneous
-        # per-record distributions. Gradient w.r.t. the delay params and the
-        # per-record primaries. Literal constructors keep Enzyme forward working.
+        # Batched multivariate `PrimaryConditional(dists, ps)` over
+        # heterogeneous per-record distributions. Gradient w.r.t. the delay
+        # params and the per-record primaries. Literal constructors keep Enzyme
+        # forward working.
         pc_obs = [0.0, 6.0, 4.0, 0.0]
         _push!(
             "PrimaryConditional batched double_interval_censored LogNormal",
@@ -766,19 +786,23 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                 CensoredDistributions.PrimaryConditional(
                     [
                         double_interval_censored(
-                            LogNormal(θ[1], θ[2]), Uniform(0.0, 1.0); upper = 8.0,
+                            LogNormal(θ[1], θ[2]), Uniform(0.0, 1.0);
+                            upper = 8.0,
                             interval = 1.0
                         ),
                         double_interval_censored(
-                            LogNormal(θ[1], θ[2]), Uniform(0.0, 3.0); upper = 12.0,
+                            LogNormal(θ[1], θ[2]), Uniform(0.0, 3.0);
+                            upper = 12.0,
                             interval = 3.0
                         ),
                         double_interval_censored(
-                            LogNormal(θ[1], θ[2]), Uniform(0.0, 2.0); upper = 10.0,
+                            LogNormal(θ[1], θ[2]), Uniform(0.0, 2.0);
+                            upper = 10.0,
                             interval = 2.0
                         ),
                         double_interval_censored(
-                            LogNormal(θ[1], θ[2]), Uniform(0.0, 1.0); upper = 8.0,
+                            LogNormal(θ[1], θ[2]), Uniform(0.0, 1.0);
+                            upper = 8.0,
                             interval = 1.0
                         ),
                     ],
@@ -811,19 +835,22 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             vcat(0.8, 0.6, [0.3, 1.1, 0.7]), (Constant([2.0, 4.0, 6.0]),)
         )
 
-        # `PrimaryEvent(dists)` prior over the per-record primaries; gradient wrt
-        # the primary vector `θ` (the delay params do not enter the flat priors).
+        # `PrimaryEvent(dists)` prior over the per-record primaries; gradient
+        # wrt the primary vector `θ` (the delay params do not enter the flat
+        # priors).
         _push!(
             "PrimaryEvent product prior over primaries",
             (θ) -> logpdf(
                 CensoredDistributions.PrimaryEvent(
                     [
                         double_interval_censored(
-                            LogNormal(1.5, 0.75), Uniform(0.0, 1.0); upper = 8.0,
+                            LogNormal(1.5, 0.75), Uniform(0.0, 1.0);
+                            upper = 8.0,
                             interval = 1.0
                         ),
                         double_interval_censored(
-                            LogNormal(1.5, 0.75), Uniform(0.0, 3.0); upper = 12.0,
+                            LogNormal(1.5, 0.75), Uniform(0.0, 3.0);
+                            upper = 12.0,
                             interval = 3.0
                         ),
                     ]
@@ -968,7 +995,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             (θ, obs) -> sum(
                 x -> logpdf(
                     double_interval_censored(
-                        thin(LogNormal(θ[1], θ[2]), 0.7), Uniform(0, 1); upper = 10,
+                        thin(LogNormal(θ[1], θ[2]), 0.7), Uniform(0, 1);
+                        upper = 10,
                         interval = 1
                     ),
                     x
@@ -996,7 +1024,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             (θ, obs) -> sum(
                 x -> logpdf(
                     double_interval_censored(
-                        modify(LogNormal(θ[1], θ[2]), 0.5), Uniform(0, 1); interval = 1
+                        modify(LogNormal(θ[1], θ[2]), 0.5), Uniform(0, 1);
+                        interval = 1
                     ),
                     x
                 ),
@@ -1009,7 +1038,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             (θ, obs) -> sum(
                 x -> logpdf(
                     double_interval_censored(
-                        gate(Weibull(θ[1], θ[2]), 1.0, 3.0), Uniform(0, 1); upper = 10,
+                        gate(Weibull(θ[1], θ[2]), 1.0, 3.0), Uniform(0, 1);
+                        upper = 10,
                         interval = 1
                     ),
                     x

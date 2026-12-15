@@ -111,7 +111,7 @@ include("public.jl")
 # Precompile workload covering the double_interval_censored pipeline for
 # representative delay distributions, toggling the solver method to hit both
 # the analytical and numeric primary-censored CDF paths in a single entry
-# point. See https://github.com/EpiAware/CensoredDistributions.jl/issues/212.
+# point.
 @setup_workload begin
     delays = (
         Gamma(2.0, 1.5),

@@ -129,3 +129,28 @@ end
         )
     end
 end
+
+@testitem "Quality: no development history in comments" tags = [:quality] begin
+    using EpiAwarePackageTools
+    include(joinpath(@__DIR__, "qa_config.jl"))
+    # `history` is an optional `QA_CONFIG` field: `(; ignore = [...])` names
+    # files, relative to the package root, to skip.
+    cfg = hasproperty(QA_CONFIG, :history) ? QA_CONFIG.history : (;)
+    test_comment_history(joinpath(@__DIR__, "..", ".."); cfg...)
+end
+
+@testitem "Quality: source style" tags = [:quality] begin
+    using EpiAwarePackageTools
+    include(joinpath(@__DIR__, "qa_config.jl"))
+    # `style` is an optional `QA_CONFIG` field: `(; ignore = [...])` names
+    # files, relative to the package root, to skip, and `max_width` and `dirs`
+    # change the column limit and the directories scanned.
+    cfg = hasproperty(QA_CONFIG, :style) ? QA_CONFIG.style : (;)
+    root = joinpath(@__DIR__, "..", "..")
+    EpiAwarePackageTools.test_source_style(root; cfg...)
+end
+
+@testitem "Quality: no release-notes file" tags = [:quality] begin
+    using EpiAwarePackageTools
+    test_no_news_file(joinpath(@__DIR__, "..", ".."))
+end
