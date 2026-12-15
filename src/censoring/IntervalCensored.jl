@@ -396,15 +396,21 @@ function _compute_boundary_cdfs(d::IntervalCensored, boundaries::AbstractVector)
     dist_min = minimum(dist)
     dist_max = maximum(dist)
     z = zero(_partype(dist))
-    return map(boundaries) do b
-        if b <= dist_min
-            z
-        elseif b >= dist_max
-            z + _total_mass(dist)
-        else
-            _cdf_ad_safe(dist, b)
-        end
+    # Plain loops here and below rather than `map` with a closure: a closure
+    # holds constant data next to the active law, which strict Enzyme rejects.
+    v1 = _boundary_cdf(dist, boundaries[1], dist_min, dist_max, z)
+    out = Vector{typeof(v1)}(undef, length(boundaries))
+    out[1] = v1
+    for i in 2:length(boundaries)
+        out[i] = _boundary_cdf(dist, boundaries[i], dist_min, dist_max, z)
     end
+    return out
+end
+
+function _boundary_cdf(dist, b, dist_min, dist_max, z)
+    b <= dist_min && return z
+    b >= dist_max && return z + _total_mass(dist)
+    return _cdf_ad_safe(dist, b)
 end
 
 @doc """
@@ -423,26 +429,30 @@ function _compute_pdfs_with_cache(
     dist_min = minimum(get_dist(d))
     dist_max = maximum(get_dist(d))
 
-    return map(x) do xi
-        lower, upper = _get_interval_bounds(d, xi)
-
-        if isnan(lower) || isnan(upper)
-            return zero(promote_type(eltype(x), eltype(d)))
-        end
-
-        # Handle boundary cases for distributions with bounded support
-        # For lower bound at or below distribution minimum, CDF is 0
-        cdf_lower = lower <= dist_min ?
-            zero(promote_type(eltype(x), eltype(d))) :
-            _lookup_boundary_cdf(boundaries, cdf_values, lower)
-
-        # At or above the top of the support the CDF is the total mass
-        cdf_upper = upper >= dist_max ?
-            one(promote_type(eltype(x), eltype(d))) * _total_mass(get_dist(d)) :
-            _lookup_boundary_cdf(boundaries, cdf_values, upper)
-
-        return max(cdf_upper - cdf_lower, zero(cdf_upper))
+    T = promote_type(eltype(x), eltype(d), eltype(cdf_values))
+    out = Vector{T}(undef, length(x))
+    for i in eachindex(x)
+        out[i] = _cached_mass(
+            d, x[i], boundaries, cdf_values, dist_min, dist_max, T
+        )
     end
+    return out
+end
+
+function _cached_mass(d, xi, boundaries, cdf_values, dist_min, dist_max, T)
+    lower, upper = _get_interval_bounds(d, xi)
+    (isnan(lower) || isnan(upper)) && return zero(T)
+
+    # Handle boundary cases for distributions with bounded support
+    # For lower bound at or below distribution minimum, CDF is 0
+    cdf_lower = lower <= dist_min ? zero(T) :
+        _lookup_boundary_cdf(boundaries, cdf_values, lower)
+
+    # At or above the top of the support the CDF is the total mass
+    cdf_upper = upper >= dist_max ? one(T) * _total_mass(get_dist(d)) :
+        _lookup_boundary_cdf(boundaries, cdf_values, upper)
+
+    return max(cdf_upper - cdf_lower, zero(cdf_upper))
 end
 
 @doc "
@@ -485,13 +495,12 @@ function logpdf(d::IntervalCensored, x::AbstractVector{<:Real})
 
     # Derive the log-pdf type from the pdf values, not `eltype(d)`: under AD
     # `pdf_val` is a tracked number and the value type would strip it.
-    return map(zip(x, pdf_vals)) do (xi, pdf_val)
-        if !insupport(d, xi)
-            oftype(log(pdf_val), -Inf)
-        else
-            log(pdf_val)
-        end
+    out = similar(pdf_vals, typeof(log(zero(eltype(pdf_vals)))))
+    for i in eachindex(x, pdf_vals)
+        lp = log(pdf_vals[i])
+        out[i] = insupport(d, x[i]) ? lp : oftype(lp, -Inf)
     end
+    return out
 end
 
 # The end of the interval containing `x`, or `nothing` below the first boundary.

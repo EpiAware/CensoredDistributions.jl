@@ -55,21 +55,11 @@ function working_backends()
             backend = AutoMooncake(config = nothing),
         ),
         (name = "Mooncake forward", backend = AutoMooncakeForward()),
-        # `set_runtime_activity` is the only user-facing Enzyme setting
-        # needed; no `function_annotation = Duplicated`, because the
-        # differentiated functions capture no data (see `scenarios`).
-        (
-            name = "Enzyme reverse",
-            backend = AutoEnzyme(
-                mode = Enzyme.set_runtime_activity(Enzyme.Reverse)
-            ),
-        ),
-        (
-            name = "Enzyme forward",
-            backend = AutoEnzyme(
-                mode = Enzyme.set_runtime_activity(Enzyme.Forward)
-            ),
-        ),
+        # Strict Enzyme: no runtime activity and no `function_annotation`,
+        # because the differentiated functions capture no data (see
+        # `scenarios`).
+        (name = "Enzyme reverse", backend = AutoEnzyme(mode = Enzyme.Reverse)),
+        (name = "Enzyme forward", backend = AutoEnzyme(mode = Enzyme.Forward)),
     ]
 end
 
