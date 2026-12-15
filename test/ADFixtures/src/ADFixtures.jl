@@ -795,7 +795,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         # constant in every direction here while reverse mode was correct; the
         # harness checks prepared and reused calls against ForwardDiff.
         _push!(
-            "PrimaryConditional batched double_interval_censored LogNormal comprehension",
+            "PrimaryConditional batched LogNormal comprehension",
             (θ, obs) -> logpdf(
                 CensoredDistributions.PrimaryConditional(
                     [
