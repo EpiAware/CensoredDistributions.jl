@@ -1,4 +1,4 @@
-@testitem "Test double_interval_censored structure equivalence - primary only" begin
+@testitem "double_interval_censored structure: primary only" begin
     using Distributions
 
     # Test case 1: Primary censoring only
@@ -16,7 +16,7 @@
     @test params(manual_dist) == params(convenience_dist)
 end
 
-@testitem "Test double_interval_censored structure equivalence - with truncation" begin
+@testitem "double_interval_censored structure: truncation" begin
     using Distributions
 
     # Test case 2: Primary censoring + truncation
@@ -41,7 +41,7 @@ end
     @test minimum(manual_dist) == minimum(convenience_dist)
 end
 
-@testitem "Test double_interval_censored structure equivalence - with interval censoring" begin
+@testitem "double_interval_censored structure: interval censoring" begin
     using Distributions
 
     # Test case 3: Primary censoring + interval censoring
@@ -62,23 +62,26 @@ end
     @test typeof(manual_dist) == typeof(convenience_dist)
 end
 
-@testitem "Test double_interval_censored structure equivalence - full pipeline" begin
+@testitem "double_interval_censored structure: full pipeline" begin
     using Distributions
 
-    # Test case 4: Full pipeline - Primary censoring + truncation + interval censoring
+    # Test case 4: Full pipeline - Primary censoring + truncation + interval
+    # censoring
     delay_dist = LogNormal(1.5, 0.75)
     primary_event_dist = Uniform(0, 1)
     upper_bound = 10.0
     interval_width = 1.0
 
-    # Manual approach (ensuring correct order: primary -> truncation -> interval censoring)
+    # Manual approach (ensuring correct order: primary -> truncation -> interval
+    # censoring)
     manual_dist = primary_censored(delay_dist, primary_event_dist) |>
         d -> truncated(d; upper = upper_bound) |>
         d -> interval_censored(d, interval_width)
 
     # Convenience function approach
     convenience_dist = double_interval_censored(
-        delay_dist, primary_event_dist; upper = upper_bound, interval = interval_width
+        delay_dist, primary_event_dist;
+        upper = upper_bound, interval = interval_width
     )
 
     # Test they produce same type
@@ -144,13 +147,15 @@ end
 @testitem "Test double_interval_censored with nothing parameters" begin
     using Distributions
 
-    # Test with nothing values (should be equivalent to not providing the argument)
+    # Test with nothing values (should be equivalent to not providing the
+    # argument)
     gamma_dist = Gamma(2, 1)
     uniform_primary = Uniform(0, 1)
 
     dist1 = double_interval_censored(gamma_dist, uniform_primary)
     dist2 = double_interval_censored(
-        gamma_dist, uniform_primary; lower = nothing, upper = nothing, interval = nothing
+        gamma_dist, uniform_primary;
+        lower = nothing, upper = nothing, interval = nothing
     )
 
     @test typeof(dist1) == typeof(dist2)
@@ -194,7 +199,7 @@ end
     @test logpdf(d, -Inf) == -Inf
 end
 
-@testitem "Test DoubleIntervalCensored logpdf edge cases - with truncation" begin
+@testitem "DoubleIntervalCensored logpdf edge cases: truncation" begin
     using Distributions
 
     # Test primary censoring + truncation
@@ -202,7 +207,9 @@ end
     primary_event_dist = Uniform(0, 1)
     upper_bound = 10.0
 
-    d = double_interval_censored(delay_dist, primary_event_dist; upper = upper_bound)
+    d = double_interval_censored(
+        delay_dist, primary_event_dist; upper = upper_bound
+    )
 
     # This should be a Truncated{PrimaryCensored}
     @test d isa Truncated
@@ -234,7 +241,7 @@ end
     @test logpdf(d, 100.0) == -Inf  # Well above truncation
 end
 
-@testitem "Test DoubleIntervalCensored logpdf edge cases - with interval censoring" begin
+@testitem "DoubleIntervalCensored logpdf edge cases: interval censoring" begin
     using Distributions
 
     # Test primary censoring + interval censoring
@@ -242,7 +249,9 @@ end
     primary_event_dist = Uniform(0, 1)
     interval_width = 0.5
 
-    d = double_interval_censored(delay_dist, primary_event_dist; interval = interval_width)
+    d = double_interval_censored(
+        delay_dist, primary_event_dist; interval = interval_width
+    )
 
     # This should be IntervalCensored{PrimaryCensored}
     @test d isa CensoredDistributions.IntervalCensored
@@ -282,7 +291,8 @@ end
     interval_width = 0.25
 
     d = double_interval_censored(
-        delay_dist, primary_event_dist; lower = lower_bound, upper = upper_bound,
+        delay_dist, primary_event_dist;
+        lower = lower_bound, upper = upper_bound,
         interval = interval_width
     )
 
@@ -305,7 +315,9 @@ end
     @test logpdf(d, upper_bound) ≠ NaN   # At upper bound
 
     # Test regular interval boundaries within bounds
-    interval_boundaries = [1.0, 1.25, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 7.75, 8.0]
+    interval_boundaries = [
+        1.0, 1.25, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 7.75, 8.0,
+    ]
     for x in interval_boundaries
         if lower_bound <= x <= upper_bound
             logpdf_val = logpdf(d, x)
@@ -335,7 +347,8 @@ end
     primary_event_dist = Uniform(0, 0.5)
     intervals = [0.0, 1.0, 2.5, 5.0, 10.0]
 
-    # Manually compose: primary censoring -> interval censoring with arbitrary boundaries
+    # Manually compose: primary censoring -> interval censoring with arbitrary
+    # boundaries
     primary_censored_dist = primary_censored(delay_dist, primary_event_dist)
     d = interval_censored(primary_censored_dist, intervals)
 
@@ -362,10 +375,11 @@ end
     @test logpdf(d, -Inf) == -Inf
 end
 
-@testitem "Test DoubleIntervalCensored logpdf consistency across configurations" begin
+@testitem "DoubleIntervalCensored logpdf consistency across setups" begin
     using Distributions
 
-    # Test that different ways of creating similar distributions give consistent results
+    # Test that different ways of creating similar distributions give consistent
+    # results
     base_dist = LogNormal(0.5, 1.0)
     primary = Uniform(0, 1)
 
@@ -373,14 +387,17 @@ end
         # Configuration 1: Just primary censoring
         d1 = double_interval_censored(base_dist, primary)
 
-        # Configuration 2: Primary + very large truncation (should be similar to d1)
+        # Configuration 2: Primary + very large truncation (should be similar to
+        # d1)
         d2 = double_interval_censored(base_dist, primary; upper = 1.0e6)
 
-        # Configuration 3: Primary + very fine interval censoring (should approximate d1)
+        # Configuration 3: Primary + very fine interval censoring (should
+        # approximate d1)
         d3 = double_interval_censored(base_dist, primary; interval = 1.0e-6)
 
         @testset "Config 1 vs Config 2 (large truncation)" begin
-            # Check that they give similar results for values well within support
+            # Check that they give similar results for values well within
+            # support
             test_vals = [0.5, 1.0, 2.0, 3.0]
             for x in test_vals
                 logpdf1 = logpdf(d1, x)
@@ -390,7 +407,8 @@ end
                 @test isfinite(logpdf1) || logpdf1 == -Inf
                 @test isfinite(logpdf2) || logpdf2 == -Inf
 
-                # d1 and d2 should be very similar (large upper bound shouldn't matter)
+                # d1 and d2 should be very similar (large upper bound shouldn't
+                # matter)
                 if isfinite(logpdf1) && isfinite(logpdf2)
                     @test logpdf1 ≈ logpdf2 rtol = 1.0e-10
                 end
@@ -409,28 +427,33 @@ end
                     @test logpdf3 <= 0.0  # Log probability should be ≤ 0
                 end
 
-                # Test that discretization is working (values should map to nearest grid point)
-                # For interval = 1e-6, the discretization effect should be minimal
+                # Test that discretization is working (values should map to
+                # nearest grid point) For interval = 1e-6, the discretization
+                # effect should be minimal
                 if insupport(d3, x)
                     @test logpdf3 ≠ NaN
                 end
             end
 
-            # Note: d1 (continuous) and d3 (discretized) represent fundamentally different
-            # distributions, so direct comparison is not mathematically meaningful.
-            # d1 is a continuous distribution while d3 is discretized to a fine grid.
+            # Note: d1 (continuous) and d3 (discretized) represent fundamentally
+            # different distributions, so direct comparison is not
+            # mathematically meaningful. d1 is a continuous distribution while
+            # d3 is discretized to a fine grid.
         end
     end
 end
 
-@testitem "Test DoubleIntervalCensored logpdf error handling and edge cases" begin
+@testitem "DoubleIntervalCensored logpdf error handling and edge cases" begin
     using Distributions
 
     # Test with edge case parameters that might cause numerical issues
-    problematic_dist = truncated(Exponential(1.0e-10), 0.0, 2.0e-10)  # Very narrow support
+    # Very narrow support
+    problematic_dist = truncated(Exponential(1.0e-10), 0.0, 2.0e-10)
     tiny_primary = Uniform(0, 1.0e-12)  # Very small primary event window
 
-    d = double_interval_censored(problematic_dist, tiny_primary; interval = 1.0e-15)
+    d = double_interval_censored(
+        problematic_dist, tiny_primary; interval = 1.0e-15
+    )
 
     # These should not throw errors, even if they might return -Inf
     problematic_vals = [0.0, 1.0e-15, -1.0e-15, 1.0e-12, -1.0e-12]
@@ -458,7 +481,7 @@ end
     end
 end
 
-@testitem "DoubleIntervalCensored with ExponentiallyTilted - basic integration" begin
+@testitem "DoubleIntervalCensored with ExponentiallyTilted: basic" begin
     using Distributions
 
     # Test basic integration with ExponentiallyTilted as primary event
@@ -475,7 +498,7 @@ end
     @test isfinite(rand(d1))
 end
 
-@testitem "DoubleIntervalCensored with ExponentiallyTilted - with truncation" begin
+@testitem "DoubleIntervalCensored with ExponentiallyTilted: truncation" begin
     using Distributions
 
     # Test ExponentiallyTilted with truncation
@@ -490,7 +513,7 @@ end
     @test 0.0 ≤ cdf(d2, 2.0) ≤ 1.0
 end
 
-@testitem "DoubleIntervalCensored with ExponentiallyTilted - growth vs decay" begin
+@testitem "DoubleIntervalCensored, ExponentiallyTilted: growth vs decay" begin
     using Distributions
 
     # Test that growth and decay scenarios produce different results
@@ -534,22 +557,27 @@ end
     using Distributions
 
     # Test interval censoring - quantiles should land on interval boundaries
-    d = double_interval_censored(Exponential(1.0), Uniform(0, 1); interval = 1.0)
+    d = double_interval_censored(
+        Exponential(1.0), Uniform(0, 1); interval = 1.0
+    )
 
     quantiles = [quantile(d, p) for p in [0.1, 0.25, 0.5, 0.75, 0.9]]
     @test all(q -> q % 1.0 ≈ 0.0, quantiles)  # All multiples of interval width
     @test all(diff(quantiles) .≥ 0)  # Monotonic
 
-    # Test step function property: quantile should find the best available interval boundary
+    # Test step function property: quantile should find the best available
+    # interval boundary
     for (p, q) in zip([0.1, 0.25, 0.5, 0.75, 0.9], quantiles)
         cdf_val = cdf(d, q)
 
         # The quantile should be an interval boundary
         @test q % 1.0 ≈ 0.0
 
-        # For step functions: either cdf(q) ≥ p, or q is the rightmost boundary with cdf(q) < p
+        # For step functions: either cdf(q) ≥ p, or q is the rightmost boundary
+        # with cdf(q) < p
         if cdf_val < p
-            # If cdf(q) < p, then q+1 should give cdf ≥ p (or be outside support)
+            # If cdf(q) < p, then q+1 should give cdf ≥ p (or be outside
+            # support)
             next_boundary = q + 1.0
             if next_boundary ≤ maximum(d)
                 @test cdf(d, next_boundary) ≥ p
@@ -590,18 +618,22 @@ end
     @test isconcretetype(rt_num)
 
     # `primary_censored` stays concrete at a non-folded call site too.
-    build_pc(shape, scale) = primary_censored(Gamma(shape, scale), Uniform(0, 1))
+    build_pc(shape, scale) = primary_censored(
+        Gamma(shape, scale), Uniform(0, 1)
+    )
     rt_pc = only(Base.return_types(build_pc, Tuple{Float64, Float64}))
     @test isconcretetype(rt_pc)
 end
 
-@testitem "per-record truncation bounds score each record against its own bound" begin
+@testitem "per-record truncation bounds score each record on its bound" begin
     using Distributions
     using Random: MersenneTwister
     delay = Gamma(2.0, 2.0)
     uppers = [12, 9, 10]
     x = [4, 6, 3]
-    d = double_interval_censored(delay, Uniform(0, 1); upper = uppers, interval = 1)
+    d = double_interval_censored(
+        delay, Uniform(0, 1); upper = uppers, interval = 1
+    )
     @test d isa MultivariateDistribution
     @test length(d) == 3
     per_record = [
@@ -639,7 +671,9 @@ end
         ),
         2
     )
-    db = double_interval_censored(delay, Uniform(0, 1); lower = [0.0, 1.0], upper = [8, 10])
+    db = double_interval_censored(
+        delay, Uniform(0, 1); lower = [0.0, 1.0], upper = [8, 10]
+    )
     @test logpdf(db, [2.5, 3.5]) ≈
         logpdf(truncated(primary_censored(delay, Uniform(0, 1)), 0.0, 8), 2.5) +
         logpdf(truncated(primary_censored(delay, Uniform(0, 1)), 1.0, 10), 3.5)
@@ -648,6 +682,8 @@ end
     )
 
     # The scalar path is unchanged.
-    @test double_interval_censored(delay, Uniform(0, 1); upper = 10, interval = 1) isa
-        UnivariateDistribution
+    scalar = double_interval_censored(
+        delay, Uniform(0, 1); upper = 10, interval = 1
+    )
+    @test scalar isa UnivariateDistribution
 end

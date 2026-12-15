@@ -10,7 +10,8 @@ using ChainRulesCore: ChainRulesCore
 # gradient flows through the CDF evaluation in `_compute_boundary_cdfs`.
 #
 # The gamma-CDF `rrule`/`frule` formerly defined here now live in
-# `EpiAwareADToolsChainRulesCoreExt`; only this censoring-specific boundary rule stays local.
+# `EpiAwareADToolsChainRulesCoreExt`; only this censoring-specific boundary
+# rule stays local.
 ChainRulesCore.@non_differentiable _collect_unique_boundaries(::Any, ::Any)
 
 end

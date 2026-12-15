@@ -53,7 +53,9 @@ end
     dist = Weibull(2.0, 1.5)
     primary = Uniform(0.0, 1.0)
     custom_solver = HCubatureJL()
-    d = primary_censored(dist, primary; method = AnalyticalSolver(custom_solver))
+    d = primary_censored(
+        dist, primary; method = AnalyticalSolver(custom_solver)
+    )
 
     @test CensoredDistributions.solver_method(d) isa AnalyticalSolver
     @test CensoredDistributions.solver_method(d).solver === custom_solver
@@ -148,7 +150,8 @@ end
 
             @testset "Out-of-support handling" begin
                 # Test out-of-support values return -Inf
-                @test logpdf(d, -1.0) == -Inf  # Negative value (outside support)
+                # Negative value (outside support)
+                @test logpdf(d, -1.0) == -Inf
                 @test logpdf(d, -100.0) == -Inf  # Large negative value
             end
 
@@ -166,7 +169,8 @@ end
                     if insupport(d, x)
                         logpdf_val = logpdf(d, x)
                         @test logpdf_val ≠ NaN
-                        @test logpdf_val > -Inf || logpdf_val == -Inf  # Either finite or -Inf
+                        # Either finite or -Inf
+                        @test logpdf_val > -Inf || logpdf_val == -Inf
                     end
                 end
             end
@@ -177,13 +181,15 @@ end
                 max_val = maximum(d)
 
                 if isfinite(min_val)
-                    @test logpdf(d, min_val - 1.0e-10) == -Inf  # Just outside minimum
+                    # Just outside minimum
+                    @test logpdf(d, min_val - 1.0e-10) == -Inf
                     logpdf_min = logpdf(d, min_val)
                     @test logpdf_min ≠ NaN  # At minimum should be well-defined
                 end
 
                 if isfinite(max_val)
-                    @test logpdf(d, max_val + 1.0e-10) == -Inf  # Just outside maximum
+                    # Just outside maximum
+                    @test logpdf(d, max_val + 1.0e-10) == -Inf
                     logpdf_max = logpdf(d, max_val)
                     @test logpdf_max ≠ NaN  # At maximum should be well-defined
                 end
@@ -402,7 +408,9 @@ end
 @testitem "Test quantile with truncation" begin
     using Distributions
 
-    truncated_dist = truncated(primary_censored(Gamma(2.0, 1.0), Uniform(0, 1)), 1.0, 10.0)
+    truncated_dist = truncated(
+        primary_censored(Gamma(2.0, 1.0), Uniform(0, 1)), 1.0, 10.0
+    )
 
     # Test boundary cases
     @test quantile(truncated_dist, 0.0) ≈ 1.0 atol = 1.0e-3
@@ -452,7 +460,7 @@ end
     end
 end
 
-@testitem "PrimaryCensored daily masses are consistent with support (#911)" begin
+@testitem "PrimaryCensored daily masses are consistent with support" begin
     using Distributions
 
     L = 16
@@ -495,7 +503,8 @@ end
         @test std(d) ≈ sqrt(var(d))
     end
 
-    # Check exact analytical sum moments against piecewise CDF quadrature for finite support
+    # Check exact analytical sum moments against piecewise CDF quadrature for
+    # finite support
     d_fin = primary_censored(
         Uniform(0.0, 1.0), Uniform(2.0, 5.0); method = NumericSolver(QuadGKJL())
     )
@@ -523,7 +532,8 @@ end
     @test mean(dists[3]) ≈ mean(samples) atol = 0.05
     @test var(dists[3]) ≈ var(samples) atol = 0.1
 
-    # Boundary returns must match interior return type (no Union{Float64, Dual} or Inf->NaN)
+    # Boundary returns must match interior return type (no Union{Float64, Dual}
+    # or Inf->NaN)
     d_f32 = primary_censored(Gamma(2.0f0, 1.5f0), Uniform(1.0f0, 2.0f0))
     d_num_f32 = primary_censored(
         Gamma(2.0f0, 1.5f0), Uniform(1.0f0, 2.0f0); method = NumericSolver()
@@ -552,11 +562,15 @@ end
     @test cdf(d, 2.0) ≈ cdf(ref, 2.0) atol = 1.0e-8
 
     dic = double_interval_censored(
-        dist, Uniform(0, 1); interval = 1.0, method = AnalyticalSolver(QuadGKJL())
+        dist, Uniform(0, 1); interval = 1.0, method = AnalyticalSolver(
+            QuadGKJL()
+        )
     )
     @test pdf(dic, 2.0) > 0
 
-    @test_throws ArgumentError primary_censored(dist, primary; method = :numeric)
+    @test_throws ArgumentError primary_censored(
+        dist, primary; method = :numeric
+    )
 end
 
 @testitem "Censored distributions preserve Float32" begin
@@ -599,7 +613,9 @@ end
             d = primary_censored(delay, pe; method = method)
             for x in xs
                 ref, _ = quadgk(
-                    u -> cdf(delay, x - u) * pdf(pe, u), minimum(pe), maximum(pe);
+                    u -> cdf(delay, x - u) * pdf(pe, u), minimum(pe), maximum(
+                        pe
+                    );
                     rtol = 1.0e-12,
                 )
                 @test cdf(d, x) ≈ ref atol = 1.0e-7
@@ -611,6 +627,8 @@ end
     d = primary_censored(Gamma(2.0, 1.0), Uniform(0.0, 1.0))
     @test CensoredDistributions.solver_method(d).solver.n == 8
     @test CensoredDistributions.solver_method(
-        primary_censored(Gamma(2.0, 1.0), Uniform(0.0, 1.0); method = NumericSolver())
+        primary_censored(
+            Gamma(2.0, 1.0), Uniform(0.0, 1.0); method = NumericSolver()
+        )
     ).solver.n == 8
 end

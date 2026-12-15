@@ -16,7 +16,7 @@
     @test truncated_d.dist isa Distributions.Truncated
 end
 
-@testitem "Test CensoringIndicator distribution interface delegates to dist" begin
+@testitem "CensoringIndicator distribution interface delegates to dist" begin
     using Distributions
 
     ic = interval_censored(LogNormal(1.5, 0.5), 1.0)
@@ -55,7 +55,7 @@ end
     @test logccdf(d, x) == logccdf(ic, x)
 end
 
-@testitem "Test CensoringIndicator joint observation selects exact vs censored" begin
+@testitem "CensoringIndicator joint observation: exact vs censored" begin
     using Distributions
 
     base = Normal(0, 1)
@@ -77,7 +77,7 @@ end
         logpdf(d, (value = x, censored = false))
 end
 
-@testitem "Test CensoringIndicator joint observation dispatch for every scorer" begin
+@testitem "CensoringIndicator joint observation dispatch, every scorer" begin
     using Distributions
 
     base = Normal(0, 1)
@@ -116,7 +116,7 @@ end
     @test logpdf(d, (value = x, censored = false)) == logpdf(get_dist(pc), x)
 end
 
-@testitem "Test CensoringIndicator with Distributions.censored and truncated" begin
+@testitem "CensoringIndicator with Distributions.censored and truncated" begin
     using Distributions
 
     base = Gamma(2.0, 1.5)
@@ -152,12 +152,14 @@ end
     # Cross-check against manual per-row selection, tying the table form
     # back to the same invariant as the scalar joint-observation test.
     manual = sum(
-        c ? logpdf(ic, v) : logpdf(base, v) for (v, c) in zip(values, censored_flags)
+        c ? logpdf(ic, v) : logpdf(base, v) for (v, c) in zip(
+                values, censored_flags
+            )
     )
     @test loglikelihood(d, obs) ≈ manual
 end
 
-@testitem "Test CensoringIndicator loglikelihood for a single joint observation" begin
+@testitem "CensoringIndicator loglikelihood for one joint observation" begin
     using Distributions
 
     ic = interval_censored(Normal(0, 1), 1.0)
@@ -186,7 +188,9 @@ end
     d = indicate_censoring(ic)
 
     @test d isa
-        CensoredDistributions.CensoringIndicator{<:CensoredDistributions.IntervalCensored}
+        CensoredDistributions.CensoringIndicator{
+        <:CensoredDistributions.IntervalCensored,
+    }
     @test logpdf(d, 0.5) isa Float64
     @test logpdf(d, (value = 0.5, censored = true)) isa Float64
     @test logpdf(d, (value = 0.5, censored = false)) isa Float64

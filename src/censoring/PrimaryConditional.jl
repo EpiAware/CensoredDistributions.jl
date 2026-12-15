@@ -50,11 +50,12 @@ end
 # given the realised primary `p`. The wrapped distribution selects the form:
 #   - a `PrimaryCensored` (or a `Latent` over one) gives the bare continuous
 #     delay shifted by `p`, so `logpdf` is `logpdf(delay, y - p)`;
-#   - an `IntervalCensored` / `Truncated` pipeline over a `PrimaryCensored` keeps
-#     the secondary interval and truncation on the total `p + delay` (built in
-#     `secondary_conditional.jl`, included after the pipeline types).
+#   - an `IntervalCensored` / `Truncated` pipeline over a `PrimaryCensored`
+#     keeps the secondary interval and truncation on the total `p + delay`
+#     (built in `secondary_conditional.jl`, included after the pipeline types).
 # Dispatch on the wrapped distribution type picks the form. The `Latent`-unwrap
-# method lives in `secondary_conditional.jl`, included after `Latent` is defined.
+# method lives in `secondary_conditional.jl`, included after `Latent` is
+# defined.
 _conditional(d::PrimaryConditional) = _conditional(d.dist, d.p)
 
 # Bare primary-censored distribution: the secondary is the continuous delay
@@ -62,23 +63,26 @@ _conditional(d::PrimaryConditional) = _conditional(d.dist, d.p)
 _conditional(d::PrimaryCensored, p) = _ShiftedDelayCore(d.dist, p)
 
 # Fail loud on an unknown inner distribution: a wrapper that changes the delay
-# density (e.g. weighting, reparameterisation) has no defined primary-conditional,
-# and silently unwrapping it would score a wrong density. The `Latent`,
-# `IntervalCensored`/`Truncated` and `PrimaryCensored` methods are more specific,
-# so only genuinely-unsupported distributions reach this.
-function _conditional(d, p)
+# density (e.g. weighting, reparameterisation) has no defined
+# primary-conditional, and silently unwrapping it would score a wrong density.
+# The `Latent`, `IntervalCensored`/`Truncated` and `PrimaryCensored` methods are
+# more specific, so only genuinely-unsupported distributions reach this.
+_conditional(d, p) = _throw_unsupported_conditional(d)
+
+function _throw_unsupported_conditional(d)
     throw(
         ArgumentError(
-            "conditioning a latent observation on its primary event is not defined " *
-                "for $(typeof(d)); supported inner distributions are PrimaryCensored, " *
-                "IntervalCensored, Truncated (and their combinations). A wrapper that " *
-                "changes the delay density has no defined primary-conditional — use the " *
-                "marginal form or unwrap it."
+            "conditioning a latent observation on its primary event is not " *
+                "defined for $(typeof(d)); supported inner distributions are " *
+                "PrimaryCensored, IntervalCensored, Truncated (and their " *
+                "combinations). A wrapper that changes the delay density has " *
+                "no defined primary-conditional — use the marginal form or " *
+                "unwrap it."
         )
     )
 end
 
-"""
+@doc """
 Internal continuous secondary of a bare primary-censored conditional: the delay
 shifted by the primary, so `logpdf(y) == logpdf(delay, y - shift)` with support
 `y > shift + minimum(delay)`. Fields `delay` and `shift` (the realised primary).
@@ -128,8 +132,8 @@ pdf(d::PrimaryConditional, y::Real) = pdf(_conditional(d), y)
 
 @doc "
 
-Cumulative distribution function of the observed time given the primary `p` (bare
-secondary only; the interval/truncation pipeline scores via `logpdf`).
+Cumulative distribution function of the observed time given the primary `p`
+(bare secondary only; the interval/truncation pipeline scores via `logpdf`).
 
 See also: [`logcdf`](@ref)
 "
@@ -163,8 +167,8 @@ logccdf(d::PrimaryConditional, y::Real) = logccdf(_conditional(d), y)
 
 @doc "
 
-Quantile (inverse CDF) of the observed time given the primary `p` (bare secondary
-only; the interval/truncation pipeline has no closed-form quantile).
+Quantile (inverse CDF) of the observed time given the primary `p` (bare
+secondary only; the interval/truncation pipeline has no closed-form quantile).
 
 See also: [`cdf`](@ref)
 "

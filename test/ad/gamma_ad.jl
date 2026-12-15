@@ -9,7 +9,9 @@
 # across the per-backend CI jobs; the untagged `task test-ad` run executes
 # every item.
 
-@testitem "_grad_p_a_series matches FiniteDifferences" tags = [:ad, :forwarddiff] begin
+@testitem "_grad_p_a_series matches FiniteDifferences" tags = [
+    :ad, :forwarddiff,
+] begin
     using SpecialFunctions: gamma_inc
     using FiniteDifferences: central_fdm
     using DifferentiationInterface: AutoFiniteDifferences, derivative
@@ -101,15 +103,16 @@ end
     end
 end
 
-@testitem "Enzyme gamma rule (issue #263)" tags = [:ad, :enzyme, :enzyme_reverse] begin
-    # Pins the `SpecialFunctions.gamma` rule in
-    # EpiAwareADToolsEnzymeExt. With only EnzymeSpecialFunctionsExt
-    # loaded, Enzyme mis-lowers `gamma` to the `loggamma` known-op and
-    # returns `ψ(x)` instead of `Γ(x) ψ(x)` — silently wrong by a factor
-    # of `Γ(x)` in both modes. The analytical Gamma/Weibull
-    # uniform-window paths (now in ConvolvedDistributions) call `gamma(k + 1)` / `gamma(1 + 1/k)`
-    # outside the `_gamma_cdf` rule, so this gap corrupted the shape
-    # partial of the whole pipeline.
+@testitem "Enzyme gamma rule (issue #263)" tags = [
+    :ad, :enzyme, :enzyme_reverse,
+] begin
+    # Pins the `SpecialFunctions.gamma` rule in EpiAwareADToolsEnzymeExt. With
+    # only EnzymeSpecialFunctionsExt loaded, Enzyme mis-lowers `gamma` to the
+    # `loggamma` known-op and returns `ψ(x)` instead of `Γ(x) ψ(x)` — silently
+    # wrong by a factor of `Γ(x)` in both modes. The analytical Gamma/Weibull
+    # uniform-window paths (now in ConvolvedDistributions) call `gamma(k + 1)` /
+    # `gamma(1 + 1/k)` outside the `_gamma_cdf` rule, so this gap corrupted the
+    # shape partial of the whole pipeline.
     using ADTypes: AutoEnzyme, AutoForwardDiff
     using DifferentiationInterface: gradient
     using Enzyme: Enzyme
@@ -141,7 +144,9 @@ end
     @test pb_neg(1.0) == (NoTangent(), 0.0, 0.0, 0.0)
 end
 
-@testitem "Weibull primary-censored cdf gradient at non-positive inputs" tags = [:ad, :forwarddiff] begin
+@testitem "Weibull primary-censored cdf gradient at non-positive t" tags = [
+    :ad, :forwarddiff,
+] begin
     # The Weibull uniform-window helper guards `t <= 0` and now lives in
     # ConvolvedDistributions (tested there directly). Check the same
     # guard through the public path: the ForwardDiff gradient over the

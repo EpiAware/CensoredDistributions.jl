@@ -10,9 +10,10 @@ feeds the delay distribution and `PrimaryEvent` pulls out the primary.
 - `PrimaryEvent(d)` (scalar): the single record's primary prior,
   `get_primary_event(d)`; `rand(PrimaryEvent(d))` draws its one primary.
 - `PrimaryEvent(dists)` (vector): the product of the per-record primary priors,
-  so the per-record windows may differ and `rand(PrimaryEvent(dists))` draws one
-  primary per record. The product form is a `Distributions.product_distribution`,
-  which links natively when used as a prior in a probabilistic program.
+  so the per-record windows may differ and `rand(PrimaryEvent(dists))` draws
+  one primary per record. The product form is a
+  `Distributions.product_distribution`, which links natively when used as a
+  prior in a probabilistic program.
 
 # Arguments
 - `d` / `dists`: a censored distribution or a vector of them (for example
@@ -25,16 +26,20 @@ julia> using CensoredDistributions, Distributions
 
 julia> delay = LogNormal(1.5, 0.75);
 
-julia> d1 = double_interval_censored(delay, Uniform(0, 1); upper = 8, interval = 1);
+julia> d1 = double_interval_censored(
+           delay, Uniform(0, 1); upper = 8, interval = 1
+       );
 
-julia> d2 = double_interval_censored(delay, Uniform(0, 3); upper = 12, interval = 3);
+julia> d2 = double_interval_censored(
+           delay, Uniform(0, 3); upper = 12, interval = 3
+       );
 
-julia> prior = PrimaryEvent([d1, d2]);  # product over the per-record primary priors
+julia> prior = PrimaryEvent([d1, d2]);  # product over per-record priors
 
 julia> length(rand(prior))  # one primary per record
 2
 
-julia> logpdf(prior, [0.5, 1.5]) ≈ log(1 / 3)  # scored as a plain distribution
+julia> logpdf(prior, [0.5, 1.5]) ≈ log(1 / 3)  # a plain distribution
 true
 
 julia> PrimaryEvent(d1)  # scalar: one record's primary prior
@@ -54,7 +59,7 @@ function PrimaryEvent(dists::AbstractVector)
     return product_distribution([get_primary_event(d) for d in dists])
 end
 
-"""
+@doc """
 Internal multivariate distribution backing the batched
 `PrimaryConditional(dists, ps)`. Holds the per-record distributions `dists` and
 their realised primaries `ps` (equal length); users build it through the public
@@ -70,8 +75,8 @@ struct _BatchedPrimaryConditional{DS <: AbstractVector, PS <: AbstractVector} <:
         )
         length(dists) == length(ps) || throw(
             DimensionMismatch(
-                "dists and ps must have equal length; got $(length(dists)) and " *
-                    "$(length(ps))"
+                "dists and ps must have equal length; got " *
+                    "$(length(dists)) and $(length(ps))"
             )
         )
         return new{typeof(dists), typeof(ps)}(dists, ps)
@@ -89,8 +94,8 @@ loop. Per-record windows may differ. This complements the scalar
 `PrimaryConditional(dist, p::Real)` kernel (see the struct docstring).
 
 Each record's observed delay cannot precede its primary, so the secondary is
-truncated below by the primary (see [`get_primary_event`](@ref)); a primary at or
-after its whole interval is infeasible and scores `-Inf`.
+truncated below by the primary (see [`get_primary_event`](@ref)); a primary at
+or after its whole interval is infeasible and scores `-Inf`.
 
 # Arguments
 - `dists`: a vector of per-record censored distributions.
@@ -147,7 +152,7 @@ function Base.rand(rng::AbstractRNG, d::_BatchedPrimaryConditional)
     ]
 end
 
-"""
+@doc """
     _SharedPrimaryConditional
 
 Internal multivariate distribution backing `PrimaryConditional(d, ps)`: one
@@ -206,7 +211,8 @@ Base.eltype(::Type{<:_SharedPrimaryConditional}) = Float64
 function insupport(d::_SharedPrimaryConditional, ys::AbstractVector)
     length(ys) == length(d.ps) || return false
     return all(
-        insupport(_conditional(d.dist, d.ps[i]), ys[i]) for i in eachindex(d.ps, ys)
+        insupport(_conditional(d.dist, d.ps[i]), ys[i])
+            for i in eachindex(d.ps, ys)
     )
 end
 

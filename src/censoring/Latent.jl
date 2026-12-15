@@ -116,14 +116,19 @@ function _rand_latent(rng::AbstractRNG, meta)
         for _ in 1:10_000
             p = rand(rng, meta.primary_event)
             total = p + rand(rng, meta.delay)
-            if _in_secondary_support(meta.interval, meta.upper, meta.lower, total)
-                return (primary = p, observed = _floor_observed(meta.interval, total))
+            in_support = _in_secondary_support(
+                meta.interval, meta.upper, meta.lower, total
+            )
+            if in_support
+                observed = _floor_observed(meta.interval, total)
+                return (primary = p, observed = observed)
             end
         end
         throw(
             ErrorException(
-                "could not draw an in-bounds latent observation after 10000 tries; " *
-                    "the truncation or interval bounds may be inconsistent with the support"
+                "could not draw an in-bounds latent observation after " *
+                    "10000 tries; the truncation or interval bounds may be " *
+                    "inconsistent with the support"
             )
         )
     end
@@ -175,7 +180,8 @@ See also: [`PrimaryConditional`](@ref), [`rand`](@ref)
 function logpdf(d::Latent, x::AbstractVector)
     length(x) == 2 || throw(
         DimensionMismatch(
-            "latent record vector must have length 2 ([primary, observed]); got $(length(x))"
+            "latent record vector must have length 2 " *
+                "([primary, observed]); got $(length(x))"
         )
     )
     p = x[1]
@@ -215,10 +221,10 @@ function insupport(d::Latent, x::NamedTuple)
         insupport(PrimaryConditional(d, x.primary), x.observed)
 end
 
-# The joint `[primary, observed]` moments (and any untruncated observed marginal)
-# have no closed form in general, so estimate numeric components from a fixed-seed
-# Monte Carlo sample of `d` itself (keeping `mean`/`var`/`std` deterministic and
-# consistent with truncation selection on `primary`).
+# The joint `[primary, observed]` moments (and any untruncated observed
+# marginal) have no closed form in general, so estimate numeric components from
+# a fixed-seed Monte Carlo sample of `d` itself (keeping `mean`/`var`/`std`
+# deterministic and consistent with truncation selection on `primary`).
 const _MOMENT_MC_SEED = 20260706
 const _MOMENT_MC_SAMPLES = 100_000
 function _has_joint_selection(meta)

@@ -474,9 +474,10 @@ end
     # Test sampling from extracted censored distribution
     samples_censored = rand(extracted_censored, 100)
     @test length(samples_censored) == 100
-    # Note: samples from extracted (uncensored) can be outside [-0.5, 0.5]
-    # With Normal(0,1) and bounds [-0.5, 0.5], about 61.7% of samples will be outside
-    @test any(s -> s < -0.5 || s > 0.5, samples_censored)  # Some should be outside bounds
+    # Note: samples from extracted (uncensored) can be outside [-0.5, 0.5] With
+    # Normal(0,1) and bounds [-0.5, 0.5], about 61.7% of samples will be outside
+    # Some should be outside bounds
+    @test any(s -> s < -0.5 || s > 0.5, samples_censored)
 end
 
 @testitem "Test get_dist with edge cases" begin
@@ -535,7 +536,8 @@ end
     using ModifiedDistributions: weight, Weighted
     using Distributions
 
-    # Test that get_dist works with all forms of double interval censored distributions
+    # Test that get_dist works with all forms of double interval censored
+    # distributions
     delay = LogNormal(1.5, 0.75)
     primary = Uniform(0, 2)
 
@@ -902,7 +904,8 @@ end
     # Test mixed Truncated and Censored
     base_mixed = Normal(2, 1)
     trunc_mixed = truncated(base_mixed, 0, 4)
-    censored_mixed = censored(trunc_mixed, -1, 5)  # Apply censoring to truncated
+    # Apply censoring to truncated
+    censored_mixed = censored(trunc_mixed, -1, 5)
     weighted_mixed = weight(censored_mixed, 2.0)
 
     @test get_dist_recursive(weighted_mixed) === base_mixed

@@ -94,7 +94,8 @@ The `--skip-notebooks` option is useful during development for quick documentati
 
 ### Q: How do I update docstrings?
 
-**A:** We use DocStringExtensions.jl for automatic documentation generation. The approach depends on content:
+**A:** We use DocStringExtensions.jl for automatic documentation generation.
+The approach depends on content:
 
 For docstrings with DocStringExtensions macros only:
 ```julia
@@ -142,7 +143,8 @@ Individual quality tests can be found in `test/package/`.
 
 ### Q: My code doesn't pass formatting checks
 
-**A:** The project uses automatic formatting. Check the pre-commit hooks or run formatting tools as specified in the contributing guide.
+**A:** The project uses automatic formatting.
+Check the pre-commit hooks or run formatting tools as specified in the contributing guide.
 
 ### Q: How do I check for type stability?
 
@@ -176,7 +178,8 @@ julia --project=benchmark benchmark/runbenchmarks.jl
 
 ### Q: How do I add analytical solutions for new distribution pairs?
 
-**A:** See the Analytical CDF Solutions tutorial in the [tutorials](@ref tutorials) section for implementation patterns. Add methods to the appropriate files in `src/censoring/` and ensure they're properly tested.
+**A:** See the Analytical CDF Solutions tutorial in the [tutorials](@ref tutorials) section for implementation patterns.
+Add methods to the appropriate files in `src/censoring/` and ensure they're properly tested.
 
 ## Contributing
 

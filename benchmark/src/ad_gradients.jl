@@ -52,8 +52,8 @@ for scen in ad_scenarios
         backend = entry.backend
         x = scen.x
         contexts = scen.contexts
-        SUITE["AD gradients"][scen.name][entry.name] = @benchmarkable DifferentiationInterface.gradient(
-            $f, $backend, $x, $contexts...
+        SUITE["AD gradients"][scen.name][entry.name] = @benchmarkable(
+            DifferentiationInterface.gradient($f, $backend, $x, $contexts...)
         )
     end
 end

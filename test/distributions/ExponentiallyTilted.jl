@@ -391,11 +391,13 @@ end
     var_negative = var(d_negative)
 
     @test isfinite(var_negative) && var_negative > 0
-    @test abs(var_positive - var_negative) < 1.0e-12  # Same magnitude r gives same variance
+    # Same magnitude r gives same variance
+    @test abs(var_positive - var_negative) < 1.0e-12
 
     # Test different bounds
     d_wide = ExponentiallyTilted(0.0, 10.0, 0.5)
-    @test var(d_wide) > var(d_positive)  # Wider interval should have larger variance
+    # Wider interval should have larger variance
+    @test var(d_wide) > var(d_positive)
 end
 
 @testitem "ExponentiallyTilted median calculation" begin
