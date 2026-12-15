@@ -85,18 +85,20 @@ end
 const _PRIMARY_CENSORED_SOLVER = GaussLegendre(; n = 8)
 
 # ConvolvedDistributions' default payload, which `AnalyticalSolver()` and
-# `NumericSolver()` carry; primary censoring swaps it for its own default.
-_is_default_payload(solver) = solver isa GaussLegendre && solver.n == 64
-_with_default_payload(m::AnalyticalSolver) = AnalyticalSolver(_PRIMARY_CENSORED_SOLVER)
-_with_default_payload(m::NumericSolver) = NumericSolver(_PRIMARY_CENSORED_SOLVER)
+# `NumericSolver()` carry, is swapped for this package's default. The swap
+# dispatches on the payload type so the solver type is inferred; a 64-node
+# rule shares that type, so an explicit `GaussLegendre(; n = 64)` is swapped
+# too.
+const _ConvolvedDefaultPayload = typeof(AnalyticalSolver().solver)
 
-# Dispatch on the argument type so the solver type is inferred. A method with
-# ConvolvedDistributions' own 64-node default payload takes this package's
-# 8-node default instead.
+# Dispatch on the argument type so the solver type is inferred.
 _resolve_method(::Nothing) = AnalyticalSolver(_PRIMARY_CENSORED_SOLVER)
-function _resolve_method(method::AbstractSolverMethod)
-    return hasproperty(method, :solver) && _is_default_payload(method.solver) ?
-        _with_default_payload(method) : method
+_resolve_method(method::AbstractSolverMethod) = method
+function _resolve_method(::AnalyticalSolver{<:_ConvolvedDefaultPayload})
+    return AnalyticalSolver(_PRIMARY_CENSORED_SOLVER)
+end
+function _resolve_method(::NumericSolver{<:_ConvolvedDefaultPayload})
+    return NumericSolver(_PRIMARY_CENSORED_SOLVER)
 end
 function _resolve_method(method)
     throw(

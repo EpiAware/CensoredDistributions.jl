@@ -149,6 +149,26 @@ function _truncate_and_censor(
     return result
 end
 
+# The record laws a per-record `double_interval_censored` returns.
+const _RecordLaw = Union{IntervalCensored, Truncated{<:PrimaryCensored}}
+
+# Joint log density of a per-record product law. Distributions sums the
+# records through a closure over `x`, which holds the constant observations
+# next to the active laws; strict Enzyme rejects that, so sum with a loop.
+function logpdf(d::Product{<:Any, <:_RecordLaw}, x::AbstractVector{<:Real})
+    laws = d.v
+    length(x) == length(laws) || throw(
+        DimensionMismatch(
+            "expected $(length(laws)) observations; got $(length(x))"
+        )
+    )
+    acc = logpdf(laws[1], x[1])
+    for i in 2:length(laws)
+        acc += logpdf(laws[i], x[i])
+    end
+    return acc
+end
+
 _record_bound(b::AbstractVector, i) = b[i]
 _record_bound(b, i) = b
 

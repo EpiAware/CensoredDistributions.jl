@@ -121,24 +121,18 @@ backend `name` from [`working_backends`](@ref).
 
 """
 function backend_broken_scenarios()
-    # Enzyme (both modes) hits `EnzymeNoTypeError` on the batched multivariate
-    # `PrimaryConditional(dists, ps)` path (type analysis through the
-    # vector-of-dists construction); the value is correct and the other backends
-    # differentiate it. The per-record and single-dist batched paths are clean.
-    enzyme_broken = Set(
-        [
-            "PrimaryConditional batched double_interval_censored " *
-                "LogNormal",
-        ]
-    )
+    # No per-backend gaps. The batched `PrimaryConditional(dists, ps)` path
+    # used to fail on Enzyme (constant quadrature nodes and observations stored
+    # inside active values) and, with runtime activity, to return a gradient
+    # off by a constant in forward mode; its scenarios now pass everywhere.
     return Dict{String, Set{String}}(
         "ForwardDiff" => Set{String}(),
         "ReverseDiff (tape)" => Set{String}(),
         "ReverseDiff (compiled)" => Set{String}(),
         "Mooncake reverse" => Set{String}(),
         "Mooncake forward" => Set{String}(),
-        "Enzyme reverse" => enzyme_broken,
-        "Enzyme forward" => enzyme_broken
+        "Enzyme reverse" => Set{String}(),
+        "Enzyme forward" => Set{String}()
     )
 end
 
@@ -793,6 +787,28 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                 obs
             ),
             vcat(1.0, 0.75, [0.2, 1.5, 0.8, 0.4]), (Constant(pc_obs),)
+        )
+
+        # Guard for the batched path above: the same law built by a
+        # comprehension over per-record windows, with nonzero observations.
+        # Enzyme forward with runtime activity once returned a gradient off by a
+        # constant in every direction here while reverse mode was correct; the
+        # harness checks prepared and reused calls against ForwardDiff.
+        _push!(
+            "PrimaryConditional batched LogNormal comprehension",
+            (θ, obs) -> logpdf(
+                CensoredDistributions.PrimaryConditional(
+                    [
+                        double_interval_censored(
+                            LogNormal(θ[1], θ[2]), Uniform(0.0, w); upper = u,
+                            interval = w
+                        ) for (w, u) in ((1.0, 8.0), (2.0, 10.0), (3.0, 12.0))
+                    ],
+                    θ[3:end]
+                ),
+                obs
+            ),
+            vcat(0.8, 0.6, [0.3, 1.1, 0.7]), (Constant([2.0, 4.0, 6.0]),)
         )
 
         # `PrimaryEvent(dists)` prior over the per-record primaries; gradient wrt
