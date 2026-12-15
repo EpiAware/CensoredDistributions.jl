@@ -35,7 +35,9 @@ struct IntervalCensored{D, T} <:
             ArgumentError("Interval boundaries must be strictly increasing")
         )
 
-        return new{D, typeof(boundaries)}(dist, boundaries)
+        # Own the boundaries: a caller's constant array stored next to an
+        # active `dist` breaks strict Enzyme activity analysis.
+        return new{D, typeof(boundaries)}(dist, copy(boundaries))
     end
 end
 

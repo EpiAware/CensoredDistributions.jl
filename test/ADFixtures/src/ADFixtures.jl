@@ -140,6 +140,21 @@ just above that.
 gradient_tolerance() = (; rtol = 1.0e-5, atol = 1.0e-6)
 
 @doc """
+    _sum_records(f, θ, cols...)
+
+Sum `f(θ, col_1[i], col_2[i], ...)` over records with a plain loop.
+Strict Enzyme rejects a closure that holds constant data next to active
+parameters, so `f` takes each record as arguments and captures nothing.
+"""
+function _sum_records(f, θ, cols...)
+    acc = f(θ, map(first, cols)...)
+    for i in 2:length(first(cols))
+        acc += f(θ, map(c -> c[i], cols)...)
+    end
+    return acc
+end
+
+@doc """
     scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
 
 Return a `Vector{DIT.Scenario{:gradient, :out}}`. When
@@ -364,10 +379,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         (
             θ, obs,
             bnd
-        ) -> sum(
-            x -> logpdf(interval_censored(Gamma(θ[1], θ[2]), bnd), x),
-            obs
-        ),
+        ) -> sum(logpdf(interval_censored(Gamma(θ[1], θ[2]), bnd), obs)),
         [2.0, 1.5], (Constant(obs_int_gamma), Constant(boundaries))
     )
 
@@ -454,9 +466,9 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         (
             θ, obs,
             cts
-        ) -> sum(
-            i -> logpdf(weight(LogNormal(θ[1], θ[2]), cts[i]), obs[i]),
-            eachindex(obs)
+        ) -> _sum_records(
+            (θ, x, n) -> logpdf(weight(LogNormal(θ[1], θ[2]), n), x),
+            θ, obs, cts
         ),
         [1.0, 0.75], (Constant(obs), Constant(counts))
     )
@@ -494,14 +506,14 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         (
             θ, obs,
             flags
-        ) -> sum(
-            i -> logpdf(
+        ) -> _sum_records(
+            (θ, x, c) -> logpdf(
                 indicate_censoring(
                     interval_censored(LogNormal(θ[1], θ[2]), 1.0)
                 ),
-                (value = obs[i], censored = flags[i])
+                (value = x, censored = c)
             ),
-            eachindex(obs)
+            θ, obs, flags
         ),
         [1.0, 0.75], (Constant(obs_indicator), Constant(censored_flags))
     )
@@ -665,18 +677,18 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             (
                 θ, obs,
                 prim
-            ) -> sum(
-                i -> logpdf(
+            ) -> _sum_records(
+                (θ, x, p) -> logpdf(
                     PrimaryConditional(
                         latent(
                             primary_censored(
                                 LogNormal(θ[1], θ[2]),
                                 Uniform(0.0, 1.0)
                             )
-                        ), prim[i]
-                    ), obs[i]
+                        ), p
+                    ), x
                 ),
-                eachindex(obs)
+                θ, obs, prim
             ),
             [1.0, 0.75], (Constant(obs), Constant(primaries))
         )
@@ -691,8 +703,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             (
                 θ, obs,
                 prim
-            ) -> sum(
-                i -> logpdf(
+            ) -> _sum_records(
+                (θ, x, p) -> logpdf(
                     PrimaryConditional(
                         latent(
                             double_interval_censored(
@@ -700,10 +712,10 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                                 upper = 10.0,
                                 interval = 1.0
                             )
-                        ), prim[i]
-                    ), obs[i]
+                        ), p
+                    ), x
                 ),
-                eachindex(obs)
+                θ, obs, prim
             ),
             [1.0, 0.75], (Constant(dic_obs), Constant(primaries))
         )
@@ -720,8 +732,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             (
                 θ, obs,
                 prim
-            ) -> sum(
-                i -> logpdf(
+            ) -> _sum_records(
+                (θ, x, p) -> logpdf(
                     PrimaryConditional(
                         latent(
                             double_interval_censored(
@@ -729,10 +741,10 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                                 upper = 10.0,
                                 interval = 1.0
                             )
-                        ), prim[i]
-                    ), obs[i]
+                        ), p
+                    ), x
                 ),
-                eachindex(obs)
+                θ, obs, prim
             ),
             [1.0, 0.75], (Constant(zero_obs), Constant(zero_prim))
         )
@@ -890,12 +902,12 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         (
             θ,
             obs_hd
-        ) -> sum(
-            i -> logpdf(
-                primary_censored(LogNormal(θ[i], 0.5), Uniform(0.0, 1.0)),
-                obs_hd[i]
+        ) -> _sum_records(
+            (_, m, o) -> logpdf(
+                primary_censored(LogNormal(m, 0.5), Uniform(0.0, 1.0)),
+                o
             ),
-            eachindex(obs_hd)
+            θ, θ, obs_hd
         ),
         fill(1.0, n_hd), (Constant(obs_hd),)
     )
@@ -904,15 +916,15 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         (
             θ,
             obs_hd
-        ) -> sum(
-            i -> logpdf(
+        ) -> _sum_records(
+            (_, m, o) -> logpdf(
                 primary_censored(
-                    LogNormal(θ[i], 0.5), Uniform(0.0, 1.0);
+                    LogNormal(m, 0.5), Uniform(0.0, 1.0);
                     method = CensoredDistributions.NumericSolver()
                 ),
-                obs_hd[i]
+                o
             ),
-            eachindex(obs_hd)
+            θ, θ, obs_hd
         ),
         fill(1.0, n_hd), (Constant(obs_hd),)
     )
@@ -921,12 +933,12 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         (
             θ,
             obs_hd
-        ) -> sum(
-            i -> logpdf(
-                primary_censored(Gamma(θ[i], 1.5), Uniform(0.0, 1.0)),
-                obs_hd[i]
+        ) -> _sum_records(
+            (_, m, o) -> logpdf(
+                primary_censored(Gamma(m, 1.5), Uniform(0.0, 1.0)),
+                o
             ),
-            eachindex(obs_hd)
+            θ, θ, obs_hd
         ),
         fill(2.0, n_hd), (Constant(obs_hd),)
     )
@@ -935,15 +947,15 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         (
             θ,
             obs_hd
-        ) -> sum(
-            i -> logpdf(
+        ) -> _sum_records(
+            (_, m, o) -> logpdf(
                 primary_censored(
-                    Gamma(θ[i], 1.5), Uniform(0.0, 1.0);
+                    Gamma(m, 1.5), Uniform(0.0, 1.0);
                     method = CensoredDistributions.NumericSolver()
                 ),
-                obs_hd[i]
+                o
             ),
-            eachindex(obs_hd)
+            θ, θ, obs_hd
         ),
         fill(2.0, n_hd), (Constant(obs_hd),)
     )
@@ -1075,11 +1087,11 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         # `log(occ - F(lower))`.
         _push!(
             "censored_logmass Gamma+Uniform windows",
-            (θ, lo, hi) -> sum(
-                i -> CensoredDistributions.censored_logmass(
-                    primary_censored(Gamma(θ[1], θ[2]), U), lo[i], hi[i]
+            (θ, lo, hi) -> _sum_records(
+                (θ, l, h) -> CensoredDistributions.censored_logmass(
+                    primary_censored(Gamma(θ[1], θ[2]), U), l, h
                 ),
-                eachindex(lo)
+                θ, lo, hi
             ),
             [2.0, 1.5], (Constant([1.0, 8.0, 4.0]), Constant([3.0, 9.0, Inf]))
         )
