@@ -60,5 +60,10 @@ repos:
     rev: v1.5.0
     hooks:
     -   id: detect-secrets
-        args: ['--baseline', '.secrets.baseline']
+        # A git pin in `[sources]` (`rev = "<40 hex>"`) is a commit, not a
+        # secret, so it needs no per-line pragma.
+        args: [
+            '--baseline', '.secrets.baseline',
+            '--exclude-lines', 'rev = "[0-9a-f]{40}"',
+        ]
         exclude: '.*/Manifest\.toml$'

@@ -13,8 +13,7 @@ name: Registrability
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
     paths:
       - 'Project.toml'
   pull_request:

@@ -134,29 +134,21 @@ CensoredDistributions.jl also works well with `truncated()` from Distributions.j
 - Want to see our code?
   Check out our [GitHub Repository](https://github.com/EpiAware/CensoredDistributions.jl/).
 
+<!-- standard-sections:start -->
+<!-- MANAGED by EpiAwarePackageTools.scaffold — do not edit between the
+     markers. These standard sections are re-rendered on every update;
+     edit the package-owned sections outside them, or CITATION.cff. -->
+
 ## Contributing
 
-We welcome contributions and new contributors!
-We particularly appreciate help on [identifying and identified issues](https://github.com/EpiAware/CensoredDistributions.jl/issues).
-Please check and add to the issues, and/or add a [pull request](https://github.com/EpiAware/CensoredDistributions.jl/pulls) and see our [developer documentation](https://censoreddistributions.epiaware.org/stable/developer/) for more information.
+We welcome contributions and new contributors! Please open an issue or pull request on [GitHub](https://github.com/EpiAware/CensoredDistributions.jl). This package follows [ColPrac](https://github.com/SciML/ColPrac) and is formatted with [Runic](https://github.com/fredrikekre/Runic.jl).
 
-## Supporting and citing
+## How to cite
 
-If you would like to help support CensoredDistributions.jl, please star the repository as such metrics may help us secure funding in the future.
-
-If you use CensoredDistributions.jl in your work, please cite it:
-
-```bibtex
-@software{CensoredDistributions_jl,
-  author       = {Abbott, Sam and Bayer, Damon and Brand, Sam and DeWitt, Michael and Lemaitre, Joseph},
-  title        = {CensoredDistributions.jl},
-  year         = {2025},
-  doi          = {10.5281/zenodo.18474651},
-  url          = {https://github.com/EpiAware/CensoredDistributions.jl}
-}
-```
+If you use CensoredDistributions in your work, please cite it. Citation metadata lives in [`CITATION.cff`](https://github.com/EpiAware/CensoredDistributions.jl/blob/main/CITATION.cff), which GitHub renders as a "Cite this repository" button on the repository page.
+A version-specific DOI is available at [https://doi.org/10.5281/zenodo.18474651](https://doi.org/10.5281/zenodo.18474651).
 
 ## Code of conduct
 
-Please note that the `CensoredDistributions` project is released with a [Contributor Code of Conduct](https://github.com/EpiAware/.github/blob/main/CODE_OF_CONDUCT.md).
-By contributing to this project, you agree to abide by its terms.
+Please note that the CensoredDistributions project is released with a [Contributor Code of Conduct](https://github.com/EpiAware/.github/blob/main/CODE_OF_CONDUCT.md). By contributing, you agree to abide by its terms.
+<!-- standard-sections:end -->
