@@ -74,7 +74,7 @@ solver_types = (
 ```
 
 ```ansi
-(analytical = ConvolvedDistributions.AnalyticalSolver{ConvolvedDistributions.GaussLegendre{ConvolvedDistributions._GL{Vector{Float64}, Vector{Float64}}}}, numerical = ConvolvedDistributions.NumericSolver{ConvolvedDistributions.GaussLegendre{ConvolvedDistributions._GL{Vector{Float64}, Vector{Float64}}}})
+(analytical = ConvolvedDistributions.AnalyticalSolver{ConvolvedDistributions.GaussLegendre{8}}, numerical = ConvolvedDistributions.NumericSolver{ConvolvedDistributions.GaussLegendre{8}})
 ```
 
 Let's verify both methods give the same results:
@@ -348,7 +348,7 @@ max_errors = (
 ```
 
 ```ansi
-(gamma = 2.886579864025407e-15, lognormal = 1.4186568586538328e-14, weibull = 9.992007221626409e-16)
+(gamma = 2.886579864025407e-15, lognormal = 1.4193507480442236e-14, weibull = 9.992007221626409e-16)
 ```
 
 Show plotting code
@@ -479,7 +479,7 @@ solver_info = (
 ```
 
 ```ansi
-(default = ConvolvedDistributions.GaussLegendre{ConvolvedDistributions._GL{Vector{Float64}, Vector{Float64}}}, custom = Integrals.HCubatureJL{typeof(LinearAlgebra.norm), Nothing})
+(default = ConvolvedDistributions.GaussLegendre{8}, custom = Integrals.HCubatureJL{typeof(LinearAlgebra.norm), Nothing})
 ```
 
 ## Adding analytical solutions

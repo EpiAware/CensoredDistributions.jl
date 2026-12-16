@@ -172,7 +172,7 @@ The full model samples the observation windows, calls `censored_delays` to build
         censored_delays(pwindows, swindows, obs_times), false
     )
 
-    obs ~ weight(dists)
+    obs ~ product_distribution(weight.(dists))
 end
 ```
 
@@ -418,7 +418,7 @@ Now let's fit an intermediate model that accounts for interval censoring and rig
             interval_censored(dist, sw), upper = D
         )
     end
-    obs ~ weight(icens_dists)
+    obs ~ product_distribution(weight.(icens_dists))
     return obs
 end
 ```
@@ -478,8 +478,8 @@ summarystats(interval_only_fit)
 │                                                                              │
 │ Summary                                                                      │
 │  param       mean    std     mcse    …  rhat    q5      q50     q95          │
-│  dist.mu     1.5891  0.0157  0.0004     1.0013  1.5644  1.5886  1.6153       │
-│  dist.sigma  0.5379  0.0137  0.0004     1.0024  0.5153  0.5376  0.5615       │
+│  dist.mu     1.5889  0.0152  0.0004     1.0019  1.5648  1.5881  1.6151       │
+│  dist.sigma  0.5381  0.0132  0.0004     1.0031  0.5166  0.5376  0.5604       │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
@@ -548,8 +548,8 @@ summarystats(CensoredDistributions_fit)
 │                                                                              │
 │ Summary                                                                      │
 │  param       mean    std     mcse    …  rhat    q5      q50     q95          │
-│  dist.mu     1.5167  0.0387  0.0012     1.0010  1.4570  1.5146  1.5835       │
-│  dist.sigma  0.7646  0.0306  0.0009     1.0018  0.7166  0.7634  0.8175       │
+│  dist.mu     1.5178  0.0393  0.0012     1.0015  1.4568  1.5154  1.5838       │
+│  dist.sigma  0.7660  0.0306  0.0009     1.0013  0.7179  0.7646  0.8190       │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
@@ -586,7 +586,7 @@ end
 latent_double_censored_model (generic function with 2 methods)
 ```
 
-Where the marginal model ends in `obs ~ weight(dists)`, integrating each primary out, the latent model draws one within-window primary per record from `ps ~ PrimaryEvent(dists)`, the distribution of the primary event times, and the observed delays follow `obs ~ PrimaryConditional(dists, ps)`, their distribution given those primaries. It conditions on the _same_ observed records; the primary is latent either way, so there is no separate latent dataset. We fit a subsample of the shared records as typically the latent approach scales less well than the marginal approach.
+Where the marginal model ends in `obs ~ product_distribution(weight.(dists))`, integrating each primary out, the latent model draws one within-window primary per record from `ps ~ PrimaryEvent(dists)`, the distribution of the primary event times, and the observed delays follow `obs ~ PrimaryConditional(dists, ps)`, their distribution given those primaries. It conditions on the _same_ observed records; the primary is latent either way, so there is no separate latent dataset. We fit a subsample of the shared records as typically the latent approach scales less well than the marginal approach.
 
 ```julia
 latent_n = 120
@@ -660,8 +660,8 @@ summarystats(
 │                                                                              │
 │ Summary                                                                      │
 │  param       mean    std     mcse    …  rhat    q5      q50     q95          │
-│  dist.mu     2.1070  0.5503  0.0253     1.0005  1.5082  1.9804  3.1902       │
-│  dist.sigma  1.0960  0.2449  0.0102     1.0003  0.7618  1.0570  1.5609       │
+│  dist.mu     2.0586  0.4735  0.0217     1.0042  1.5188  1.9572  3.0021       │
+│  dist.sigma  1.0763  0.2168  0.0093     1.0055  0.7778  1.0509  1.4642       │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
@@ -685,7 +685,7 @@ DataFrame(
 )
 ```
 
-2×2 DataFrameRowmodelsecondsStringFloat641marginal (weighted)30.92latent (per-record primary)423.8
+2×2 DataFrameRowmodelsecondsStringFloat641marginal (weighted)29.82latent (per-record primary)413.6
 
 ## Working with FlexiChains output
 
@@ -724,8 +724,8 @@ mean(CensoredDistributions_fit)
 │                                                                              │
 │ Summary                                                                      │
 │  param                                                                       │
-│  dist.mu     1.5167                                                          │
-│  dist.sigma  0.7646                                                          │
+│  dist.mu     1.5178                                                          │
+│  dist.sigma  0.7660                                                          │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
@@ -752,8 +752,8 @@ rhat(CensoredDistributions_fit)
 │                                                                              │
 │ Summary                                                                      │
 │  param                                                                       │
-│  dist.mu     1.0010                                                          │
-│  dist.sigma  1.0018                                                          │
+│  dist.mu     1.0015                                                          │
+│  dist.sigma  1.0013                                                          │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 

@@ -48,7 +48,7 @@ PrimaryCensored distribution
 Parameters:
   dist          = Gamma(2.0, 3.0)
   primary_event = Uniform(0.0, 1.0)
-  convolved     = Convolved((Uniform(0.0, 1.0), Gamma(2.0, 3.0)), ConvolvedDistributions.AnalyticalSolver{ConvolvedDistributions.GaussLegendre{ConvolvedDistributions._GL{Vector{Float64}, Vector{Float64}}}}(GaussLegendre(8)))
+  convolved     = Convolved((Uniform(0.0, 1.0), Gamma(2.0, 3.0)), ConvolvedDistributions.AnalyticalSolver{ConvolvedDistributions.GaussLegendre{8}}(GaussLegendre(8)))
 ```
 
 ### Q: What's the difference between the different types of censoring?

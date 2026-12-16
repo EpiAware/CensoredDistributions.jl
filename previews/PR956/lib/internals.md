@@ -28,22 +28,22 @@ Documentation for `CensoredDistributions`'s internal interface.
 - [`CensoredDistributions._params`](#CensoredDistributions._params)
 - [`CensoredDistributions._partype`](#CensoredDistributions._partype)
 - [`CensoredDistributions._score`](#CensoredDistributions._score)
-- [`Distributions.ccdf`](#Distributions.ccdf-Tuple{CensoredDistributions.CensoringIndicator,%20NamedTuple{(:value,%20:censored)}})
 - [`Distributions.ccdf`](#Distributions.ccdf-Tuple{CensoredDistributions.CensoringIndicator,%20Real})
 - [`Distributions.ccdf`](#Distributions.ccdf-Tuple{PrimaryConditional,%20Real})
-- [`Distributions.cdf`](#Distributions.cdf-Tuple{CensoredDistributions.CensoringIndicator,%20NamedTuple{(:value,%20:censored)}})
+- [`Distributions.ccdf`](#Distributions.ccdf-Tuple{CensoredDistributions.CensoringIndicator,%20NamedTuple{(:value,%20:censored)}})
 - [`Distributions.cdf`](#Distributions.cdf-Tuple{CensoredDistributions.IntervalCensored,%20Real})
+- [`Distributions.cdf`](#Distributions.cdf-Tuple{ExponentiallyTilted,%20Real})
+- [`Distributions.cdf`](#Distributions.cdf-Tuple{CensoredDistributions.CensoringIndicator,%20NamedTuple{(:value,%20:censored)}})
 - [`Distributions.cdf`](#Distributions.cdf-Tuple{CensoredDistributions.CensoringIndicator,%20Real})
 - [`Distributions.cdf`](#Distributions.cdf-Tuple{PrimaryConditional,%20Real})
-- [`Distributions.cdf`](#Distributions.cdf-Tuple{ExponentiallyTilted,%20Real})
-- [`Distributions.logccdf`](#Distributions.logccdf-Tuple{CensoredDistributions.CensoringIndicator,%20NamedTuple{(:value,%20:censored)}})
 - [`Distributions.logccdf`](#Distributions.logccdf-Tuple{PrimaryConditional,%20Real})
 - [`Distributions.logccdf`](#Distributions.logccdf-Tuple{CensoredDistributions.CensoringIndicator,%20Real})
-- [`Distributions.logcdf`](#Distributions.logcdf-Tuple{PrimaryConditional,%20Real})
-- [`Distributions.logcdf`](#Distributions.logcdf-Tuple{CensoredDistributions.CensoringIndicator,%20Real})
+- [`Distributions.logccdf`](#Distributions.logccdf-Tuple{CensoredDistributions.CensoringIndicator,%20NamedTuple{(:value,%20:censored)}})
 - [`Distributions.logcdf`](#Distributions.logcdf-Tuple{CensoredDistributions.CensoringIndicator,%20NamedTuple{(:value,%20:censored)}})
-- [`Distributions.logcdf`](#Distributions.logcdf-Tuple{CensoredDistributions.IntervalCensored,%20Real})
 - [`Distributions.logcdf`](#Distributions.logcdf-Tuple{ExponentiallyTilted,%20Real})
+- [`Distributions.logcdf`](#Distributions.logcdf-Tuple{PrimaryConditional,%20Real})
+- [`Distributions.logcdf`](#Distributions.logcdf-Tuple{CensoredDistributions.IntervalCensored,%20Real})
+- [`Distributions.logcdf`](#Distributions.logcdf-Tuple{CensoredDistributions.CensoringIndicator,%20Real})
 - [`Distributions.logpdf`](#Distributions.logpdf)
 - [`Distributions.pdf`](#Distributions.pdf)
 - [`Statistics.mean`](#Statistics.mean-Tuple{CensoredDistributions.Latent})
@@ -938,7 +938,7 @@ pdf(d::ConvolvedDistributions.Convolved, x::Real) -> Any
 
 Compute the probability density function.
 
-Routes through [`convolved_pdf`](@ref) (S1, review A): an analytical fast path where one applies, otherwise the AD-safe numeric density convolution $f_X(x) = \int f_R(x - t) f_C(t) \, dt$. Any number of components is handled uniformly.
+Routes through [`convolved_pdf`](@ref) analytical fast path where one applies, otherwise the AD-safe numeric density convolution $f_X(x) = \int f_R(x - t) f_C(t) \, dt$. Any number of components is handled uniformly.
 
 See also: [`logpdf`](/lib/internals#Distributions.logpdf)
 

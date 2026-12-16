@@ -94,7 +94,7 @@ PrimaryCensored distribution
 Parameters:
   dist          = LogNormal(1.5, 0.75)
   primary_event = Uniform(0.0, 1.0)
-  convolved     = Convolved((Uniform(0.0, 1.0), LogNormal(1.5, 0.75)), ConvolvedDistributions.AnalyticalSolver{ConvolvedDistributions.GaussLegendre{ConvolvedDistributions._GL{Vector{Float64}, Vector{Float64}}}}(GaussLegendre(8)))
+  convolved     = Convolved((Uniform(0.0, 1.0), LogNormal(1.5, 0.75)), ConvolvedDistributions.AnalyticalSolver{ConvolvedDistributions.GaussLegendre{8}}(GaussLegendre(8)))
 ```
 
 The primary event censored cumulative distribution function (CDF) is given by:
@@ -166,7 +166,7 @@ Truncated PrimaryCensored distribution
 Parameters:
   dist          = LogNormal(1.5, 0.75)
   primary_event = Uniform(0.0, 1.0)
-  convolved     = Convolved((Uniform(0.0, 1.0), LogNormal(1.5, 0.75)), ConvolvedDistributions.AnalyticalSolver{ConvolvedDistributions.GaussLegendre{ConvolvedDistributions._GL{Vector{Float64}, Vector{Float64}}}}(GaussLegendre(8)))
+  convolved     = Convolved((Uniform(0.0, 1.0), LogNormal(1.5, 0.75)), ConvolvedDistributions.AnalyticalSolver{ConvolvedDistributions.GaussLegendre{8}}(GaussLegendre(8)))
 Truncation:
   upper = 10.0
 ```
@@ -234,7 +234,7 @@ int_censored_dist = interval_censored(trunc_prim_dist, 1)
 ```ansi
 IntervalCensored distribution
 Parameters:
-  dist       = truncated(PrimaryCensored(LogNormal(1.5, 0.75), Uniform(0.0, 1.0), Convolved((Uniform(0.0, 1.0), LogNormal(1.5, 0.75)), ConvolvedDistributions.AnalyticalSolver{ConvolvedDistributions.GaussLegendre{ConvolvedDistributions._GL{Vector{Float64}, Vector{Float64}}}}(GaussLegendre(8)))), nothing, 10.0)
+  dist       = truncated(PrimaryCensored(LogNormal(1.5, 0.75), Uniform(0.0, 1.0), Convolved((Uniform(0.0, 1.0), LogNormal(1.5, 0.75)), ConvolvedDistributions.AnalyticalSolver{ConvolvedDistributions.GaussLegendre{8}}(GaussLegendre(8)))), nothing, 10.0)
   boundaries = 1
 ```
 
@@ -299,7 +299,7 @@ double_censored_dist = double_interval_censored(
 ```ansi
 IntervalCensored distribution
 Parameters:
-  dist       = truncated(PrimaryCensored(Gamma(2.0, 1.0), Uniform(0.0, 1.0), Convolved((Uniform(0.0, 1.0), Gamma(2.0, 1.0)), ConvolvedDistributions.AnalyticalSolver{ConvolvedDistributions.GaussLegendre{ConvolvedDistributions._GL{Vector{Float64}, Vector{Float64}}}}(GaussLegendre(8)))), nothing, 8.0)
+  dist       = truncated(PrimaryCensored(Gamma(2.0, 1.0), Uniform(0.0, 1.0), Convolved((Uniform(0.0, 1.0), Gamma(2.0, 1.0)), ConvolvedDistributions.AnalyticalSolver{ConvolvedDistributions.GaussLegendre{8}}(GaussLegendre(8)))), nothing, 8.0)
   boundaries = 2
 ```
 
