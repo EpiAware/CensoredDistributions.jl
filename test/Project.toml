@@ -29,10 +29,10 @@ Turing = "fce5fe82-541a-59a6-adf8-730c64b5f9a0"
 
 [sources]
 CensoredDistributions = {path = ".."}
-ComposedDistributions = {rev = "46f1348cc9fb57af77bcba55acc709e6b47f31fc", url = "https://github.com/EpiAware/ComposedDistributions.jl"}
-EpiAwarePackageTools = {rev = "8239f3dac187e81d4af5e2372b773ef996be437d", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
+ComposedDistributions = {rev = "59acf0071e2d4c7364917d9c2873b8510e65f192", url = "https://github.com/EpiAware/ComposedDistributions.jl"}
+EpiAwarePackageTools = {rev = "01c7b70fa0b509aa931cb5d9050f5a0aa6a3e9f0", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
 LegacyPrimaryCensored = {path = "fixtures/LegacyPrimaryCensored"}
-ModifiedDistributions = {rev = "91215c9a1d79689eb6e33d32d8c39ab81dd0fd15", url = "https://github.com/EpiAware/ModifiedDistributions.jl"}
+ModifiedDistributions = {rev = "70dbef0083ac1e8d724ab41f0495a8786a8b3c03", url = "https://github.com/EpiAware/ModifiedDistributions.jl"}
 
 [compat]
 Aqua = "0.8"

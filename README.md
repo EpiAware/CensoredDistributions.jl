@@ -16,7 +16,7 @@
 ## Why CensoredDistributions.jl?
 
 - Fitting observed delays as if they were exact biases the estimate, because the initial event is usually known only to within a window and the longest delays are missing wherever observation stopped.
-- Primary event censoring and interval censoring are each one call on an existing `Distributions.jl` distribution, and `double_interval_censored` composes them with right truncation in the order that keeps the likelihood correct, so it does not have to be derived by hand.
+- `double_interval_censored` adds primary event censoring, interval censoring and right truncation to any `Distributions.jl` distribution, in the order that keeps the likelihood correct.
 - The result is still a `Distributions.jl` distribution, so it can be fitted in [Turing.jl](https://github.com/TuringLang/Turing.jl), or anywhere else that takes a distribution, by Bayesian inference or maximum likelihood.
 - Gamma, lognormal and Weibull delays with a uniform primary event use analytical CDFs, and every other pairing falls back to numerical integration, so the common cases are fast and nothing is left unsupported.
 - Gradients are tested against ForwardDiff, ReverseDiff, Enzyme and Mooncake in CI, so a censored likelihood can be fitted with a gradient-based sampler such as NUTS.
