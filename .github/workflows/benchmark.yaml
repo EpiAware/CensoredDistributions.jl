@@ -31,12 +31,17 @@ name: Benchmark
 # the code they instrument, so a job that publishes timings collects no
 # coverage and calls no action that adds a coverage flag of its own.
 #
+# A pull request is benchmarked only when it carries the `run-benchmarks` label
+# and is not a draft. Add the label, or mark the draft ready with the label on,
+# to run it.
+#
 # Uses `pull_request` (not `pull_request_target`), so the comparison runs
 # the PR's own code and the comment-posting token stays scoped to same-repo
 # PRs; fork PRs get a read-only token and will not post a comment.
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
     branches: [main]
     paths:
       - 'src/**'
@@ -60,15 +65,43 @@ env:
   # How the suite is split across the matrix, set with `benchmark_split`.
   BENCHMARK_SPLIT: groups
 
+# Adding a label other than `run-benchmarks` starts a run that does nothing, so
+# it gets a group of its own and never cancels a benchmark already running.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.action == 'labeled' && github.event.label.name != 'run-benchmarks' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # The label that turns the benchmark on, created once when a pull request
+  # opens so it can be chosen from the label list.
+  ensure-label:
+    if: github.event.action == 'opened'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/github-script@v9
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            try {
+              await github.rest.issues.getLabel({ owner, repo, name: 'run-benchmarks' });
+            } catch (e) {
+              if (e.status !== 404) throw e;
+              await github.rest.issues.createLabel({
+                owner, repo, name: 'run-benchmarks', color: 'fbca04',
+                description: 'Run the benchmark comparison on this pull request',
+              });
+            }
+
   # The matrix: one cell per top-level benchmark group, read from the pull
   # request's own suite, or a single cell for the whole suite.
   groups:
     name: Benchmark groups
+    if: >-
+      contains(github.event.pull_request.labels.*.name, 'run-benchmarks') &&
+      github.event.pull_request.draft != true &&
+      (github.event.action != 'labeled' ||
+      github.event.label.name == 'run-benchmarks')
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.groups.outputs.matrix }}
@@ -107,7 +140,7 @@ jobs:
                 Pkg.PackageSpec(name = "LocalRegistry"),
                 Pkg.PackageSpec(
                     name = "EpiAwarePackageTools",
-                    url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "8239f3dac187e81d4af5e2372b773ef996be437d")])
+                    url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "01c7b70fa0b509aa931cb5d9050f5a0aa6a3e9f0")])
             using EpiAwarePackageTools.Benchmarks: bootstrap_sources_registry
             done = bootstrap_sources_registry(pwd())
             println(isempty(done) ? "no unregistered [sources] deps" :
@@ -200,7 +233,7 @@ jobs:
                 Pkg.PackageSpec(name = "LocalRegistry"),
                 Pkg.PackageSpec(
                     name = "EpiAwarePackageTools",
-                    url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "8239f3dac187e81d4af5e2372b773ef996be437d")])
+                    url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "01c7b70fa0b509aa931cb5d9050f5a0aa6a3e9f0")])
             using EpiAwarePackageTools.Benchmarks: bootstrap_sources_registry
             done = bootstrap_sources_registry(pwd())
             println(isempty(done) ? "no unregistered [sources] deps" :
@@ -311,7 +344,7 @@ jobs:
             Pkg.add([
                 Pkg.PackageSpec(
                     name = "EpiAwarePackageTools",
-                    url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "8239f3dac187e81d4af5e2372b773ef996be437d"),
+                    url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "01c7b70fa0b509aa931cb5d9050f5a0aa6a3e9f0"),
                 Pkg.PackageSpec(name = "BenchmarkTools")])
             using EpiAwarePackageTools.Benchmarks: min_merge
             for rev in ("pr", "main")
