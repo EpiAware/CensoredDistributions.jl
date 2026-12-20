@@ -26,6 +26,15 @@ and fall back to `Distributions.cdf` for duck-typed distributions.
 @inline _cdf_ad_safe(d, x::Real) = cdf(d, x)
 
 @doc """
+    _ccdf_ad_safe(d, x::Real)
+
+Route `UnivariateDistribution` values through `EpiAwareADTools.ccdf_ad_safe`
+and fall back to `Distributions.ccdf` for duck-typed distributions.
+"""
+@inline _ccdf_ad_safe(d::UnivariateDistribution, x::Real) = ccdf_ad_safe(d, x)
+@inline _ccdf_ad_safe(d, x::Real) = ccdf(d, x)
+
+@doc """
     _logcdf_ad_safe(d, x::Real)
 
 Route `UnivariateDistribution` values through `EpiAwareADTools.logcdf_ad_safe`

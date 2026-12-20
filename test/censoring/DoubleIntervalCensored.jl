@@ -352,16 +352,20 @@ end
     primary_censored_dist = primary_censored(delay_dist, primary_event_dist)
     d = interval_censored(primary_censored_dist, intervals)
 
+    # The mass at or above the last boundary sits on the last boundary
+    tail_mass = logccdf(primary_censored_dist, 10.0)
+    @test isfinite(tail_mass)
+
     # Test values outside interval boundaries
     @test logpdf(d, -2.0) == -Inf   # Before first interval
-    @test logpdf(d, 15.0) == -Inf   # After last interval
+    @test logpdf(d, 15.0) ≈ tail_mass   # After last interval
 
     # Test values at interval boundaries
     @test logpdf(d, 0.0) > -Inf     # At first boundary (has mass)
     @test logpdf(d, 1.0) > -Inf     # At second boundary (has mass)
     @test logpdf(d, 2.5) > -Inf     # At third boundary (has mass)
     @test logpdf(d, 5.0) > -Inf     # At fourth boundary (has mass)
-    @test logpdf(d, 10.0) == -Inf   # At last boundary (upper bound, no mass)
+    @test logpdf(d, 10.0) ≈ tail_mass   # At last boundary
 
     # Test values within intervals map to lower bounds
     @test logpdf(d, 0.7) == logpdf(d, 0.0)    # In [0, 1), maps to 0
@@ -371,7 +375,7 @@ end
 
     # Test special values
     @test logpdf(d, NaN) == -Inf || isnan(logpdf(d, NaN))
-    @test logpdf(d, Inf) == -Inf
+    @test logpdf(d, Inf) ≈ tail_mass
     @test logpdf(d, -Inf) == -Inf
 end
 
@@ -686,4 +690,54 @@ end
         delay, Uniform(0, 1); upper = 10, interval = 1
     )
     @test scalar isa UnivariateDistribution
+end
+
+@testitem "DoubleIntervalCensored far upper tail matches a reference" begin
+    using Distributions, QuadGK
+
+    # Gamma(2, θ) survival in closed form, and the window weight of a
+    # uniform (r = 0) or exponentially tilted primary event on [0, 1].
+    surv(t, θ) = t <= 0 ? one(t) : (1 + t / θ) * exp(-t / θ)
+    weight(u, r) = iszero(r) ? one(u) : r * exp(r * u) / expm1(r)
+    function ref_surv(x, θ, r)
+        return quadgk(
+            u -> surv(x - u, θ) * weight(u, r), big(0), big(1);
+            rtol = big(1.0e-40)
+        )[1]
+    end
+    ref_logmass(x, θ, r) = log(ref_surv(x, θ, r) - ref_surv(x + 1, θ, r))
+
+    setprecision(BigFloat, 256) do
+        θ = 1.5
+        for (pe, r) in (
+                (Uniform(0.0, 1.0), 0.0),
+                (ExponentiallyTilted(0.0, 1.0, 0.5), 0.5),
+            )
+            d = double_interval_censored(Gamma(2, θ), pe; interval = 1)
+            xs = [3.0, 20.0, 50.0, 60.0]
+            refs = [Float64(ref_logmass(big(x), big(θ), big(r))) for x in xs]
+            @test all(isfinite, logpdf.(d, xs))
+            @test logpdf.(d, xs) ≈ refs rtol = 1.0e-10
+            @test logpdf(d, xs) ≈ refs rtol = 1.0e-10
+        end
+    end
+end
+
+@testitem "Tilted primary closed forms agree with quadrature" begin
+    using Distributions
+    using ConvolvedDistributions: NumericSolver
+
+    for delay in (Gamma(2.0, 1.5), Exponential(2.0), Normal(3.0, 1.0)),
+            r in (-1.0, 0.5, 2.0)
+
+        pe = ExponentiallyTilted(0.0, 1.0, r)
+        closed = primary_censored(delay, pe)
+        quad = primary_censored(delay, pe; method = NumericSolver())
+        for x in (0.5, 2.0, 4.0, 8.0, 30.0)
+            @test cdf(closed, x) ≈ cdf(quad, x) atol = 1.0e-7
+            @test logccdf(closed, x) ≈ logccdf(quad, x) rtol = 1.0e-6
+            @test pdf(closed, x) ≈ pdf(quad, x) atol = 1.0e-7
+            @test logpdf(closed, x) ≈ logpdf(quad, x) rtol = 1.0e-6
+        end
+    end
 end

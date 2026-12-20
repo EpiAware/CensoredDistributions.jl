@@ -39,7 +39,8 @@ import Base: minimum, maximum
 using Distributions: Distributions, Distribution, UnivariateDistribution,
     Continuous, Multivariate,
     ValueSupport, Discrete, Truncated, truncated, Product,
-    product_distribution, Exponential, Gamma, LogNormal, Uniform,
+    product_distribution, Exponential, Gamma, LogNormal, Uniform, Normal,
+    Erlang, Chisq,
     Weibull, _in_closed_interval
 
 using PrecompileTools: @setup_workload, @compile_workload
@@ -62,7 +63,8 @@ using EpiAwareADTools: cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe,
 # ConvolvedDistributions.
 using ConvolvedDistributions: ConvolvedDistributions, Convolved,
     AbstractSolverMethod, AnalyticalSolver, NumericSolver, GaussLegendre,
-    quantile_by_optimisation, cdf_bracket_quantile
+    quantile_by_optimisation, cdf_bracket_quantile, tilted_window_cdf,
+    tilted_window_pdf
 import ConvolvedDistributions: get_dist
 
 # Loaded so ConvolvedDistributions' Optimization extension, which supplies
@@ -100,6 +102,7 @@ include("censoring/secondary_conditional.jl")
 include("censoring/latent_observations.jl")
 
 include("distributions/ExponentiallyTilted.jl")
+include("censoring/tilted_primary.jl")
 include("censoring/window_mass.jl")
 
 include("utils/get_dist.jl")
