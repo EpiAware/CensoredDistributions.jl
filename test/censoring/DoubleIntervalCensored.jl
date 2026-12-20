@@ -727,7 +727,10 @@ end
     using Distributions
     using ConvolvedDistributions: NumericSolver
 
-    for delay in (Gamma(2.0, 1.5), Exponential(2.0), Normal(3.0, 1.0)),
+    for delay in (
+                Gamma(2.0, 1.5), Exponential(2.0), Normal(3.0, 1.0),
+                Weibull(1.5, 3.0), LogNormal(1.0, 0.6), LogLogistic(3.0, 2.5),
+            ),
             r in (-1.0, 0.5, 2.0)
 
         pe = ExponentiallyTilted(0.0, 1.0, r)
@@ -735,7 +738,7 @@ end
         quad = primary_censored(delay, pe; method = NumericSolver())
         for x in (0.5, 2.0, 4.0, 8.0, 30.0)
             @test cdf(closed, x) ≈ cdf(quad, x) atol = 1.0e-7
-            @test logccdf(closed, x) ≈ logccdf(quad, x) rtol = 1.0e-6
+            @test logccdf(closed, x) ≈ logccdf(quad, x) atol = 1.0e-7
             @test pdf(closed, x) ≈ pdf(quad, x) atol = 1.0e-7
             @test logpdf(closed, x) ≈ logpdf(quad, x) rtol = 1.0e-6
         end

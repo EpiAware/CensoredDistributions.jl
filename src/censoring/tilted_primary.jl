@@ -1,8 +1,10 @@
 # --- Closed forms for an exponentially tilted primary event ------------------
 
-# Delays with a closed-form tilted-window transform in ConvolvedDistributions.
+# Delays with a closed-form or series tilted-window transform in
+# ConvolvedDistributions.
 const _TiltedClosedFormDelay = Union{
-    Normal, Exponential, Uniform, Gamma, Erlang, Chisq,
+    Normal, Exponential, Uniform, Gamma, Erlang, Chisq, Weibull, LogNormal,
+    LogLogistic,
 }
 
 const _TiltedPrimaryCensored = PrimaryCensored{

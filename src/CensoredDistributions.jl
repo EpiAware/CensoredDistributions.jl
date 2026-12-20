@@ -40,7 +40,7 @@ using Distributions: Distributions, Distribution, UnivariateDistribution,
     Continuous, Multivariate,
     ValueSupport, Discrete, Truncated, truncated, Product,
     product_distribution, Exponential, Gamma, LogNormal, Uniform, Normal,
-    Erlang, Chisq,
+    Erlang, Chisq, LogLogistic,
     Weibull, _in_closed_interval
 
 using PrecompileTools: @setup_workload, @compile_workload

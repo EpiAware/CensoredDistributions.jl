@@ -312,11 +312,10 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     # ExponentiallyTilted primary event, with the scalar `r` parameter of
     # the prior included in θ (as θ[3]). Exercises gradient flow through
     # both the delay distribution params and the primary event's tilt
-    # parameter. A Gamma delay uses the tilted-window closed form below the
-    # median and quadrature above it; LogNormal and Weibull have no closed
-    # form, so their whole path runs through numeric integration. Written
-    # as literal constructors rather than a captured `ctor::Type` loop, for
-    # the #278 reason above.
+    # parameter. Each delay uses the tilted-window closed form (Gamma) or
+    # series (LogNormal, Weibull) below the median and quadrature above
+    # it. Written as literal constructors rather than a captured
+    # `ctor::Type` loop, for the #278 reason above.
     _push!(
         "PrimaryCensored Gamma+ExponentiallyTilted closed form",
         (
@@ -334,7 +333,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         [2.0, 1.5, 0.5], (Constant(obs),)
     )
     _push!(
-        "PrimaryCensored LogNormal+ExponentiallyTilted numerical",
+        "PrimaryCensored LogNormal+ExponentiallyTilted series",
         (
             θ,
             obs
@@ -350,7 +349,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         [1.0, 0.75, 0.5], (Constant(obs),)
     )
     _push!(
-        "PrimaryCensored Weibull+ExponentiallyTilted numerical",
+        "PrimaryCensored Weibull+ExponentiallyTilted series",
         (
             θ,
             obs
