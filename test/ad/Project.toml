@@ -24,9 +24,9 @@ TestItems = "1c621080-faea-4a02-84b6-bbd5e436b8fe"
 [sources]
 ADFixtures = {path = "../ADFixtures"}
 CensoredDistributions = {path = "../.."}
-EpiAwareADTools = {rev = "f5f2d60cdcf01d05bddbdebe5f741ecfd516a92a", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
+EpiAwareADTools = {rev = "337ecaa1fbef73ecea0d9457cf72721d301d603e", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
 EpiAwarePackageTools = {rev = "8239f3dac187e81d4af5e2372b773ef996be437d", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
-ModifiedDistributions = {rev = "91215c9a1d79689eb6e33d32d8c39ab81dd0fd15", url = "https://github.com/EpiAware/ModifiedDistributions.jl"}
+ModifiedDistributions = {rev = "70dbef0083ac1e8d724ab41f0495a8786a8b3c03", url = "https://github.com/EpiAware/ModifiedDistributions.jl"}
 
 [compat]
 EpiAwarePackageTools = "0.6"
