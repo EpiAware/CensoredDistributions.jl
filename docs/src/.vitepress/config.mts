@@ -8,6 +8,7 @@ import { tabsMarkdownPlugin } from 'vitepress-plugin-tabs'
 import { mathjaxPlugin } from './mathjax-plugin'
 import { juliaReplTransformer } from './julia-repl-transformer'
 import footnote from "markdown-it-footnote";
+import fs from 'fs'
 import path from 'path'
 
 const mathjax = mathjaxPlugin()
@@ -143,5 +144,22 @@ const config = defineConfig({
 })
 
 config.themeConfig!.sidebar = foldSidebar(config.themeConfig!.sidebar)
+
+// A package that ships `docs/src/assets/logo-dark.svg` next to `logo.svg` gets
+// the dark logo on a dark theme. DocumenterVitepress copies both files to
+// `public/`, so their presence there decides. Without the dark file the single
+// logo DocumenterVitepress set is left as it is.
+const publicDir = path.resolve(__dirname, '../public')
+if (
+  fs.existsSync(path.join(publicDir, 'logo.svg')) &&
+  fs.existsSync(path.join(publicDir, 'logo-dark.svg'))
+) {
+  config.themeConfig!.logo = {
+    light: '/logo.svg',
+    dark: '/logo-dark.svg',
+    width: 24,
+    height: 24
+  }
+}
 
 export default config

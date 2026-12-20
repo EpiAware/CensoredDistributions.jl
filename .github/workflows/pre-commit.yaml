@@ -8,7 +8,10 @@ on:
   merge_group:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # A new push cancels the older run on the same pull request or on `dev`, so
+  # superseded runs do not queue. Every other run (each merge to `main`, a tag,
+  # a release) gets its own group and completes.
+  group: ${{ github.workflow }}-${{ (github.event_name == 'pull_request' || github.ref == 'refs/heads/dev') && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
