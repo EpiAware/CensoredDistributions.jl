@@ -9,6 +9,14 @@
 
 using EpiAwarePackageTools.Benchmarks: run_suite, assert_checkout_under_test
 
+import EpiAwarePackageTools
+
+# The benchmark environment is instantiated, so its manifest can be read: fail
+# for an org package that only dependencies pin by git.
+EpiAwarePackageTools.test_source_pins(
+    joinpath(@__DIR__, ".."); envs = ("benchmark",)
+)
+
 out_file = get(ARGS, 1, "results.json")
 
 include(joinpath(@__DIR__, "benchmarks.jl"))  # defines `SUITE`

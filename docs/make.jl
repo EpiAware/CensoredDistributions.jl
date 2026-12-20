@@ -38,6 +38,10 @@ Pkg.instantiate()
 using EpiAwarePackageTools
 using CensoredDistributions
 
+# The docs environment is instantiated, so its manifest can be read: fail the
+# build for an org package that only dependencies pin by git.
+EpiAwarePackageTools.test_source_pins(dirname(@__DIR__); envs = ("docs",))
+
 # `pages.jl` (nav tree, managed -- see EpiAwarePackageTools' `_apply_pages`)
 # and `docs_config.jl` (tutorial lists, link rewrites, linkcheck ignores,
 # package-owned) can both be absent, e.g. an adopter predating either. Guard
