@@ -1,11 +1,11 @@
 [deps]
+CensoredDistributions = "b2eeebe4-5992-4301-9193-7ebc9f62c855"
 EpiAwarePackageTools = "7aaea248-0d11-4a0d-a7dc-86da30abb951"
 JET = "c3a54625-cd67-489e-a8e7-0a5a0ff4e31b"
-CensoredDistributions = "b2eeebe4-5992-4301-9193-7ebc9f62c855"
 
 [sources]
 CensoredDistributions = {path = "../.."}
-EpiAwarePackageTools = {url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "0e0334d8b1d2b62a8965273b120086b5850590ed"}
+EpiAwarePackageTools = {rev = "8239f3dac187e81d4af5e2372b773ef996be437d", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
 
 [compat]
 EpiAwarePackageTools = "0.6"

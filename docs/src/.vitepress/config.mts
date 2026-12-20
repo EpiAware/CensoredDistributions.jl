@@ -33,8 +33,31 @@ const nav = [
   }
 ]
 
+// DocumenterVitepress writes every sidebar group with `collapsed: false`.
+// Fold them all, at every depth, so the reader opens one section at a time.
+// VitePress still opens a collapsed group that holds the current page.
+function foldGroups(items: any[]): any[] {
+  return items.map((item) =>
+    item.items
+      ? { ...item, collapsed: true, items: foldGroups(item.items) }
+      : item
+  )
+}
+
+function foldSidebar(sidebar: any): any {
+  if (Array.isArray(sidebar)) return foldGroups(sidebar)
+  return Object.fromEntries(
+    Object.entries(sidebar).map(([path, value]: [string, any]) => [
+      path,
+      Array.isArray(value)
+        ? foldGroups(value)
+        : { ...value, items: foldGroups(value.items ?? []) },
+    ])
+  )
+}
+
 // https://vitepress.dev/reference/site-config
-export default defineConfig({
+const config = defineConfig({
   base: 'REPLACE_ME_DOCUMENTER_VITEPRESS',// TODO: replace this in makedocs!
   title: 'REPLACE_ME_DOCUMENTER_VITEPRESS',
   description: 'REPLACE_ME_DOCUMENTER_VITEPRESS',
@@ -118,3 +141,7 @@ export default defineConfig({
     }
   }
 })
+
+config.themeConfig!.sidebar = foldSidebar(config.themeConfig!.sidebar)
+
+export default config

@@ -28,11 +28,11 @@ TestItems = "1c621080-faea-4a02-84b6-bbd5e436b8fe"
 Turing = "fce5fe82-541a-59a6-adf8-730c64b5f9a0"
 
 [sources]
-EpiAwarePackageTools = {url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "0e0334d8b1d2b62a8965273b120086b5850590ed"}
-LegacyPrimaryCensored = {path = "fixtures/LegacyPrimaryCensored"}
 CensoredDistributions = {path = ".."}
-ComposedDistributions = {url = "https://github.com/EpiAware/ComposedDistributions.jl", rev = "46f1348cc9fb57af77bcba55acc709e6b47f31fc"}
-ModifiedDistributions = {url = "https://github.com/EpiAware/ModifiedDistributions.jl", rev = "91215c9a1d79689eb6e33d32d8c39ab81dd0fd15"}
+ComposedDistributions = {rev = "46f1348cc9fb57af77bcba55acc709e6b47f31fc", url = "https://github.com/EpiAware/ComposedDistributions.jl"}
+EpiAwarePackageTools = {rev = "8239f3dac187e81d4af5e2372b773ef996be437d", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
+LegacyPrimaryCensored = {path = "fixtures/LegacyPrimaryCensored"}
+ModifiedDistributions = {rev = "91215c9a1d79689eb6e33d32d8c39ab81dd0fd15", url = "https://github.com/EpiAware/ModifiedDistributions.jl"}
 
 [compat]
 Aqua = "0.8"

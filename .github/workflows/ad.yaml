@@ -16,7 +16,7 @@ name: AD
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
     # Skip the heavy 7-backend sweep only for changes that cannot alter a
     # gradient result (prose docs, markdown); everything else — src/, ext/,
     # test/, Project.toml, benchmark/, the workflow itself — still triggers
@@ -49,7 +49,6 @@ jobs:
 
   # Enzyme reverse can segfault on Julia 1.13 (LLVM 20 ADCE) until a
   # package marks the quantities Enzyme should not trace as inactive.
-  # Set `ad_enzyme_reverse_julia = false` once this package has.
   ad-enzyme-reverse:
     uses: EpiAware/.github/.github/workflows/ad.yml@25424fb7f3b6bec94209bab86a42971bd01621ea
     with:

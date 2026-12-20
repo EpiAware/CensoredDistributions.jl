@@ -43,5 +43,5 @@ jobs:
       org: 'EpiAware'
       ad: true
       benchmarks: 'true'
-      downgrade_compat: 'true'
+      downgrade_compat: 'false'
       unregistered_sources: 'true'

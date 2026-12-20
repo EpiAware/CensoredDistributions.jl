@@ -73,6 +73,21 @@ end
     get(cfg, :bullets, true) && test_readme_bullets(cfg.path)
 end
 
+@testitem "Quality: docs prose" tags = [:quality] begin
+    using EpiAwarePackageTools
+    include(joinpath(@__DIR__, "qa_config.jl"))
+    # `docs` is an optional `QA_CONFIG` field: `(; ignore = [...])` names
+    # files, relative to the package root, to skip, and `banned`,
+    # `max_sentence_words` and `dirs` change the checks. `(; enabled = false)`
+    # switches the check off, with a comment saying why.
+    cfg = hasproperty(QA_CONFIG, :docs) ? QA_CONFIG.docs : (;)
+    flags = (:enabled,)
+    get(cfg, :enabled, true) && test_docs_prose(
+        joinpath(@__DIR__, "..", "..");
+        (k => v for (k, v) in pairs(cfg) if k ∉ flags)...
+    )
+end
+
 @testitem "Quality: docs pages in sync" tags = [:quality] begin
     using EpiAwarePackageTools
     include(joinpath(@__DIR__, "qa_config.jl"))
@@ -148,6 +163,11 @@ end
     cfg = hasproperty(QA_CONFIG, :style) ? QA_CONFIG.style : (;)
     root = joinpath(@__DIR__, "..", "..")
     EpiAwarePackageTools.test_source_style(root; cfg...)
+end
+
+@testitem "Quality: source paths" tags = [:quality] begin
+    using EpiAwarePackageTools
+    EpiAwarePackageTools.test_source_paths(joinpath(@__DIR__, "..", ".."))
 end
 
 @testitem "Quality: no release-notes file" tags = [:quality] begin

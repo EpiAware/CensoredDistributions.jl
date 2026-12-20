@@ -42,3 +42,14 @@
     # Re-export the shared `check_broken` for any bespoke scenario item.
     const check_broken = EpiAwarePackageTools.check_broken
 end
+
+# Every package extension whose trigger packages are in this environment loads.
+# A failed extension logs a warning when its triggers load and the package falls
+# back to its generic path, which the gradient tests alone can pass, so this
+# checks the load itself. It belongs to no backend, so `runtests.jl` runs it in
+# the first backend's job.
+@testitem "AD extensions load" tags = [:ad, :ad_extensions] begin
+    using EpiAwarePackageTools
+    using CensoredDistributions
+    EpiAwarePackageTools.test_extensions_load(CensoredDistributions)
+end
