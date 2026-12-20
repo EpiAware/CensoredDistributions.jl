@@ -16,9 +16,9 @@ ReverseDiff = "37e2e3b7-166d-5795-8a7a-e32c996b4267"
 
 [sources]
 ADFixtures = {path = "../test/ADFixtures"}
-ConvolvedDistributions = {rev = "48a05e20c31a9dd1df319903ee519d76c520ce8c", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
-EpiAwareADTools = {rev = "f01091d5d38e17897d16ce4dde091e8a15cb03a7", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
-ModifiedDistributions = {rev = "ac9a0907643d9820268ecd59d9183529fd025ee2", url = "https://github.com/EpiAware/ModifiedDistributions.jl"}
+ConvolvedDistributions = {rev = "61cf8bcc24c8f2976deeb84c184547ef9ef901bd", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
+EpiAwareADTools = {rev = "a9b80cad31f04fcf2cf154e4e4733799dd3ce23a", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
+ModifiedDistributions = {rev = "858b287767abd0cdf9cd836276b59f439c328ac1", url = "https://github.com/EpiAware/ModifiedDistributions.jl"}
 
 [compat]
 ConvolvedDistributions = "0.5"
