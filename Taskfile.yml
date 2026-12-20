@@ -61,21 +61,25 @@ tasks:
       - echo "✅ Formatting check completed"
 
   test-ad:
-    desc: Run AD gradient tests directly (isolated environment)
+    desc: >-
+      Run AD gradient tests directly (isolated environment), with the Julia
+      flags of the CI AD job, so code coverage is on. Enzyme type failures
+      show only with it. For a quick run, COVERAGE=none task test-ad
     cmds:
       - echo "🔁 Running AD gradient tests..."
       - julia --project=test/ad -e 'using Pkg; Pkg.instantiate()'
-      - julia --project=test/ad test/ad/runtests.jl
+      - julia --project=test/ad --code-coverage={{.COVERAGE | default "@."}} test/ad/runtests.jl
       - echo "✅ AD gradient tests completed"
 
   test-ad-backend:
     desc: >-
       Run AD gradient tests for a single backend tag, as the per-backend CI
-      does (e.g. TAG=enzyme_reverse task test-ad-backend)
+      does (e.g. TAG=enzyme_reverse task test-ad-backend), with code coverage
+      on as in CI. For a quick run, COVERAGE=none TAG=... task test-ad-backend
     cmds:
       - echo "🔁 Running AD gradient tests for {{.TAG}}..."
       - julia --project=test/ad -e 'using Pkg; Pkg.instantiate()'
-      - julia --project=test/ad test/ad/runtests.jl {{.TAG}}
+      - julia --project=test/ad --code-coverage={{.COVERAGE | default "@."}} test/ad/runtests.jl {{.TAG}}
       - echo "✅ AD gradient tests for {{.TAG}} completed"
 
   test-extensions:
@@ -111,7 +115,7 @@ tasks:
     cmds:
       - echo "📊 Running AD gradient tests with coverage..."
       - julia --project=test/ad -e 'using Pkg; Pkg.instantiate()'
-      - julia --project=test/ad --code-coverage=user test/ad/runtests.jl {{.CLI_ARGS}}
+      - julia --project=test/ad --code-coverage=@. test/ad/runtests.jl {{.CLI_ARGS}}
       - echo "📊 Processing AD coverage data (src + ext)..."
       - julia --project=@coverage -e 'using Pkg; Pkg.add("Coverage"); using Coverage; cov = vcat(process_folder("src"), process_folder("ext")); LCOV.writefile("lcov-ad.info", cov); clean_folder("src"); clean_folder("ext")'
       - echo "✅ AD coverage report generated (lcov-ad.info)"

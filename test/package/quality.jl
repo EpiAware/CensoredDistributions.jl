@@ -170,6 +170,18 @@ end
     EpiAwarePackageTools.test_source_paths(joinpath(@__DIR__, "..", ".."))
 end
 
+@testitem "Quality: source pins" tags = [:quality] begin
+    using EpiAwarePackageTools
+    include(joinpath(@__DIR__, "qa_config.jl"))
+    # `pins` is an optional `QA_CONFIG` field: `(; ignore = ["Name"])` names
+    # packages to leave out, and `(; enabled = false)` switches the check off,
+    # with a comment saying why.
+    cfg = hasproperty(QA_CONFIG, :pins) ? QA_CONFIG.pins : (;)
+    get(cfg, :enabled, true) && EpiAwarePackageTools.test_source_pins(
+        joinpath(@__DIR__, "..", ".."); ignore = get(cfg, :ignore, String[])
+    )
+end
+
 @testitem "Quality: no release-notes file" tags = [:quality] begin
     using EpiAwarePackageTools
     test_no_news_file(joinpath(@__DIR__, "..", ".."))

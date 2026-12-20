@@ -20,6 +20,12 @@
 using TestItemRunner
 import EpiAwarePackageTools
 
+# The AD environment is instantiated, so its manifest can be read: fail for an
+# org package that only dependencies pin by git.
+EpiAwarePackageTools.test_source_pins(
+    joinpath(@__DIR__, "..", ".."); envs = ("test/ad",)
+)
+
 # With `AD_SHARD=k/n` set (the reusable `ad.yml` sets it when a backend has
 # `ad_shards`), this job runs only the kth of n parts of the matched items:
 # they are sorted by file then name and dealt in turn. An item that splits its
