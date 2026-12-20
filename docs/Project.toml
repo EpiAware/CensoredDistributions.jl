@@ -42,10 +42,10 @@ Turing = "fce5fe82-541a-59a6-adf8-730c64b5f9a0"
 [sources]
 ADFixtures = {path = "../test/ADFixtures"}
 CensoredDistributions = {path = ".."}
-ConvolvedDistributions = {rev = "48a05e20c31a9dd1df319903ee519d76c520ce8c", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
+ConvolvedDistributions = {rev = "61cf8bcc24c8f2976deeb84c184547ef9ef901bd", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
 EpiAwareADTools = {rev = "a9b80cad31f04fcf2cf154e4e4733799dd3ce23a", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
 EpiAwarePackageTools = {rev = "d679a674448c463d57dd80821fd9466c5bdffac6", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
-ModifiedDistributions = {rev = "61ceb7d8d45aa976d807b6fc357d92e455e7155a", url = "https://github.com/EpiAware/ModifiedDistributions.jl"}
+ModifiedDistributions = {rev = "858b287767abd0cdf9cd836276b59f439c328ac1", url = "https://github.com/EpiAware/ModifiedDistributions.jl"}
 
 [compat]
 ADTypes = "1.25"
