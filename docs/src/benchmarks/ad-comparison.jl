@@ -154,38 +154,90 @@ else
     )
 end
 
-## Measure every (backend, scenario) pair here, one backend at a time.
+## Measure every (backend, scenario) pair here, one backend at a time, each in
+## a fresh Julia process. A compiler abort inside one backend (Enzyme's LLVM
+## passes can abort the process) then ends that process only, and the memory
+## its compilation held is returned before the next backend starts. The worker
+## loads the same registry, so it measures what this page would have measured
+## in process.
+const BACKEND_WORKER = raw"""
+using ADFixtures
+import DifferentiationInterfaceTest as DIT
+using Chairmarks
+using DataFramesMeta
+import EpiAwarePackageTools
+name, names_file, out_file = ARGS
+keep = Set(readlines(names_file))
+entry = only(e for e in ADFixtures.backends() if e.name == name)
+excluded = EpiAwarePackageTools.ad_excluded_scenarios(ADFixtures, name)
+scens = filter(
+    s -> s.name in keep && !(s.name in excluded), ADFixtures.scenarios()
+)
+part = DataFrame(
+    DIT.benchmark_differentiation(
+        [entry.backend], scens;
+        logging = false, benchmark_test = false, benchmark_seconds = 0.5
+    )
+)
+open(out_file, "w") do io
+    for row in eachrow(part)
+        row.operator == :gradient || continue
+        println(io, join((row.scenario.name, row.time, row.bytes), '\t'))
+    end
+end
+"""
+
+## The backends that did not produce numbers, as `name => reason`. Every backend
+## is tried and its reason printed, then the build fails: a quiet gap would hide
+## a real crash.
+live_failures = Pair{String, String}[]
+
+## One backend's rows as `(scenario, time in seconds, bytes)`, or `nothing`
+## with the reason recorded in `live_failures` when its process failed.
+function measure_backend(entry, names_file)
+    out_file = tempname()
+    log_file = tempname()
+    cmd = `$(Base.julia_cmd()) --project=$(Base.active_project()) -e $BACKEND_WORKER $(entry.name) $names_file $out_file`
+    proc = run(pipeline(ignorestatus(cmd); stdout = log_file, stderr = log_file))
+    if !success(proc)
+        reason = proc.termsignal != 0 ? "killed by signal $(proc.termsignal)" :
+            "exit code $(proc.exitcode)"
+        tail = join(last(readlines(log_file), 20), "\n")
+        @warn "AD backend $(entry.name) failed while measuring ($reason)" tail
+        push!(live_failures, entry.name => reason)
+        return nothing
+    end
+    rows = map(readlines(out_file)) do line
+        scenario, time, bytes = split(line, '\t')
+        (scenario, parse(Float64, time), parse(Float64, bytes))
+    end
+    return rows
+end
+
 function measure_backends()
-    parts = map(backend_entries) do entry
-        ## What the registry declares broken or skipped on this backend.
-        excluded = EpiAwarePackageTools.ad_excluded_scenarios(
-            ADFixtures, entry.name
-        )
-        scens = filter(s -> !(s.name in excluded), scenario_list)
-        part = DataFrame(
-            DIT.benchmark_differentiation(
-                [entry.backend], scens;
-                logging = false,
-                benchmark_test = false,
-                benchmark_seconds = 0.5
-            )
-        )
-        ## Label rows with the registry's backend name, which distinguishes
-        ## configurations (e.g. Enzyme forward vs reverse) sharing a package.
-        part[!, :backend_label] .= entry.name
-        part
-    end
-    return @chain vcat(parts...) begin
-        @rsubset :operator == ^(:gradient)
-        @rtransform begin
-            :backend = :backend_label
-            :scenario = :scenario.name
-            :time_us = :time * 1.0e6
-            :bytes_kb = :bytes / 1024
+    names_file = tempname()
+    write(names_file, join((s.name for s in scenario_list), '\n'))
+    rows = NamedTuple{
+        (:backend, :scenario, :time_us, :bytes_kb), Tuple{String, String, Float64, Float64},
+    }[]
+    for entry in backend_entries
+        measured = measure_backend(entry, names_file)
+        measured === nothing && continue
+        for (scenario, time, bytes) in measured
+            ## Label rows with the registry's backend name, which distinguishes
+            ## configurations (e.g. Enzyme forward vs reverse) sharing a package.
+            time_us = time * 1.0e6
+            bytes_kb = bytes / 1024
+            (isfinite(time_us) && isfinite(bytes_kb)) || continue
+            push!(rows, (entry.name, scenario, time_us, bytes_kb))
         end
-        @rsubset isfinite(:time_us) && isfinite(:bytes_kb)
-        @select :backend :scenario :time_us :bytes_kb
     end
+    isempty(live_failures) || error(
+        "AD backends stopped while being measured: ",
+        join((string(n, " (", r, ")") for (n, r) in live_failures), ", "),
+        ". The reason and the last output of each are in the log above."
+    )
+    return DataFrame(rows)
 end
 
 ## Both paths land on the same four columns, so everything below is the same
