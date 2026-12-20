@@ -77,7 +77,7 @@ end
     for delay in PARITY_DELAYS, pe in PARITY_WINDOWS
         new, old = pair(delay, pe)
         # Both invert the cdf numerically to a loose tolerance; the shared
-        # quantile_by_optimization (#919) must be at least as accurate as
+        # quantile_by_optimisation (#919) must be at least as accurate as
         # the legacy solve, and within 1e-4 in cdf.
         for p in (0.1, 0.25, 0.5, 0.75, 0.9)
             q = quantile(new, p)
