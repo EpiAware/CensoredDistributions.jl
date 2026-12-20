@@ -169,6 +169,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     boundaries = [0.0, 1.5, 3.0, 5.0, 10.0]
     obs_int_gamma = [0.5, 2.0, 4.0, 7.0]
     obs_double = [1.0, 2.0, 3.0, 4.0, 5.0]
+    obs_tail = [3.0, 20.0, 50.0, 60.0]
 
     out = DIT.Scenario{:gradient, :out}[]
     skip_ref = Set(broken_scenario_names())
@@ -308,15 +309,15 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         [2.0, 1.5], (Constant(obs),)
     )
 
-    # ExponentiallyTilted primary event — no closed form exists for the
-    # pair,
-    # so the scalar `r` parameter of the prior is included in θ (as θ[3])
-    # and the whole path runs through numeric integration. Exercises
-    # gradient flow through both the delay distribution params and the
-    # primary event's tilt parameter. Written as literal constructors
-    # rather than a captured `ctor::Type` loop, for the #278 reason above.
+    # ExponentiallyTilted primary event, with the scalar `r` parameter of
+    # the prior included in θ (as θ[3]). Exercises gradient flow through
+    # both the delay distribution params and the primary event's tilt
+    # parameter. Each delay uses the tilted-window closed form (Gamma) or
+    # series (LogNormal, Weibull) below the median and quadrature above
+    # it. Written as literal constructors rather than a captured
+    # `ctor::Type` loop, for the #278 reason above.
     _push!(
-        "PrimaryCensored Gamma+ExponentiallyTilted numerical",
+        "PrimaryCensored Gamma+ExponentiallyTilted closed form",
         (
             θ,
             obs
@@ -332,7 +333,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         [2.0, 1.5, 0.5], (Constant(obs),)
     )
     _push!(
-        "PrimaryCensored LogNormal+ExponentiallyTilted numerical",
+        "PrimaryCensored LogNormal+ExponentiallyTilted series",
         (
             θ,
             obs
@@ -348,7 +349,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         [1.0, 0.75, 0.5], (Constant(obs),)
     )
     _push!(
-        "PrimaryCensored Weibull+ExponentiallyTilted numerical",
+        "PrimaryCensored Weibull+ExponentiallyTilted series",
         (
             θ,
             obs
@@ -362,6 +363,39 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             obs
         ),
         [2.0, 1.5, 0.5], (Constant(obs),)
+    )
+
+    # Far upper tail of a tilted primary (#987): interval masses there
+    # difference survival functions, as the CDFs round to one. The batched
+    # form runs the cached-boundary path.
+    _push!(
+        "DoubleIntervalCensored Gamma+ExponentiallyTilted upper tail",
+        (
+            θ,
+            obs
+        ) -> sum(
+            x -> logpdf(
+                double_interval_censored(
+                    Gamma(θ[1], θ[2]), ExponentiallyTilted(0.0, 1.0, θ[3]);
+                    interval = 1.0
+                ), x
+            ),
+            obs
+        ),
+        [2.0, 1.5, 0.5], (Constant(obs_tail),)
+    )
+    _push!(
+        "DoubleIntervalCensored Gamma+ExponentiallyTilted upper tail batched",
+        (θ, obs) -> sum(
+            logpdf(
+                double_interval_censored(
+                    Gamma(θ[1], θ[2]), ExponentiallyTilted(0.0, 1.0, θ[3]);
+                    interval = 1.0
+                ),
+                obs
+            )
+        ),
+        [2.0, 1.5, 0.5], (Constant(obs_tail),)
     )
 
     _push!(

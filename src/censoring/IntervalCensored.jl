@@ -231,6 +231,7 @@ end
 _mass_bounds(width::Real, x::Real) = _interval_bounds(width, x)
 function _mass_bounds(boundaries::AbstractVector, x::Real)
     T = float(promote_type(typeof(x), eltype(boundaries)))
+    isnan(x) && return (T(NaN), T(NaN))
     idx = _find_interval_index(x, boundaries)
     idx == 0 && return (T(NaN), T(NaN))
     idx == 1 && return (T(-Inf), T(boundaries[2]))
@@ -311,6 +312,16 @@ function pdf(d::IntervalCensored, x::Real)
 
     # At or above the top of the support the CDF is the total mass: one, or the
     # occurrence probability of a defective law.
+    # In the upper tail the CDFs round to one, so difference the survival
+    # functions instead (a defective law's non-occurrence mass cancels).
+    if cdf_lower > 0.5
+        s_lower = _ccdf_ad_safe(get_dist(d), lower)
+        s_upper = upper >= dist_max ?
+            z + (1 - _total_mass(get_dist(d))) :
+            _ccdf_ad_safe(get_dist(d), upper)
+        return max(s_lower - s_upper, zero(s_lower))
+    end
+
     cdf_upper = upper >= dist_max ? z + _total_mass(get_dist(d)) :
         _cdf_ad_safe(get_dist(d), upper)
 
@@ -416,16 +427,49 @@ function _boundary_cdf(dist, b, dist_min, dist_max, z)
 end
 
 @doc """
-    _compute_pdfs_with_cache(d, x, boundaries, cdf_values)
+    _compute_boundary_ccdfs(d::IntervalCensored, boundaries, cdf_values)
+
+Evaluate the survival function at each boundary whose cached CDF is above one
+half, returning a vector parallel to `boundaries`. Masses in the upper tail
+difference these, since the CDFs there round to one. Other boundaries hold
+`1 - cdf`, which is never used for a mass.
+"""
+function _compute_boundary_ccdfs(
+        d::IntervalCensored, boundaries::AbstractVector,
+        cdf_values::AbstractVector
+    )
+    dist = get_dist(d)
+    dist_max = maximum(dist)
+    out = similar(cdf_values)
+    for i in eachindex(boundaries, cdf_values)
+        c = cdf_values[i]
+        out[i] = if c <= 0.5
+            1 - c
+        elseif boundaries[i] >= dist_max
+            1 - _total_mass(dist) + zero(c)
+        else
+            _ccdf_ad_safe(dist, boundaries[i])
+        end
+    end
+    return out
+end
+
+@doc """
+    _compute_pdfs_with_cache(d, x, boundaries, cdf_values[, ccdf_values])
 
 Compute PDFs efficiently using the cached boundary CDFs held in the
 parallel arrays `boundaries` (sorted, unique) and `cdf_values`.
+Masses in the upper tail use `ccdf_values`, from
+[`_compute_boundary_ccdfs`](@ref) by default.
 
 Uses the same boundary case handling as the scalar method.
 """
 function _compute_pdfs_with_cache(
         d::IntervalCensored, x::AbstractVector{<:Real},
-        boundaries::AbstractVector, cdf_values::AbstractVector
+        boundaries::AbstractVector, cdf_values::AbstractVector,
+        ccdf_values::AbstractVector = _compute_boundary_ccdfs(
+            d, boundaries, cdf_values
+        )
     )
     # Get distribution bounds once for boundary case handling
     dist_min = minimum(get_dist(d))
@@ -435,13 +479,16 @@ function _compute_pdfs_with_cache(
     out = Vector{T}(undef, length(x))
     for i in eachindex(x)
         out[i] = _cached_mass(
-            d, x[i], boundaries, cdf_values, dist_min, dist_max, T
+            d, x[i], boundaries, cdf_values, ccdf_values,
+            dist_min, dist_max, T
         )
     end
     return out
 end
 
-function _cached_mass(d, xi, boundaries, cdf_values, dist_min, dist_max, T)
+function _cached_mass(
+        d, xi, boundaries, cdf_values, ccdf_values, dist_min, dist_max, T
+    )
     lower, upper = _get_interval_bounds(d, xi)
     (isnan(lower) || isnan(upper)) && return zero(T)
 
@@ -449,6 +496,16 @@ function _cached_mass(d, xi, boundaries, cdf_values, dist_min, dist_max, T)
     # For lower bound at or below distribution minimum, CDF is 0
     cdf_lower = lower <= dist_min ? zero(T) :
         _lookup_boundary_cdf(boundaries, cdf_values, lower)
+
+    # In the upper tail difference the cached survival functions, as in the
+    # scalar method.
+    if cdf_lower > 0.5
+        s_lower = _lookup_boundary_cdf(boundaries, ccdf_values, lower)
+        s_upper = upper >= dist_max ?
+            one(T) * (1 - _total_mass(get_dist(d))) :
+            _lookup_boundary_cdf(boundaries, ccdf_values, upper)
+        return max(s_lower - s_upper, zero(s_lower))
+    end
 
     # At or above the top of the support the CDF is the total mass
     cdf_upper = upper >= dist_max ? one(T) * _total_mass(get_dist(d)) :
