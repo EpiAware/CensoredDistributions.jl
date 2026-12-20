@@ -88,6 +88,15 @@ end
     )
 end
 
+@testitem "Quality: docs logo" tags = [:quality] begin
+    using EpiAwarePackageTools
+    include(joinpath(@__DIR__, "qa_config.jl"))
+    # On by default. `docs_logo = false` in `qa_config.jl` switches it off,
+    # with a comment saying why.
+    enabled = hasproperty(QA_CONFIG, :docs_logo) ? QA_CONFIG.docs_logo : true
+    enabled && test_docs_logo(joinpath(@__DIR__, "..", ".."))
+end
+
 @testitem "Quality: docs pages in sync" tags = [:quality] begin
     using EpiAwarePackageTools
     include(joinpath(@__DIR__, "qa_config.jl"))
