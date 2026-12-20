@@ -209,7 +209,7 @@ end
 function quantile(d::PrimaryCensored, p::Real)
     guess = 0 <= p <= 1 ?
         _initial_quantile(d.dist, p) + _initial_mean(d.primary_event) : float(p)
-    return quantile_by_optimization(d, p, [guess])
+    return quantile_by_optimisation(d, p, [guess])
 end
 
 Base.rand(rng::AbstractRNG, d::PrimaryCensored) = rand(rng, d.convolved)

@@ -62,11 +62,11 @@ using EpiAwareADTools: cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe,
 # ConvolvedDistributions.
 using ConvolvedDistributions: ConvolvedDistributions, Convolved,
     AbstractSolverMethod, AnalyticalSolver, NumericSolver, GaussLegendre,
-    quantile_by_optimization, cdf_bracket_quantile
+    quantile_by_optimisation, cdf_bracket_quantile
 import ConvolvedDistributions: get_dist
 
 # Loaded so ConvolvedDistributions' Optimization extension, which supplies
-# `quantile_by_optimization`, is always active.
+# `quantile_by_optimisation`, is always active.
 import Optimization, OptimizationOptimJL
 
 # Exported censoring functions
