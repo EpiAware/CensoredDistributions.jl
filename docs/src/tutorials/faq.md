@@ -52,7 +52,9 @@ censored_dist = primary_censored(delay_dist, primary_dist)
 
 ### Q: How do I convolve a censored delay with a timeseries?
 
-**A:** Loading [ComposableRecurrences.jl](https://github.com/EpiAware/ComposableRecurrences.jl) 0.2.1 or later alongside CensoredDistributions activates an extension that lets you pass a regular-grid interval-censored delay straight to `Convolution` (or `Recurrence`), which reads the delay's discretised mass function via `delay_masses` and convolves it with a series sampled on the same grid (e.g. infections to expected observations).
+**A:** Load [ComposableRecurrences.jl](https://github.com/EpiAware/ComposableRecurrences.jl) 0.2.1 or later alongside CensoredDistributions.
+This activates an extension that lets you pass a regular-grid interval-censored delay straight to `Convolution` (or `Recurrence`).
+It reads the delay's discretised mass function via `delay_masses` and convolves it with a series sampled on the same grid, for example infections to expected observations.
 The grid width defaults to `1`; pass `width = w` to match the `interval` you chose when building the delay.
 Use `double_interval_censored(dist, primary_event; interval = w)` for the interval-binned discretisation of a continuous delay.
 

@@ -1,11 +1,11 @@
 # [Developer Documentation](@id developer)
 
-Welcome to the CensoredDistributions.jl developer documentation.
+These pages are the CensoredDistributions.jl developer documentation.
 This section contains guides and resources for contributors and maintainers.
 
 ## Contributing to CensoredDistributions.jl
 
-New to contributing? Start here:
+If you are new to contributing, start here:
 
 - **[Contributing Guide](@ref contributing)**: How to contribute code, documentation, and issues
 - **[Release Process](@ref developer-release-process)**: How we manage releases and versioning
