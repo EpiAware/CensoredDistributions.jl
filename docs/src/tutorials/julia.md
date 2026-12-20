@@ -33,8 +33,7 @@ See the [FAQ](@ref faq) for instructions on running them.
 - Work through the [tutorials](@ref tutorials) to learn
   CensoredDistributions.jl.
 - Explore the [API documentation](@ref "Public API").
-- Ready to contribute?
-  The [Contributing guide](@ref contributing) and
-  [Developer FAQ](@ref developer-faq) cover the development workflow —
+- To contribute, read the [Contributing guide](@ref contributing) and
+  [Developer FAQ](@ref developer-faq), which cover the development workflow —
   running tests, switching environments, and troubleshooting — with the
   package's actual `task`-based commands, not the generic advice above.

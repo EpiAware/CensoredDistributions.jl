@@ -6,7 +6,7 @@ This page details the guidelines that should be followed when contributing to Ce
 
 Before contributing, please:
 1. Read the [Getting Started with Julia](@ref julia) guide if you're new to Julia development
-2. **Install Task** for streamlined development workflows:
+2. **Install Task**, which runs the development commands:
    - **macOS**: `brew install go-task/tap/go-task`
    - **Linux**: Download from [releases](https://github.com/go-task/task/releases) or use package manager
    - **Windows**: `winget install Task.Task` or download from releases
@@ -37,7 +37,7 @@ CensoredDistributions.jl/
 
 ## Development commands
 
-This project includes a Taskfile for streamlined development workflows.
+This project includes a Taskfile that runs the common development commands.
 
 ### Quick start with tasks
 

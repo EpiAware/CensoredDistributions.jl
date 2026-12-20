@@ -27,6 +27,11 @@ pages = [
         "Performance over time" => "benchmarks/over-time.md",
         "AD comparison" => "benchmarks/ad-comparison.md",
     ],
+    "Extensions" => [
+        "ChainRulesCore" => "extensions/chain-rules-core.md",
+        "Enzyme" => "extensions/enzyme.md",
+        "Mooncake" => "extensions/mooncake.md",
+    ],
     "Development" => dev_pages,
     "Release notes" => "release-notes.md",
 ]
