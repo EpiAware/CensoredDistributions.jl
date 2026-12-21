@@ -1,15 +1,15 @@
 @doc "
-Internal utilities for quantile optimization shared across censored distributions.
+Internal utilities for quantile computation shared across censored distributions.
 
-Provides common optimization logic for computing quantiles when analytical
+Provides common root-finding logic for computing quantiles when analytical
 solutions are not available.
 "
 
 @doc "
 
-Internal function for quantile optimization using numerical methods.
+Internal function for numerical quantile computation.
 
-Solves the equation `cdf(d, q) - p = 0` using the Nelder-Mead algorithm.
+Solves the equation `cdf(d, q) - p = 0` by bracketing and bisection.
 This is shared logic used by both `PrimaryCensored` and `IntervalCensored`
 quantile functions.
 
@@ -30,10 +30,9 @@ The quantile value after optimization and post-processing.
 # Implementation Details
 - Validates that p ∈ `[0, 1]` (with optional NaN checking)
 - Handles boundary cases p=0 (minimum) and p=1 (maximum) analytically
-- Creates objective function `(cdf(d, q) - p)^2` with support checking
-- Uses heavy penalty for values outside distribution support
-- Solves with Nelder-Mead algorithm with tight tolerances
-- Checks convergence and applies post-processing to result
+- Brackets the root of `cdf(d, q) - p` starting from the initial guess, within the support
+- Bisects the bracket to floating-point resolution
+- Applies post-processing to the result
 
 # Type Stability
 This function is designed to maintain type stability when the initial guess
@@ -60,49 +59,69 @@ function _quantile_optimization(d, p::Real;
         return maximum(d)
     end
 
-    # Create objective function with proper support checking
-    objective = function (q, _)
-        q_val = q[1]
-        # If outside support, apply large penalty to guide optimization
-        if !insupport(d, q_val)
-            min_d = minimum(d)
-            max_d = maximum(d)
+    x0 = if initial_guess_fn === nothing
+        float(_initial_quantile(get_dist(d), p))
+    else
+        float(first(initial_guess_fn(d, p)))
+    end
+    return result_postprocess_fn(_bracketed_quantile(d, p, x0))
+end
 
-            penalty = 1e10
-            if q_val < min_d && isfinite(min_d)
-                penalty += (q_val - min_d)^2
-            elseif q_val > max_d && isfinite(max_d)
-                penalty += (q_val - max_d)^2
-            else
-                penalty += q_val^2
+# Smallest `x` (to within floating-point resolution) with `cdf(d, x) >= p`,
+# found by expanding a bracket around `x0` and then bisecting. The upper end of
+# the bracket is returned, which gives the point right of the jump for
+# step-function CDFs.
+function _bracketed_quantile(d, p::Real, x0::Real)
+    lo_support = float(minimum(d))
+    hi_support = float(maximum(d))
+    x = isfinite(x0) ? clamp(float(x0), lo_support, hi_support) : zero(float(x0))
+    if !isfinite(x)
+        x = isfinite(lo_support) ? lo_support :
+            (isfinite(hi_support) ? hi_support : 0.0)
+    end
+
+    if cdf(d, x) >= p
+        b = x
+        a = lo_support
+        if !isfinite(a)
+            step = max(one(x), abs(x))
+            a = x - step
+            n = 0
+            while cdf(d, a) >= p
+                b = a
+                step *= 2
+                a = x - step
+                n += 1
+                n > 1100 && error("Failed to bracket quantile for p = $p")
             end
-            return penalty
+        elseif cdf(d, a) >= p
+            return a
         end
-        cdf_val = cdf(d, q_val)
-        return (cdf_val - p)^2
-    end
-
-    # Compute initial guess
-    if initial_guess_fn === nothing
-        # Default: use quantile of underlying distribution
-        underlying_quantile = _initial_quantile(get_dist(d), p)
-        x0 = [underlying_quantile]
     else
-        x0 = initial_guess_fn(d, p)
+        a = x
+        b = hi_support
+        if !isfinite(b)
+            step = max(one(x), abs(x))
+            b = x + step
+            n = 0
+            while cdf(d, b) < p
+                a = b
+                step *= 2
+                b = x + step
+                n += 1
+                n > 1100 && error("Failed to bracket quantile for p = $p")
+            end
+        end
     end
 
-    # Set up and solve optimization problem
-    optfun = OptimizationFunction(objective)
-    prob = OptimizationProblem(optfun, x0, nothing)
-
-    sol = solve(prob, NelderMead();
-        reltol = 1e-8, abstol = 1e-8, maxiters = 10000)
-
-    # Check convergence
-    if sol.retcode == ReturnCode.Success || sol.retcode == ReturnCode.Default
-        result = sol.u[1]
-        return result_postprocess_fn(result)
-    else
-        error("Quantile optimization failed to converge for p = $p")
+    for _ in 1:200
+        mid = a + (b - a) / 2
+        (mid <= a || mid >= b) && break
+        if cdf(d, mid) >= p
+            b = mid
+        else
+            a = mid
+        end
     end
+    return b
 end

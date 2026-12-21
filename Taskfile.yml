@@ -65,10 +65,10 @@ tasks:
       - echo "✅ Formatting check completed"
 
   test-extensions:
-    desc: Test package extensions with OptimizationExt
+    desc: Test package extensions
     cmds:
       - echo "🔧 Testing package extensions..."
-      - julia --project=docs --quiet -e 'using CensoredDistributions, Distributions, OptimizationOptimJL, Bijectors; println("✅ Extensions loaded successfully")'
+      - julia --project=docs --quiet -e 'using CensoredDistributions, Distributions, Bijectors; println("✅ Extensions loaded successfully")'
 
   format:
     desc: Format code with JuliaFormatter (fixes formatting issues)

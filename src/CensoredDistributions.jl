@@ -36,10 +36,6 @@ using EpiAwareADTools: _gamma_cdf, cdf_ad_safe, logcdf_ad_safe
 
 import FastGaussQuadrature  # provides Gauss-Legendre nodes for the default solver
 
-using Optimization: OptimizationFunction, OptimizationProblem, solve, ReturnCode
-
-using OptimizationOptimJL: NelderMead
-
 # Exported censoring functions
 export primary_censored, interval_censored, double_interval_censored
 
