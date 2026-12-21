@@ -19,7 +19,7 @@ ReverseDiff = "37e2e3b7-166d-5795-8a7a-e32c996b4267"
 
 [sources]
 CensoredDistributions = {path = "../.."}
-ConvolvedDistributions = {rev = "e6461c2f056979d93eb2d00ea830f02d224c4ff8", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
+ConvolvedDistributions = {rev = "32c9862df6986ed1111455fb2202cee8cf13f305", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
 EpiAwareADTools = {rev = "674d90f08f16b30087e61aa593857871e905aa86", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
 ModifiedDistributions = {rev = "35df69a1e7ef15b469d0c6147140ef123dc87ae3", url = "https://github.com/EpiAware/ModifiedDistributions.jl"}
 
