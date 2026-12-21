@@ -885,6 +885,34 @@ end
     end
 end
 
+@testitem "Batched boundary CDFs at the edges of the support" begin
+    using Distributions
+
+    pc = primary_censored(Gamma(2.0, 1.5), Uniform(0.0, 1.0))
+    # Points below, at and above the truncation bounds reach the guards.
+    xs = [0.5, 1.0, 1.5, 2.0, 2.5, 10.0, 12.0, 12.5]
+    for dist in (truncated(pc; lower = 2.0), truncated(pc, 2.0, 12.0))
+        @test isequal(
+            CensoredDistributions._batched_cdf(dist, xs),
+            [CensoredDistributions._cdf_ad_safe(dist, x) for x in xs]
+        )
+        @test isequal(
+            CensoredDistributions._batched_ccdf(dist, xs),
+            [CensoredDistributions._ccdf_ad_safe(dist, x) for x in xs]
+        )
+    end
+
+    # No boundary inside the support: every value is a guard.
+    d = interval_censored(truncated(pc; upper = 5.0), 1.0)
+    for bs in ([-2.0, -1.0, 0.0], [5.0, 6.0, 7.0], [-1.0, 0.0, 5.0, 6.0])
+        lo = minimum(get_dist(d))
+        @test isequal(
+            CensoredDistributions._compute_boundary_cdfs(d, bs),
+            [b <= lo ? 0.0 : 1.0 for b in bs]
+        )
+    end
+end
+
 @testitem "Batched interval-censored cdf matches the scalar cdf" begin
     using Distributions
 
