@@ -822,6 +822,7 @@ end
 end
 
 @testitem "IntervalCensored quantile inverts the step CDF without bias" begin
+    using ConvolvedDistributions: get_dist
     using Distributions, Statistics
 
     d = double_interval_censored(

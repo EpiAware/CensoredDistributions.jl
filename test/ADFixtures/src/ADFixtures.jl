@@ -18,6 +18,7 @@ module ADFixtures
 __precompile__(false)
 
 using CensoredDistributions
+using CensoredDistributions: latent
 using ModifiedDistributions: weight, thin, affine, modify, gate
 using Distributions: Distributions, Gamma, LogNormal, Weibull, Uniform, Normal,
     truncated, pdf, logpdf, logccdf, cdf

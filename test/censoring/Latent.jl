@@ -1,4 +1,6 @@
 @testitem "latent wraps [primary, observed] as a multivariate law" begin
+    using ConvolvedDistributions: get_dist
+    using CensoredDistributions: latent
     using Distributions
 
     d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1))
@@ -17,6 +19,7 @@
 end
 
 @testitem "latent rand produces the labelled record (primary, observed)" begin
+    using CensoredDistributions: latent
     using Distributions, Random
 
     delay = LogNormal(1.5, 0.75)
@@ -39,6 +42,7 @@ end
 end
 
 @testitem "latent rand(d, n) batches n labelled records (no overflow)" begin
+    using CensoredDistributions: latent
     using Distributions, Random
 
     # `rand(d, n)` must batch into n independent labelled records without
@@ -67,6 +71,7 @@ end
 end
 
 @testitem "marginal is the inverse of latent (idempotent)" begin
+    using CensoredDistributions: latent, marginal
     using Distributions
 
     d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1))
@@ -80,6 +85,7 @@ end
 end
 
 @testitem "latent joint logpdf = primary prior + conditional" begin
+    using CensoredDistributions: latent
     using Distributions
     using CensoredDistributions: PrimaryConditional
 
@@ -95,6 +101,7 @@ end
 end
 
 @testitem "latent scalar density: conditional on a passed primary" begin
+    using CensoredDistributions: latent, marginal
     using Distributions
     using CensoredDistributions: PrimaryConditional, marginal
 
@@ -126,6 +133,7 @@ end
 end
 
 @testitem "latent conditionals are scored through PrimaryConditional" begin
+    using CensoredDistributions: latent
     using Distributions
 
     # A latent law is the joint [primary, observed] law; its observed density
@@ -153,6 +161,7 @@ end
 end
 
 @testitem "latent scalar density: equivalence in expectation only" begin
+    using CensoredDistributions: latent, marginal
     using Distributions, Random
     using CensoredDistributions: get_primary_event, marginal
 
@@ -176,6 +185,7 @@ end
 end
 
 @testitem "latent scalar quantile and conditional draw" begin
+    using CensoredDistributions: latent
     using Distributions, Random
     using CensoredDistributions: PrimaryConditional
 
@@ -201,6 +211,7 @@ end
 end
 
 @testitem "latent moments: [primary, observed] vector, observed numeric" begin
+    using CensoredDistributions: latent, marginal
     using Distributions, Random, Statistics
 
     delay = LogNormal(1.5, 0.75)
@@ -244,6 +255,7 @@ end
 end
 
 @testitem "PrimaryConditional scores the delay at the implied gap" begin
+    using CensoredDistributions: latent
     using Distributions
     using CensoredDistributions: PrimaryConditional
 
@@ -260,6 +272,7 @@ end
 end
 
 @testitem "latent rand observed times round-trip to the marginal cdf" begin
+    using CensoredDistributions: latent
     using Distributions, Random
 
     # Keeping the observed component of many latent draws recovers the marginal
@@ -276,6 +289,7 @@ end
 end
 
 @testitem "latent joint integrates over the primary to the marginal" begin
+    using CensoredDistributions: latent
     using Distributions
 
     # A high-resolution trapezoidal integration of the latent joint over the
@@ -318,6 +332,7 @@ end
 end
 
 @testitem "latent conditional equals the marginal in expectation" begin
+    using CensoredDistributions: latent
     using Distributions, Random, Statistics
     using CensoredDistributions: PrimaryConditional, get_primary_event
 
@@ -352,6 +367,7 @@ end
 end
 
 @testitem "double_interval_censored in marginal and latent forms" begin
+    using CensoredDistributions: latent, marginal
     using Distributions
 
     # The censoring wrappers work for both forms. The latent form samples the
@@ -384,6 +400,7 @@ end
 end
 
 @testitem "latent pipeline joint integrates to the analytic marginal" begin
+    using CensoredDistributions: latent
     using Distributions
     using CensoredDistributions: PrimaryConditional, get_primary_event
 
@@ -419,6 +436,7 @@ end
 end
 
 @testitem "latent truncated equivalence guards the marginal Z" begin
+    using CensoredDistributions: latent
     using Distributions
     using CensoredDistributions: PrimaryConditional
 
@@ -461,6 +479,8 @@ end
 end
 
 @testitem "latent reaches through interval/truncation wrappers" begin
+    using ConvolvedDistributions: get_dist
+    using CensoredDistributions: latent, marginal
     using Distributions
     using CensoredDistributions: get_primary_event, get_dist, PrimaryConditional
 
@@ -499,6 +519,7 @@ end
 end
 
 @testitem "interval-of-latent conditional enforces secondary >= primary" begin
+    using CensoredDistributions: latent, marginal
     using Distributions, Random, Statistics
     using CensoredDistributions: get_primary_event, marginal
 
@@ -541,6 +562,7 @@ end
     end
 end
 @testitem "batched latent logpdf sums the per-record conditional" begin
+    using CensoredDistributions: latent
     using Distributions
 
     delay = LogNormal(1.5, 0.75)
@@ -704,6 +726,8 @@ end
 end
 
 @testitem "scalar PrimaryConditional exposes the Distributions interface" begin
+    using ConvolvedDistributions: get_dist
+    using CensoredDistributions: latent
     using Distributions, Random
     using CensoredDistributions: PrimaryConditional, get_dist
 
@@ -770,6 +794,7 @@ end
 end
 
 @testitem "latent scalar no-primary draw and rand sampling paths" begin
+    using CensoredDistributions: latent, marginal
     using Distributions, Random
     using CensoredDistributions: PrimaryConditional
 
@@ -801,6 +826,7 @@ end
 end
 
 @testitem "latent + conditional interface methods" begin
+    using CensoredDistributions: latent
     using Distributions, Random
     using CensoredDistributions: PrimaryConditional, _unwrap_primary_censored
 
@@ -858,6 +884,7 @@ end
 # `test/ADFixtures`.
 
 @testitem "truncated latent rand matches marginal, tight windows" begin
+    using CensoredDistributions: latent, marginal
     using Distributions, Random, Statistics
 
     delay = LogNormal(1.0, 0.5)
@@ -896,6 +923,8 @@ end
 end
 
 @testitem "latent keeps wrapped delays, negative support, solver method" begin
+    using ConvolvedDistributions: get_dist
+    using CensoredDistributions: latent, marginal
     using ConvolvedDistributions: NumericSolver, GaussLegendre
     using Distributions
     using CensoredDistributions: PrimaryConditional, get_dist, _conditional
@@ -965,6 +994,7 @@ end
 end
 
 @testitem "secondary conditional support, boundaries and tails" begin
+    using CensoredDistributions: latent
     using Distributions, Random
     using CensoredDistributions: PrimaryConditional
 
@@ -1025,6 +1055,7 @@ end
 end
 
 @testitem "Latent, PrimaryConditional, PrimaryEvent validation" begin
+    using CensoredDistributions: latent, marginal
     using Distributions
     using CensoredDistributions: PrimaryConditional
 

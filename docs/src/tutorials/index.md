@@ -220,17 +220,17 @@ The package also provides a *latent* form that instead treats the primary event 
 Both forms describe the same model and agree in expectation.
 Prefer the marginal form for speed, and reach for the latent form when you want the per-record primary event times in the posterior.
 
-Convert any censored delay to its latent form with [`latent`](@ref).
+Convert any censored delay to its latent form with [`CensoredDistributions.latent`](@ref).
 A draw pairs the sampled primary event time with the observed delay it implies, as a labelled record:
 
 ```@example getting-started
-latent_dist = latent(double_censored_dist)
+latent_dist = CensoredDistributions.latent(double_censored_dist)
 
 Random.seed!(123)
 rand(latent_dist)
 ```
 
-[`marginal`](@ref) inverts this to recover the marginal distribution.
+[`CensoredDistributions.marginal`](@ref) inverts this to recover the marginal distribution.
 See [the latent section](@ref "Fitting the same model in latent form") of the Fitting with Turing.jl tutorial.
 
 ## Key package features

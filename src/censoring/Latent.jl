@@ -41,6 +41,8 @@ A draw is a labelled `NamedTuple` `(primary = ..., observed = ...)`.
 ```jldoctest
 julia> using CensoredDistributions, Distributions
 
+julia> using CensoredDistributions: latent
+
 julia> d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1));
 
 julia> x = rand(latent(d));  # a labelled (primary, observed) record
@@ -80,6 +82,8 @@ from the per-event latent view back to the collapsed marginal observed view.
 # Examples
 ```jldoctest
 julia> using CensoredDistributions, Distributions
+
+julia> using CensoredDistributions: latent, marginal
 
 julia> d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1));
 

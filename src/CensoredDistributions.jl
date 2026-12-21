@@ -55,8 +55,7 @@ using EpiAwareADTools: cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe,
 
 # Shared vocabulary owned by ConvolvedDistributions: the cdf-bracketing
 # quantile for duck-typed inputs, and `get_dist`/`get_dist_recursive`, which
-# this package extends for its own wrappers and re-exports so
-# `using CensoredDistributions` still provides them.
+# this package extends for its own wrappers.
 #
 # Primary censoring is also a convolution of the primary event and the delay,
 # so its evaluation, solver methods and quantile inversion come from
@@ -77,14 +76,11 @@ export primary_censored, interval_censored, double_interval_censored
 # Exported distributions
 export ExponentiallyTilted
 
-# Exported latent representation and its inverse
-export latent, marginal
-
 # Exported latent-form observation distributions (primary prior + conditional)
 export PrimaryEvent, PrimaryConditional
 
 # Exported utilities
-export get_dist, indicate_censoring
+export indicate_censoring
 
 include("docstrings.jl")
 

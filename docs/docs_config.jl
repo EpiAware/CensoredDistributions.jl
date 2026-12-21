@@ -20,3 +20,10 @@ const LINKCHECK_IGNORE = [
     r"censoreddistributions\.epiaware\.org/stable",
 ]
 const DEVELOPMENT_OWNED_PAGES = ["contributing.md"]
+
+# The README shows a pre-rendered image of its example plot. The docs home
+# page runs the same code and renders the figure itself, so drop the image.
+const INDEX_REWRITES = [
+    "![Gamma(2, 3) density beside the double interval censored " *
+        "probability mass](docs/src/assets/readme-example.svg)" => "",
+]

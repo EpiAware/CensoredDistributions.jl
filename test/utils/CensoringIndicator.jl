@@ -106,6 +106,7 @@ end
 end
 
 @testitem "Test CensoringIndicator with PrimaryCensored" begin
+    using ConvolvedDistributions: get_dist
     using Distributions
 
     pc = primary_censored(LogNormal(1.5, 0.5), Uniform(0, 1))

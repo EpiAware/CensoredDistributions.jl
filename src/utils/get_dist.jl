@@ -12,6 +12,8 @@ Returns the distribution of times from the primary event to observation.
 ```jldoctest
 julia> using CensoredDistributions, Distributions
 
+julia> using ConvolvedDistributions: get_dist
+
 julia> get_dist(primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1)))
 LogNormal distribution
 Parameters:
@@ -28,6 +30,8 @@ The continuous distribution an interval-censored distribution discretises.
 # Examples
 ```jldoctest
 julia> using CensoredDistributions, Distributions
+
+julia> using ConvolvedDistributions: get_dist
 
 julia> get_dist(interval_censored(Normal(5, 2), 1.0))
 Normal distribution
