@@ -869,6 +869,8 @@ end
             Gamma(2.0, 1.5), Uniform(0.0, 1.0); method = NumericSolver()
         ),
         primary_censored(Gamma(2.0, 1.5), ExponentiallyTilted(0.0, 1.0, 1.5)),
+        primary_censored(Exponential(2.0), Uniform(0.0, 1.0)),
+        primary_censored(Frechet(3.0, 2.0), Uniform(0.0, 1.0)),
     )
     xs = collect(0.5:1.0:60.5)
     for pc in pcs, dist in (pc, truncated(pc; upper = 30.0))

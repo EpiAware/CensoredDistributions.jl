@@ -431,9 +431,7 @@ function _compute_boundary_cdfs(d::IntervalCensored, boundaries::AbstractVector)
         return out
     end
     vals = _batched_cdf(dist, inner)
-    # Typed by the CDF values as well as `z`: `partype` can report `Float64`
-    # for a law whose parameters are AD numbers, and a first boundary at the
-    # support edge would then give a vector that cannot hold the CDFs.
+    # The vector holds both `z` and the CDF values, so it is typed by both.
     out = Vector{promote_type(typeof(z), eltype(vals))}(
         undef, length(boundaries)
     )
@@ -463,12 +461,18 @@ function _interior_boundaries(boundaries, dist_min, dist_max)
     return inner
 end
 
-# Uniform-window primary censoring with the closed-form solver.
-# ConvolvedDistributions' batched `cdf` for it reuses the delay CDF at the
-# lower end of a window when that is the upper end of the previous one, so a
-# grid of boundaries spaced by the window width costs one delay CDF each.
+# Uniform-window primary censoring of a delay with a closed form, under the
+# closed-form solver. ConvolvedDistributions' batched `cdf` for it reuses the
+# delay CDF at the lower end of a window when that is the upper end of the
+# previous one, so a grid of boundaries spaced by the window width costs one
+# delay CDF each. Other delays, including duck-typed ones, keep the
+# per-boundary loop, whose values the scalar methods share.
+const _UniformWindowDelay = Union{
+    Gamma, LogNormal, Weibull, Exponential, Normal, Beta, Erlang, Chisq,
+}
+
 const _UniformWindowPrimaryCensored = PrimaryCensored{
-    <:Any, <:Uniform, <:Convolved{<:Any, <:AnalyticalSolver},
+    <:_UniformWindowDelay, <:Uniform, <:Convolved{<:Any, <:AnalyticalSolver},
 }
 
 const _GammaUniformPrimaryCensored = PrimaryCensored{
