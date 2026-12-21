@@ -17,87 +17,46 @@
 
 - Fitting observed delays as if they were exact biases the estimate, because the initial event is usually known only to within a window and the longest delays are missing wherever observation stopped.
 - `double_interval_censored` adds primary event censoring, interval censoring and right truncation to any `Distributions.jl` distribution, in the order that keeps the likelihood correct.
-- The result is still a `Distributions.jl` distribution, so it can be fitted in [Turing.jl](https://github.com/TuringLang/Turing.jl), or anywhere else that takes a distribution, by Bayesian inference or maximum likelihood.
+- The result is still a `Distributions.jl` distribution, so it can be fitted anywhere that takes a distribution, by Bayesian inference or maximum likelihood.
 - Gamma, lognormal and Weibull delays with a uniform primary event use analytical CDFs, and every other pairing falls back to numerical integration, so the common cases are fast and nothing is left unsupported.
-- Gradients are tested against ForwardDiff, ReverseDiff, Enzyme and Mooncake in CI, so a censored likelihood can be fitted with a gradient-based sampler such as NUTS.
+- Gradients are tested against ForwardDiff, ReverseDiff, Enzyme and Mooncake in CI, so a censored likelihood can be fitted with gradient-based methods.
 
 ## Getting started
 
-For a detailed walkthrough of primary censoring, truncation, interval censoring, and all supported distribution operations (PDF, CDF, quantiles, moments, sampling, fitting), see the [Getting Started documentation](https://censoreddistributions.epiaware.org/stable/tutorials/).
-
-The following example demonstrates how to create a double interval censored distribution (combines primary event, interval censoring, and right truncation (using `Distributions.truncated`)):
+Wrap a delay distribution with a primary event window, daily intervals and right truncation:
 
 ```julia
 using CensoredDistributions, Distributions
-using CairoMakie, AlgebraOfGraphics, DataFramesMeta
 
-CairoMakie.activate!(type = "png", px_per_unit = 2)
+delay = Gamma(2, 3)
+censored = double_interval_censored(
+    delay, Uniform(0, 1); upper = 15, interval = 1
+)
 
-# Create a censored distribution accounting for primary and secondary censoring
-original = Gamma(2, 3)
-censored = double_interval_censored(original, Uniform(0, 1); upper = 15, interval = 1)
+pdf(censored, 4)    # probability of a delay recorded as 4 days
+cdf(censored, 10)
+rand(censored, 5)
+```
 
-# Compare the distributions
+The result is an ordinary `Distributions.jl` distribution.
+Here it is beside the delay it wraps:
+
+```julia
+using CairoMakie
+
 x = 0:0.01:20
-df = vcat(
-    DataFrame(x = x, pdf = pdf.(original, x),
-        Distribution = "Original Gamma"),
-    DataFrame(x = x, pdf = pdf.(censored, x),
-        Distribution = "Double Censored and right truncated")
-)
-draw(
-    data(df) *
-    mapping(:x, :pdf, color = :Distribution) *
-    visual(Lines, linewidth = 2)
-)
+fig = Figure()
+ax = Axis(fig[1, 1]; xlabel = "Delay (days)", ylabel = "Density / mass")
+lines!(ax, x, pdf.(delay, x); label = "Gamma(2, 3)")
+barplot!(ax, (0:14) .+ 0.5, pdf.(censored, 0:14);
+    gap = 0.1, alpha = 0.5, label = "Double interval censored")
+axislegend(ax)
+fig
 ```
 
-You can fit censored distributions to data using [Turing.jl](https://github.com/TuringLang/Turing.jl) and any of its supported inference methods.
-The example weights each unique value by its count with `weight` from [ModifiedDistributions.jl](https://modifieddistributions.epiaware.org/dev/).
-For example, using MCMC for Bayesian inference:
+![Gamma(2, 3) density beside the double interval censored probability mass](docs/src/assets/readme-example.svg)
 
-```julia
-using Turing, StatsBase
-using ModifiedDistributions: weight
-
-# Generate synthetic data from the censored distribution
-data = rand(censored, 1000)
-
-# Get counts of unique values for weighted likelihood
-values = unique(data)
-weights = [count(==(val), data) for val in values]
-
-# Define a Turing model for fitting with weighted likelihood
-@model function double_censored_model(values, weights)
-    # Priors for Gamma parameters - weakly informative, not centered on true values
-    α ~ truncated(Normal(1, 2), 0, Inf)
-    θ ~ truncated(Normal(1, 2), 0, Inf)
-
-    # Create the censored distribution
-    censored_dist = double_interval_censored(
-        Gamma(α, θ), Uniform(0, 1); upper = 15, interval = 1
-    )
-
-    # Vectorized weighted likelihood
-    values ~ weight(censored_dist, weights)
-end
-
-# Fit using MCMC for Bayesian inference
-model = double_censored_model(values, weights)
-chain = sample(model, NUTS(), MCMCThreads(), 1000, 2; progress = false)
-
-# Summarise the posterior
-summarystats(chain)
-```
-
-Or fit using MAP.
-We start the optimiser at a fixed point because a random draw from the prior can start it far from the mode and step a parameter onto the boundary at zero:
-
-```julia
-map_result = maximum_a_posteriori(
-    model; initial_params = InitFromParams((α = 1.0, θ = 1.0))
-)
-```
+The [tutorials](https://censoreddistributions.epiaware.org/stable/tutorials/) cover each step in turn, including fitting to data.
 
 ## Relationship to Distributions.jl
 
