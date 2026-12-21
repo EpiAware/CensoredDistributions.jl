@@ -7,9 +7,9 @@ JET = "c3a54625-cd67-489e-a8e7-0a5a0ff4e31b"
 
 [sources]
 CensoredDistributions = {path = "../.."}
-ConvolvedDistributions = {rev = "d40eee249a097577967c0ed9709eebd136f09220", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
-EpiAwareADTools = {rev = "36cb2d21755426a0ce0d78cc03fd6e161f3ec8b8", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
-EpiAwarePackageTools = {rev = "021d8888ee3ecc3c6a7907f3ae71c5fc53cc7b6e", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
+ConvolvedDistributions = {rev = "be2d7fb2294b72edf64160a4f4bb437ce4d9426c", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
+EpiAwareADTools = {rev = "674d90f08f16b30087e61aa593857871e905aa86", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
+EpiAwarePackageTools = {rev = "212727561c297da67c737811f122f48ed52ed198", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
 
 [compat]
 ConvolvedDistributions = "0.5"

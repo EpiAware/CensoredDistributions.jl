@@ -34,6 +34,7 @@ jobs:
     # Case-study docs run MCMC sampling, so the org default of 45 minutes is
     # too tight; run 30292089587 was killed at 45.5 minutes.
     with:
+      split_deploy: true
       timeout_minutes: 90
     secrets:
       DOCUMENTER_KEY: ${{ secrets.DOCUMENTER_KEY }}
