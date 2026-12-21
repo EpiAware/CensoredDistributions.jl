@@ -140,16 +140,18 @@ just above that.
 gradient_tolerance() = (; rtol = 1.0e-5, atol = 1.0e-6)
 
 @doc """
-    _sum_records(f, θ, cols...)
+    _sum_records(f, θ, xs, ns)
 
-Sum `f(θ, col_1[i], col_2[i], ...)` over records with a plain loop.
+Sum `f(θ, xs[i], ns[i])` over records with a plain loop.
 Strict Enzyme rejects a closure that holds constant data next to active
 parameters, so `f` takes each record as arguments and captures nothing.
+The two columns are named arguments because splatting them can leave each
+record a dynamic call, which Mooncake is slow to differentiate.
 """
-function _sum_records(f, θ, cols...)
-    acc = f(θ, map(first, cols)...)
-    for i in 2:length(first(cols))
-        acc += f(θ, map(c -> c[i], cols)...)
+function _sum_records(f, θ, xs, ns)
+    acc = f(θ, first(xs), first(ns))
+    for i in 2:length(xs)
+        acc += f(θ, xs[i], ns[i])
     end
     return acc
 end
