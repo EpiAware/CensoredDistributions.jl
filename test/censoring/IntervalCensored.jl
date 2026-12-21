@@ -855,3 +855,52 @@ end
         @test quantile(ic, p) == b[searchsortedlast(b, x)]
     end
 end
+
+@testitem "Batched boundary CDFs match the scalar evaluations" begin
+    using Distributions
+    using ConvolvedDistributions: NumericSolver
+
+    pcs = (
+        primary_censored(Gamma(2.0, 1.5), Uniform(0.0, 1.0)),
+        primary_censored(Gamma(0.7, 3.0), Uniform(0.0, 1.0)),
+        primary_censored(LogNormal(1.5, 0.75), Uniform(0.0, 1.0)),
+        primary_censored(Weibull(1.5, 3.0), Uniform(0.0, 2.0)),
+        primary_censored(
+            Gamma(2.0, 1.5), Uniform(0.0, 1.0); method = NumericSolver()
+        ),
+        primary_censored(Gamma(2.0, 1.5), ExponentiallyTilted(0.0, 1.0, 1.5)),
+    )
+    xs = collect(0.5:1.0:60.5)
+    for pc in pcs, dist in (pc, truncated(pc; upper = 30.0))
+        @test isequal(
+            CensoredDistributions._batched_cdf(dist, xs),
+            [CensoredDistributions._cdf_ad_safe(dist, x) for x in xs]
+        )
+        @test isequal(
+            CensoredDistributions._batched_ccdf(dist, xs),
+            [CensoredDistributions._ccdf_ad_safe(dist, x) for x in xs]
+        )
+    end
+end
+
+@testitem "Batched interval-censored cdf matches the scalar cdf" begin
+    using Distributions
+
+    ds = (
+        double_interval_censored(Gamma(2.0, 1.5), Uniform(0, 1); interval = 1),
+        double_interval_censored(
+            Gamma(2.0, 1.5), Uniform(0, 1); interval = 1, upper = 15
+        ),
+        double_interval_censored(
+            LogNormal(1.5, 0.75), Uniform(0, 1); interval = 0.5, upper = 20
+        ),
+        interval_censored(
+            primary_censored(Gamma(2.0, 1.5), Uniform(0, 1)),
+            [0.0, 1.0, 3.0, 7.0, 20.0]
+        ),
+    )
+    xs = [collect(0.0:1.0:40.0); [-1.0, 2.5, 100.0, 7.0]]
+    for d in ds
+        @test isequal(cdf(d, xs), [cdf(d, x) for x in xs])
+    end
+end
