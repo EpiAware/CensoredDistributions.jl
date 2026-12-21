@@ -43,6 +43,38 @@ end
     @test CensoredDistributions.solver_method(d).solver isa GaussLegendre
 end
 
+@testitem "Default payload is replaced, an explicit payload is kept" begin
+    using ConvolvedDistributions: AnalyticalSolver, NumericSolver,
+        GaussLegendre, is_default_payload
+    using Distributions
+
+    dist = Gamma(2.0, 3.0)
+    primary = Uniform(0.0, 1.0)
+    for S in (AnalyticalSolver, NumericSolver)
+        # The argument-free solver carries ConvolvedDistributions' default
+        # payload, which becomes this package's 8-node rule.
+        d_default = primary_censored(dist, primary; method = S())
+        m_default = CensoredDistributions.solver_method(d_default)
+        @test m_default isa S
+        @test m_default.solver isa GaussLegendre{8}
+
+        # An explicit 64-node rule has the default's type but is kept.
+        explicit = GaussLegendre(; n = 64)
+        @test !is_default_payload(explicit)
+        d_explicit = primary_censored(dist, primary; method = S(explicit))
+        m_explicit = CensoredDistributions.solver_method(d_explicit)
+        @test m_explicit isa S
+        @test m_explicit.solver isa GaussLegendre{64}
+
+        # Any other explicit node count is kept too.
+        d_32 = primary_censored(
+            dist, primary; method = S(GaussLegendre(; n = 32))
+        )
+        @test CensoredDistributions.solver_method(d_32).solver isa
+            GaussLegendre{32}
+    end
+end
+
 @testitem "Constructor with custom Integrals.jl solver" begin
     using ConvolvedDistributions: AnalyticalSolver
     using Distributions
