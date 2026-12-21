@@ -425,3 +425,19 @@ end
     @test 1.0 ≤ q50 ≤ 10.0
     @test cdf(truncated_dist, q50) ≈ 0.5 rtol=1e-4
 end
+
+@testitem "Test quantile inverts cdf without Optimization" begin
+    using Distributions
+    using TOML
+
+    project = TOML.parsefile(joinpath(pkgdir(CensoredDistributions), "Project.toml"))
+    @test !haskey(project["deps"], "Optimization")
+
+    for d in (primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1)),
+        primary_censored(Gamma(3.0, 2.0), Uniform(0, 2)),
+        primary_censored(Normal(0, 1), Uniform(0, 1)))
+        for p in (1e-6, 0.01, 0.25, 0.5, 0.9, 0.999, 1 - 1e-9)
+            @test cdf(d, quantile(d, p)) ≈ p atol = 1e-10
+        end
+    end
+end
