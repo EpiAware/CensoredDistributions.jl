@@ -14,9 +14,11 @@ Documentation for `CensoredDistributions`'s internal interface.
 - [`CensoredDistributions._SharedPrimaryConditional`](#CensoredDistributions._SharedPrimaryConditional)
 - [`CensoredDistributions._ShiftedDelayCore`](#CensoredDistributions._ShiftedDelayCore)
 - [`Base.rand`](#Base.rand)
+- [`CensoredDistributions._ccdf_ad_safe`](#CensoredDistributions._ccdf_ad_safe)
 - [`CensoredDistributions._cdf_ad_safe`](#CensoredDistributions._cdf_ad_safe)
 - [`CensoredDistributions._check_dist`](#CensoredDistributions._check_dist)
 - [`CensoredDistributions._collect_unique_boundaries`](#CensoredDistributions._collect_unique_boundaries)
+- [`CensoredDistributions._compute_boundary_ccdfs`](#CensoredDistributions._compute_boundary_ccdfs)
 - [`CensoredDistributions._compute_boundary_cdfs`](#CensoredDistributions._compute_boundary_cdfs)
 - [`CensoredDistributions._compute_pdfs_with_cache`](#CensoredDistributions._compute_pdfs_with_cache)
 - [`CensoredDistributions._dist_eltype`](#CensoredDistributions._dist_eltype)
@@ -31,27 +33,27 @@ Documentation for `CensoredDistributions`'s internal interface.
 - [`Distributions.ccdf`](#Distributions.ccdf-Tuple{CensoredDistributions.CensoringIndicator,%20Real})
 - [`Distributions.ccdf`](#Distributions.ccdf-Tuple{CensoredDistributions.CensoringIndicator,%20NamedTuple{(:value,%20:censored)}})
 - [`Distributions.ccdf`](#Distributions.ccdf-Tuple{PrimaryConditional,%20Real})
-- [`Distributions.cdf`](#Distributions.cdf-Tuple{PrimaryConditional,%20Real})
 - [`Distributions.cdf`](#Distributions.cdf-Tuple{CensoredDistributions.CensoringIndicator,%20NamedTuple{(:value,%20:censored)}})
 - [`Distributions.cdf`](#Distributions.cdf-Tuple{ExponentiallyTilted,%20Real})
-- [`Distributions.cdf`](#Distributions.cdf-Tuple{CensoredDistributions.IntervalCensored,%20Real})
 - [`Distributions.cdf`](#Distributions.cdf-Tuple{CensoredDistributions.CensoringIndicator,%20Real})
+- [`Distributions.cdf`](#Distributions.cdf-Tuple{CensoredDistributions.IntervalCensored,%20Real})
+- [`Distributions.cdf`](#Distributions.cdf-Tuple{PrimaryConditional,%20Real})
 - [`Distributions.logccdf`](#Distributions.logccdf-Tuple{CensoredDistributions.CensoringIndicator,%20NamedTuple{(:value,%20:censored)}})
-- [`Distributions.logccdf`](#Distributions.logccdf-Tuple{PrimaryConditional,%20Real})
 - [`Distributions.logccdf`](#Distributions.logccdf-Tuple{CensoredDistributions.CensoringIndicator,%20Real})
-- [`Distributions.logcdf`](#Distributions.logcdf-Tuple{PrimaryConditional,%20Real})
-- [`Distributions.logcdf`](#Distributions.logcdf-Tuple{CensoredDistributions.CensoringIndicator,%20Real})
-- [`Distributions.logcdf`](#Distributions.logcdf-Tuple{ExponentiallyTilted,%20Real})
-- [`Distributions.logcdf`](#Distributions.logcdf-Tuple{CensoredDistributions.CensoringIndicator,%20NamedTuple{(:value,%20:censored)}})
+- [`Distributions.logccdf`](#Distributions.logccdf-Tuple{PrimaryConditional,%20Real})
 - [`Distributions.logcdf`](#Distributions.logcdf-Tuple{CensoredDistributions.IntervalCensored,%20Real})
+- [`Distributions.logcdf`](#Distributions.logcdf-Tuple{CensoredDistributions.CensoringIndicator,%20Real})
+- [`Distributions.logcdf`](#Distributions.logcdf-Tuple{PrimaryConditional,%20Real})
+- [`Distributions.logcdf`](#Distributions.logcdf-Tuple{CensoredDistributions.CensoringIndicator,%20NamedTuple{(:value,%20:censored)}})
+- [`Distributions.logcdf`](#Distributions.logcdf-Tuple{ExponentiallyTilted,%20Real})
 - [`Distributions.logpdf`](#Distributions.logpdf)
 - [`Distributions.pdf`](#Distributions.pdf)
 - [`Statistics.mean`](#Statistics.mean-Tuple{CensoredDistributions.Latent})
 - [`Statistics.mean`](#Statistics.mean-Tuple{ExponentiallyTilted})
 - [`Statistics.median`](#Statistics.median-Tuple{ExponentiallyTilted})
+- [`Statistics.quantile`](#Statistics.quantile-Tuple{ExponentiallyTilted,%20Real})
 - [`Statistics.quantile`](#Statistics.quantile-Tuple{CensoredDistributions.IntervalCensored,%20Real})
 - [`Statistics.quantile`](#Statistics.quantile-Tuple{PrimaryConditional,%20Real})
-- [`Statistics.quantile`](#Statistics.quantile-Tuple{ExponentiallyTilted,%20Real})
 - [`Statistics.std`](#Statistics.std-Tuple{ExponentiallyTilted})
 - [`Statistics.var`](#Statistics.var-Tuple{ExponentiallyTilted})
 - [`StatsAPI.loglikelihood`](#StatsAPI.loglikelihood-Tuple{CensoredDistributions.CensoringIndicator,%20NamedTuple{(:value,%20:censored)}})
@@ -137,6 +139,22 @@ Internal continuous secondary of a bare primary-censored conditional: the delay 
 
 - `shift::Any`
 
+CensoredDistributions._ccdf_ad_safe
+
+```julia
+_ccdf_ad_safe(
+    d::Distributions.UnivariateDistribution,
+    x::Real
+) -> Any
+
+```
+
+```julia
+_ccdf_ad_safe(d, x::Real)
+```
+
+Route `UnivariateDistribution` values through `EpiAwareADTools.ccdf_ad_safe` and fall back to `Distributions.ccdf` for duck-typed distributions.
+
 CensoredDistributions._cdf_ad_safe
 
 ```julia
@@ -185,6 +203,23 @@ Collect all unique interval boundaries needed for vectorised PDF computation.
 
 Returns a sorted vector of unique boundaries with appropriate type promotion. The boundaries are functions of the (constant) lags and the interval spec, not the distribution's AD parameters, so AD rules mark this non-differentiable (the `unique`/sort internals are never traced); see the AD extensions.
 
+CensoredDistributions._compute_boundary_ccdfs
+
+```julia
+_compute_boundary_ccdfs(
+    d::CensoredDistributions.IntervalCensored,
+    boundaries::AbstractVector,
+    cdf_values::AbstractVector
+) -> Any
+
+```
+
+```julia
+_compute_boundary_ccdfs(d::IntervalCensored, boundaries, cdf_values)
+```
+
+Evaluate the survival function at each boundary whose cached CDF is above one half, returning a vector parallel to `boundaries`. Masses in the upper tail difference these, since the CDFs there round to one. Other boundaries hold `1 - cdf`, which is never used for a mass.
+
 CensoredDistributions._compute_boundary_cdfs
 
 ```julia
@@ -210,14 +245,21 @@ _compute_pdfs_with_cache(
     boundaries::AbstractVector,
     cdf_values::AbstractVector
 ) -> Any
+_compute_pdfs_with_cache(
+    d::CensoredDistributions.IntervalCensored,
+    x::AbstractVector{<:Real},
+    boundaries::AbstractVector,
+    cdf_values::AbstractVector,
+    ccdf_values::AbstractVector
+) -> Any
 
 ```
 
 ```julia
-_compute_pdfs_with_cache(d, x, boundaries, cdf_values)
+_compute_pdfs_with_cache(d, x, boundaries, cdf_values[, ccdf_values])
 ```
 
-Compute PDFs efficiently using the cached boundary CDFs held in the parallel arrays `boundaries` (sorted, unique) and `cdf_values`.
+Compute PDFs efficiently using the cached boundary CDFs held in the parallel arrays `boundaries` (sorted, unique) and `cdf_values`. Masses in the upper tail use `ccdf_values`, from [`_compute_boundary_ccdfs`](/lib/internals#CensoredDistributions._compute_boundary_ccdfs) by default.
 
 Uses the same boundary case handling as the scalar method.
 

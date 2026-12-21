@@ -842,7 +842,9 @@ below 1e-7 on heavy-tailed delays at half the cost of a 64-node rule. Pass
 another `GaussLegendre(; n)`, or e.g. `QuadGKJL()` with Integrals.jl loaded,
 for more nodes or adaptive accuracy, as in
 `method = NumericSolver(GaussLegendre(; n = 16))`. `AnalyticalSolver()` and
-`NumericSolver()` with no payload use the 8-node default.
+`NumericSolver()` with no payload use the 8-node default. An explicit
+`GaussLegendre(; n = 64)` has the same type as ConvolvedDistributions' default
+payload, so it is replaced by the 8-node rule too; use another node count.
 
 # Arguments
 - `dist`: The delay distribution from primary event to observation

@@ -348,7 +348,7 @@ max_errors = (
 ```
 
 ```ansi
-(gamma = 2.886579864025407e-15, lognormal = 1.4186568586538328e-14, weibull = 9.992007221626409e-16)
+(gamma = 2.886579864025407e-15, lognormal = 1.4193507480442236e-14, weibull = 9.992007221626409e-16)
 ```
 
 Show plotting code
