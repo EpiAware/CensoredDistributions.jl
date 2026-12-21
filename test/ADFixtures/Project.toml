@@ -1,15 +1,17 @@
 name = "ADFixtures"
 uuid = "f4c5db17-3a4c-4f8b-b1de-e1f76a5b8e84"
-authors = ["CensoredDistributions.jl contributors"]
 version = "0.1.0"
+authors = ["CensoredDistributions.jl contributors"]
 
 [deps]
 ADTypes = "47edcb42-4c32-4615-8424-f2b9edc5f35b"
 CensoredDistributions = "b2eeebe4-5992-4301-9193-7ebc9f62c855"
+ConvolvedDistributions = "f5b942c9-bc5b-4664-8486-7f531bb06742"
 DifferentiationInterface = "a0c0ee7d-e4b9-4e03-894e-1c5f64a51d63"
 DifferentiationInterfaceTest = "a82114a7-5aa3-49a8-9643-716bb13727a3"
 Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
 Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
+EpiAwareADTools = "908e2895-a690-4874-a954-ca006cb9734d"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 ModifiedDistributions = "664e6f8c-d74f-44d3-9f37-f82699103046"
 Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
@@ -17,4 +19,10 @@ ReverseDiff = "37e2e3b7-166d-5795-8a7a-e32c996b4267"
 
 [sources]
 CensoredDistributions = {path = "../.."}
-ModifiedDistributions = {url = "https://github.com/EpiAware/ModifiedDistributions.jl", rev = "691df1931fb3de7c6345e7f5c5c441e916a4e5b4"}
+ConvolvedDistributions = {rev = "d40eee249a097577967c0ed9709eebd136f09220", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
+EpiAwareADTools = {rev = "36cb2d21755426a0ce0d78cc03fd6e161f3ec8b8", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
+ModifiedDistributions = {rev = "691df1931fb3de7c6345e7f5c5c441e916a4e5b4", url = "https://github.com/EpiAware/ModifiedDistributions.jl"}
+
+[compat]
+ConvolvedDistributions = "0.5"
+EpiAwareADTools = "0.2.5"
