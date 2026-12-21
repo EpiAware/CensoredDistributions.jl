@@ -31,7 +31,6 @@ Turing = "fce5fe82-541a-59a6-adf8-730c64b5f9a0"
 CensoredDistributions = {path = ".."}
 ComposedDistributions = {rev = "83161be8fec0df9f865bcf13214d14f53e67c8cb", url = "https://github.com/EpiAware/ComposedDistributions.jl"}
 ConvolvedDistributions = {rev = "d40eee249a097577967c0ed9709eebd136f09220", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
-EpiAwareADTools = {rev = "674d90f08f16b30087e61aa593857871e905aa86", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
 EpiAwarePackageTools = {rev = "a6cfb051a908843ff36e3a9b32c7bf68cd52503e", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
 LegacyPrimaryCensored = {path = "fixtures/LegacyPrimaryCensored"}
 ModifiedDistributions = {rev = "147393b5964e4361690197d6dfaadafc34cb7b39", url = "https://github.com/EpiAware/ModifiedDistributions.jl"}
@@ -61,6 +60,3 @@ Test = "1"
 TestItemRunner = "1.3"
 TestItems = "1.1"
 Turing = "0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48, 0.49"
-
-[extras]
-EpiAwareADTools = "908e2895-a690-4874-a954-ca006cb9734d"
