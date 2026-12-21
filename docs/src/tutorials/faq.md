@@ -82,8 +82,35 @@ weekly_expected = Convolution(weekly_delay; lags = 7, width = 7)(infections)
 ### Q: Can I use this with automatic differentiation?
 
 **A:** Yes.
-See the [Automatic differentiation backends](@ref ad-backends) tutorial for a worked example and per-backend timings.
+See [Choosing a backend](@ref ad-backends) on the AD comparison page for a worked example and per-backend timings.
 The CI badges on the repo README track which backend/scenario pairs currently pass.
+
+### Q: How accurate are the closed forms and the numerical fallback?
+
+**A:** The default solver uses a closed form where one exists and Gauss–Legendre quadrature (eight nodes per panel) otherwise.
+`method = NumericSolver()` forces quadrature everywhere.
+Against an adaptive quadrature reference (QuadGK, `rtol = 1e-13`), the largest CDF error over delays 0.05 to 30 was:
+
+| Delay and primary event | Default | `NumericSolver()` |
+|:--|:--|:--|
+| `Gamma(2, 1.5)`, `Uniform(0, 1)` | 4e-15 | 3e-16 |
+| `LogNormal(1.5, 0.75)`, `Uniform(0, 1)` | 5e-15 | 2e-14 |
+| `Weibull(1.5, 3)`, `Uniform(0, 1)` | 7e-15 | 3e-8 |
+| `Gamma(2, 1.5)`, `ExponentiallyTilted(0, 1, 1.5)` | 3e-16 | 3e-16 |
+| `LogNormal(1.5, 0.75)`, `ExponentiallyTilted(0, 1, 1.5)` | 3e-12 | 2e-14 |
+| `Weibull(0.8, 3)`, `ExponentiallyTilted(0, 1, 1.5)` | 1e-14 | 2e-5 |
+
+Quadrature loses accuracy when the delay density is not smooth at zero, as for a Weibull with shape below 1.
+Prefer the default solver there, or pass a larger payload such as `NumericSolver(GaussLegendre(; n = 32))`, which brings both Weibull cases below 3e-8.
+A 64-node rule cannot be requested: it has the same type as ConvolvedDistributions' default payload, which is replaced by the 8-node rule.
+The tilted closed forms are used where the CDF is at most 0.5, and the general convolution path above that, because the closed forms lose precision in the upper tail.
+Interval-censored masses in the upper tail are differenced on the survival side, so they keep their relative accuracy.
+The test suite checks far-tail log masses of a double interval censored Gamma against a `BigFloat` reference to a relative tolerance of `1e-10`.
+
+### Q: How do I add a closed form for another delay distribution?
+
+**A:** The primary-censored closed forms live in [ConvolvedDistributions.jl](https://convolveddistributions.epiaware.org/dev/), in `src/uniform_window.jl` for a uniform primary event and `src/tilted_window.jl` for an exponentially tilted one.
+Add the method there, and `primary_censored` picks it up through the default solver.
 
 ## Common issues
 
@@ -100,8 +127,8 @@ Pkg.add("CensoredDistributions")  # Add the package if needed
 
 ### Q: How do I cite this package?
 
-**A:** Please cite the GitHub repository and mention the version you used.
-Citation information for the associated paper will be added when available.
+**A:** Use the citation metadata in `CITATION.cff` in the repository root, which GitHub shows as a "Cite this repository" button.
+A version-specific DOI is available at [https://doi.org/10.5281/zenodo.18474651](https://doi.org/10.5281/zenodo.18474651).
 
 ### Q: I want to contribute to development
 
