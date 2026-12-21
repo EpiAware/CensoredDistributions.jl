@@ -1,5 +1,4 @@
 @testitem "Test get_dist fallback for base distributions" begin
-    using ConvolvedDistributions: get_dist
     using Distributions
 
     # Test that unwrapped distributions return themselves
@@ -27,7 +26,6 @@
 end
 
 @testitem "Test get_dist with PrimaryCensored distributions" begin
-    using ConvolvedDistributions: get_dist
     using Distributions
 
     # Test extraction of delay distribution
@@ -59,7 +57,6 @@ end
 end
 
 @testitem "Test get_dist with IntervalCensored distributions" begin
-    using ConvolvedDistributions: get_dist
     using Distributions
 
     # Test extraction of underlying continuous distribution
@@ -90,7 +87,6 @@ end
 end
 
 @testitem "Test get_dist with Weighted distributions" begin
-    using ConvolvedDistributions: get_dist
     using ModifiedDistributions: weight, Weighted
     using Distributions
 
@@ -123,7 +119,6 @@ end
 end
 
 @testitem "Test get_dist with Product distributions" begin
-    using ConvolvedDistributions: get_dist
     using ModifiedDistributions: weight, Weighted
     using Distributions
 
@@ -173,7 +168,6 @@ end
 end
 
 @testitem "Test get_dist with Truncated distributions" begin
-    using ConvolvedDistributions: get_dist
     using Distributions
 
     # Test extraction of untruncated distribution from Truncated
@@ -233,7 +227,6 @@ end
 end
 
 @testitem "Test get_dist with Distributions.Censored distributions" begin
-    using ConvolvedDistributions: get_dist
     using ConvolvedDistributions: get_dist_recursive
     using ModifiedDistributions: weight, Weighted
     using Distributions
@@ -306,7 +299,6 @@ end
 end
 
 @testitem "Test get_dist with nested distributions" begin
-    using ConvolvedDistributions: get_dist
     using ModifiedDistributions: weight, Weighted
     using Distributions
 
@@ -368,7 +360,6 @@ end
 end
 
 @testitem "Test get_dist return types and type stability" begin
-    using ConvolvedDistributions: get_dist
     using ModifiedDistributions: weight, Weighted
     using Distributions
 
@@ -409,7 +400,6 @@ end
 end
 
 @testitem "Test get_dist integration with distribution interface" begin
-    using ConvolvedDistributions: get_dist
     using ModifiedDistributions: weight, Weighted
     using Distributions
     using Random
@@ -491,7 +481,6 @@ end
 end
 
 @testitem "Test get_dist with edge cases" begin
-    using ConvolvedDistributions: get_dist
     using ModifiedDistributions: weight, Weighted
     using Distributions
 
@@ -543,7 +532,6 @@ end
 end
 
 @testitem "Test get_dist with double_interval_censored distributions" begin
-    using ConvolvedDistributions: get_dist
     using ConvolvedDistributions: get_dist_recursive
     using ModifiedDistributions: weight, Weighted
     using Distributions
@@ -599,7 +587,6 @@ end
 end
 
 @testitem "Test get_dist preserves distribution properties" begin
-    using ConvolvedDistributions: get_dist
     using ModifiedDistributions: weight, Weighted
     using Distributions
 
@@ -672,7 +659,6 @@ end
 end
 
 @testitem "Test get_dist_recursive with single wrapper distributions" begin
-    using ConvolvedDistributions: get_dist
     using ConvolvedDistributions: get_dist_recursive
     using ModifiedDistributions: weight, Weighted
     using Distributions

@@ -13,8 +13,8 @@ public get_primary_event, solver_method
 public censored_logmass, primary_event_on
 public CensoringIndicator
 
-# The latent event-time wrapper, the function that builds it and its inverse.
-public Latent, latent, marginal
+# The latent event-time wrapper (public but not exported; `latent` builds it).
+public Latent
 
 # `PrimaryConditional` and `PrimaryEvent` are exported from the main module (the
 # latent-form observation distributions). `_SecondaryConditional` and

@@ -110,7 +110,6 @@ end
 end
 
 @testitem "batched latent logpdf matches per-record conditionals" begin
-    using CensoredDistributions: latent
     using Distributions
 
     delay = Gamma(2.0, 1.5)

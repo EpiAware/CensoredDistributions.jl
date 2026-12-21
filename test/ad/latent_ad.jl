@@ -7,7 +7,6 @@
     :ad, :forwarddiff,
 ] begin
     using CensoredDistributions, Distributions
-    using CensoredDistributions: latent
     using ForwardDiff: gradient
 
     # The marginal == latent equivalence holds at the gradient level: the
@@ -37,7 +36,6 @@ end
     :ad, :forwarddiff,
 ] begin
     using CensoredDistributions, Distributions
-    using CensoredDistributions: latent
     using ForwardDiff: gradient
 
     # A record flooring to zero evaluates the delay cdf at its support boundary,
@@ -63,7 +61,6 @@ end
     :ad, :forwarddiff,
 ] begin
     using CensoredDistributions, Distributions
-    using CensoredDistributions: latent
     using ForwardDiff: gradient
 
     # Bare PrimaryConditional CDF / logcdf / ccdf / logccdf route through

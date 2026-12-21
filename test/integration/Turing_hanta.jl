@@ -49,7 +49,6 @@
 # real data behind the equivalence checks once #299 lands.
 
 @testitem "hanta latent: simulate -> recover (no Rt)" tags = [:turing] begin
-    using CensoredDistributions: latent
     using Turing
     using DynamicPPL
     using Distributions

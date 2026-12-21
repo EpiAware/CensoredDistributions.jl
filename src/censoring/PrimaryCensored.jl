@@ -124,8 +124,6 @@ delay, and keeps the delay and primary event readable through
 ```jldoctest
 julia> using CensoredDistributions, Distributions
 
-julia> using ConvolvedDistributions: get_dist
-
 julia> d = primary_censored(Gamma(2.0, 1.5), Uniform(0, 1));
 
 julia> d isa CensoredDistributions.PrimaryCensored

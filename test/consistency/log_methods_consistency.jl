@@ -1,5 +1,4 @@
 @testitem "log methods consistency across CensoredDistributions types" begin
-    using ConvolvedDistributions: get_dist
     using Distributions
 
     # Helper function to safely extract underlying distribution type
@@ -180,7 +179,6 @@
 end
 
 @testitem "Test log methods numerical stability and edge cases" begin
-    using ConvolvedDistributions: get_dist
     using Distributions
 
     # Helper function to safely extract underlying distribution type
@@ -273,7 +271,6 @@ end
 end
 
 @testitem "Test log methods monotonicity properties" begin
-    using ConvolvedDistributions: get_dist
     using Distributions
 
     # Helper function to safely extract underlying distribution type
@@ -364,7 +361,6 @@ end
 end
 
 @testitem "Test log methods with truncated distributions" begin
-    using ConvolvedDistributions: get_dist
     using Distributions
 
     # Helper function to safely extract underlying distribution type
