@@ -86,12 +86,11 @@ const _PRIMARY_CENSORED_SOLVER = GaussLegendre(; n = 8)
 
 # ConvolvedDistributions' default payload, which `AnalyticalSolver()` and
 # `NumericSolver()` carry, is swapped for this package's default. An explicit
-# payload is kept, including a `GaussLegendre(; n = 64)` that has the same type
-# as the default; `is_default_payload` tells them apart.
+# payload is kept, including a `GaussLegendre(; n = 64)`: the default marker is
+# part of the payload type, so dispatch and `is_default_payload` tell them
+# apart at compile time and the solver type is inferred.
 const _ConvolvedDefaultPayload = typeof(AnalyticalSolver().solver)
 
-# Dispatch on the argument type so the solver type is inferred whenever the
-# payload type differs from the default's.
 _resolve_method(::Nothing) = AnalyticalSolver(_PRIMARY_CENSORED_SOLVER)
 _resolve_method(method::AbstractSolverMethod) = method
 function _resolve_method(method::AnalyticalSolver{<:_ConvolvedDefaultPayload})

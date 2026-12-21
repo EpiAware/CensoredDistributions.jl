@@ -43,7 +43,7 @@ Statistics = "1"
 julia = "1.12"
 
 [sources]
-ConvolvedDistributions = {url = "https://github.com/EpiAware/ConvolvedDistributions.jl", rev = "5f984592435a0ca745b35c9d2807ffc84d5101ae"}
+ConvolvedDistributions = {url = "https://github.com/EpiAware/ConvolvedDistributions.jl", rev = "e6461c2f056979d93eb2d00ea830f02d224c4ff8"}
 EpiAwareADTools = {url = "https://github.com/EpiAware/EpiAwareADTools.jl", rev = "674d90f08f16b30087e61aa593857871e905aa86"}
 
 [workspace]
