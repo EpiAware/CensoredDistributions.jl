@@ -10,7 +10,7 @@ const LIGHT_TUTORIALS = [
 ]
 const HEAVY_TUTORIALS = ["fitting-with-turing.jl"]
 const TUTORIAL_STUBS = [
-    "fitting-with-turing.md" => "# Fitting CensoredDistributions.jl modified distributions with Turing.jl",
+    "fitting-with-turing.md" => "# Fitting CensoredDistributions.jl modified distributions with Turing.jl\n\n## Fitting the same model in latent form",
 ]
 const HEAVY_BENCHMARKS = ["ad-comparison.jl"]
 const BENCHMARK_STUBS = [
