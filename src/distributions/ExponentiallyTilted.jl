@@ -93,7 +93,7 @@ true
 ```
 "
 function ExponentiallyTilted(min::Real, max::Real, r::Real)
-    promoted_values = promote(min, max, r)
+    promoted_values = promote(float(min), float(max), float(r))
     return ExponentiallyTilted{typeof(promoted_values[1])}(promoted_values...)
 end
 
@@ -108,217 +108,96 @@ minimum(d::ExponentiallyTilted) = d.min
 maximum(d::ExponentiallyTilted) = d.max
 insupport(d::ExponentiallyTilted, x::Real) = d.min ≤ x ≤ d.max
 
-# Helper function to compute log normalisation constant
-function _log_normalisation_constant(min::Real, max::Real, r::Real)
-    if abs(r) < 1.0e-10
-        # For r ≈ 0, reduces to uniform: log(max - min)
-        return log(max - min)
-    else
-        # For r ≠ 0: log((exp(r*(max-min)) - 1)/r)
-        r_range = r * (max - min)
-        normalisation_constant = expm1(r_range) / r
-        return log(normalisation_constant)
+# The law is written in terms of functions that are smooth at `r = 0` and do
+# not overflow for a large `r`. Each switches to its Taylor series near zero,
+# where the closed form cancels, so the gradient in `r` is right there too.
+
+# log(sinh(a) / a)
+function _log_sinhc(a::Real)
+    if abs(a) < 0.1
+        s = a^2
+        return oftype(
+            s, s * evalpoly(s, (1 / 6, -1 / 180, 1 / 2835, -1 / 37800))
+        )
     end
+    b = abs(a)
+    return b + log1p(-exp(-2b)) - log(2b)
 end
 
-# Probability density function
-@doc "
+# log((exp(z) - 1) / z)
+_log_exprel(z::Real) = z / 2 + _log_sinhc(z / 2)
 
-Compute the probability density function.
-
-See also: [`logpdf`](@ref)
-"
-function pdf(d::ExponentiallyTilted, x::Real)
-    return exp(logpdf(d, x))
+# log(1 + u) / u
+function _log1p_ratio(u::Real)
+    abs(u) < 1.0e-2 || return log1p(u) / u
+    coefs = (1.0, -1 / 2, 1 / 3, -1 / 4, 1 / 5, -1 / 6, 1 / 7, -1 / 8)
+    return oftype(u, evalpoly(u, coefs))
 end
 
-@doc "
+# On [0, 1] with tilt `z`, the mean less 1/2 and the variance.
+function _unit_mean_shift(z::Real)
+    if abs(z) < 0.2
+        s = z^2
+        coefs = (1 / 12, -1 / 720, 1 / 30240, -1 / 1209600)
+        return oftype(z, z * evalpoly(s, coefs))
+    end
+    return coth(z / 2) / 2 - 1 / z
+end
+function _unit_var(z::Real)
+    if abs(z) < 0.2
+        s = z^2
+        coefs = (1 / 12, -1 / 240, 1 / 6048, -1 / 172800, 1 / 5322240)
+        return oftype(s, evalpoly(s, coefs))
+    end
+    # exp(-|z|) / (1 - exp(-|z|))^2 is 1 / (2 sinh(z / 2))^2 without overflow.
+    b = abs(z)
+    return 1 / b^2 - exp(-b) / expm1(-b)^2
+end
 
-Compute the log probability density function.
+pdf(d::ExponentiallyTilted, x::Real) = exp(logpdf(d, x))
 
-See also: [`pdf`](@ref), [`cdf`](@ref)
-"
 function logpdf(d::ExponentiallyTilted, x::Real)
-    if !insupport(d, x)
-        return -Inf
-    end
-    if abs(d.r) < 1.0e-10
-        # For r ≈ 0, uniform distribution: log(1/(max-min))
-        return -log(d.max - d.min)
-    else
-        log_numerator = d.r * (x - d.min)
-        log_denominator = _log_normalisation_constant(d.min, d.max, d.r)
-        return log_numerator - log_denominator
-    end
+    w = d.max - d.min
+    lp = d.r * (x - d.min) - log(w) - _log_exprel(d.r * w)
+    return insupport(d, x) ? lp : oftype(lp, -Inf)
 end
 
-# Cumulative distribution function
-@doc "
+cdf(d::ExponentiallyTilted, x::Real) = exp(logcdf(d, x))
 
-Compute the cumulative distribution function.
-
-See also: [`logcdf`](@ref), [`quantile`](@ref)
-"
-function cdf(d::ExponentiallyTilted, x::Real)
-    if x ≤ d.min
-        return 0.0
-    elseif x ≥ d.max
-        return 1.0
-    end
-
-    if abs(d.r) < 1.0e-10
-        # For r ≈ 0, uniform distribution: (x - min) / (max - min)
-        return (x - d.min) / (d.max - d.min)
-    else
-        # CDF(x) = (exp(r*(x-min)) - 1) / (exp(r*(max-min)) - 1)
-        r_x_rel = d.r * (x - d.min)
-        r_range = d.r * (d.max - d.min)
-
-        numerator = expm1(r_x_rel)
-        denominator = expm1(r_range)
-
-        return numerator / denominator
-    end
-end
-
-# Log cumulative distribution function
-@doc "
-
-Compute the log cumulative distribution function.
-
-See also: [`cdf`](@ref)
-"
 function logcdf(d::ExponentiallyTilted, x::Real)
-    if x ≤ d.min
-        return -Inf
-    elseif x ≥ d.max
-        return 0.0
-    end
-    if abs(d.r) < 1.0e-10
-        # For r ≈ 0, uniform distribution: log((x - min) / (max - min))
-        return log((x - d.min) / (d.max - d.min))
-    else
-        return log(cdf(d, x))
-    end
+    w = d.max - d.min
+    T = float(promote_type(typeof(x), typeof(w)))
+    x <= d.min && return T(-Inf)
+    x >= d.max && return zero(T)
+    y = x - d.min
+    return min(log(y / w) + _log_exprel(d.r * y) - _log_exprel(d.r * w), 0)
 end
 
-# Quantile function (inverse CDF)
-@doc "
-
-Compute the quantile function (inverse CDF) using analytical formula.
-
-See also: [`cdf`](@ref)
-"
 function quantile(d::ExponentiallyTilted, p::Real)
-    if p < 0.0 || p > 1.0
-        throw(ArgumentError("p must be in [0, 1]"))
-    end
-
-    if p == 0.0
-        return d.min
-    elseif p == 1.0
-        return d.max
-    end
-
-    if abs(d.r) < 1.0e-10
-        # For r ≈ 0, uniform distribution: min + p * (max - min)
-        return d.min + p * (d.max - d.min)
-    else
-        # Quantile formulation for r ≠ 0
-        # p = (exp(r*(x-min)) - 1) / (exp(r*(max-min)) - 1)
-        # Solve for x: exp(r*(x-min)) = 1 + p * (exp(r*(max-min)) - 1)
-
-        r_range = d.r * (d.max - d.min)
-        exp_r_range_minus_1 = expm1(r_range)
-        inner_term = 1.0 + p * exp_r_range_minus_1
-
-        return d.min + log(inner_term) / d.r
-    end
+    0 <= p <= 1 || throw(ArgumentError("p must be in [0, 1]"))
+    p == 1 && return d.max
+    w = d.max - d.min
+    z = d.r * w
+    # `exp(z)` overflows for a large `z`, so factor it out.
+    z > 30 && return d.max + log(p + (1 - p) * exp(-z)) / d.r
+    y = w * p * exp(_log_exprel(z)) * _log1p_ratio(p * expm1(z))
+    return clamp(d.min + y, d.min, d.max)
 end
 
-# Random number generation
-@doc "
-
-Generate a random sample using inverse transform sampling.
-
-See also: [`quantile`](@ref)
-"
-function Base.rand(rng::AbstractRNG, d::ExponentiallyTilted)
-    # Use inverse transform sampling
-    u = rand(rng)
-    return quantile(d, u)
+function Base.rand(rng::AbstractRNG, d::ExponentiallyTilted{T}) where {T}
+    return quantile(d, T <: AbstractFloat ? rand(rng, T) : rand(rng))
 end
 
-# Mean calculation
-@doc "
-
-Compute the mean of the distribution.
-
-See also: [`var`](@ref), [`std`](@ref)
-"
 function mean(d::ExponentiallyTilted)
-    if abs(d.r) < 1.0e-10
-        # For r ≈ 0, uniform distribution: (min + max) / 2
-        return (d.min + d.max) / 2
-    else
-        r_range = d.r * (d.max - d.min)
-        exp_r_range = exp(r_range)
-        return d.min + (d.max - d.min) *
-            (exp_r_range / (exp_r_range - 1) - 1 / r_range)
-    end
+    w = d.max - d.min
+    return (d.min + d.max) / 2 + w * _unit_mean_shift(d.r * w)
 end
 
-# Variance calculation
-@doc "
-
-Compute the variance of the distribution.
-
-See also: [`mean`](@ref), [`std`](@ref)
-"
 function var(d::ExponentiallyTilted)
-    if abs(d.r) < 1.0e-10
-        # For r ≈ 0, uniform distribution: (max - min)² / 12
-        range = d.max - d.min
-        return range^2 / 12
-    else
-        r_range = d.r * (d.max - d.min)
-        exp_r_range = exp(r_range)
-        range = d.max - d.min
-
-        mean_y = range * exp_r_range / (exp_r_range - 1) - 1 / d.r
-
-        second_moment_y = (
-            range^2 * exp_r_range - 2 * range * exp_r_range / d.r +
-                2 * exp_r_range / d.r^2 - 2 / d.r^2
-        ) /
-            (exp_r_range - 1)
-
-        second_moment = d.min^2 + 2 * d.min * mean_y + second_moment_y
-
-        # Compute variance = E[X²] - (E[X])²
-        mean_val = mean(d)
-        return second_moment - mean_val^2
-    end
+    w = d.max - d.min
+    return w^2 * _unit_var(d.r * w)
 end
 
-# Standard deviation calculation
-@doc "
+std(d::ExponentiallyTilted) = sqrt(var(d))
 
-Compute the standard deviation of the distribution.
-
-See also: [`mean`](@ref), [`var`](@ref)
-"
-function std(d::ExponentiallyTilted)
-    return sqrt(var(d))
-end
-
-# Median calculation
-@doc "
-
-Compute the median of the distribution.
-
-See also: [`quantile`](@ref), [`mean`](@ref)
-"
-function median(d::ExponentiallyTilted)
-    return quantile(d, 0.5)
-end
+median(d::ExponentiallyTilted) = quantile(d, 0.5)

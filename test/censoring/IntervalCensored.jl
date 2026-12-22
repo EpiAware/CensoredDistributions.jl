@@ -995,3 +995,31 @@ end
         @test isequal(cdf(d, xs), [cdf(d, x) for x in xs])
     end
 end
+
+@testitem "Censoring refuses a law with point masses it cannot place" begin
+    using Distributions
+
+    # Differencing the CDF would count a mass on an interval's end in the
+    # wrong interval, and quadrature would miss one altogether.
+    for d in (Poisson(3.0), Dirac(4.5), interval_censored(Gamma(2.0, 1.5), 1))
+        @test_throws ArgumentError interval_censored(d, 1.0)
+        @test_throws ArgumentError interval_censored(d, [0.0, 2.0, 5.0])
+    end
+    for d in (Dirac(4.5), Poisson(3.0) + 0.5)
+        @test_throws ArgumentError primary_censored(d, Uniform(0, 1))
+    end
+    # A count law has an exact route.
+    pc = primary_censored(Poisson(3.0), Uniform(0, 1))
+    ref = sum(cdf(Poisson(3.0), 4.7 - u) for u in 0.0005:0.001:1) / 1000
+    @test cdf(pc, 4.7) ≈ ref atol = 1.0e-3
+end
+
+@testitem "Integer interval boundaries score in batches" begin
+    using Distributions
+
+    d = interval_censored(Normal(3, 2), [0, 2, 5])
+    x = [0, 2, 3, 5, 7]
+    @test pdf(d, x) ≈ pdf.(d, x)
+    @test logpdf(d, x) ≈ logpdf.(d, x)
+    @test sum(pdf(d, [0, 2, 5])) ≈ 1
+end

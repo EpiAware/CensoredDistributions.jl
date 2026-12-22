@@ -208,9 +208,6 @@ function PrimaryConditional(d::Distribution, ps::AbstractVector{<:Real})
     return _SharedPrimaryConditional(d, ps)
 end
 
-_shared_target(d::Latent) = d.dist
-_shared_target(d) = d
-
 Base.length(d::_SharedPrimaryConditional) = length(d.ps)
 Base.eltype(::Type{<:_SharedPrimaryConditional}) = Float64
 
@@ -229,7 +226,7 @@ function logpdf(d::_SharedPrimaryConditional, ys::AbstractVector)
                 "$(length(d.ps))"
         )
     )
-    return _latent_batched_logpdf(_shared_target(d.dist), ys, d.ps)
+    return _latent_batched_logpdf(d.dist, ys, d.ps)
 end
 
 function Base.rand(rng::AbstractRNG, d::_SharedPrimaryConditional)

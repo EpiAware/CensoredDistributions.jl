@@ -7,12 +7,6 @@
     @test_throws ArgumentError interval_censored([1.0, 2.0], 1)
 end
 
-@testitem "Test constructor" begin
-    using Distributions
-    use_dist = primary_censored(LogNormal(3.5, 1.5), Uniform(1, 2))
-    @test typeof(use_dist) <: CensoredDistributions.PrimaryCensored
-end
-
 @testitem "Default constructor (analytical solver)" begin
     using ConvolvedDistributions: AnalyticalSolver, GaussLegendre
     using Distributions

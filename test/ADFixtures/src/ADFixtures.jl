@@ -20,7 +20,7 @@ __precompile__(false)
 using CensoredDistributions
 using ModifiedDistributions: weight, thin, affine, modify, gate
 using Distributions: Distributions, Gamma, LogNormal, Weibull, Uniform, Normal,
-    truncated, pdf, logpdf, logccdf, cdf
+    truncated, pdf, logpdf, logccdf, cdf, logcdf
 using ADTypes: ADTypes, AutoForwardDiff, AutoReverseDiff, AutoMooncake,
     AutoMooncakeForward, AutoEnzyme
 using DifferentiationInterface: DifferentiationInterface, Constant
@@ -365,6 +365,17 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             obs
         ),
         [2.0, 1.5, 0.5], (Constant(obs),)
+    )
+
+    # The tilted law itself at zero tilt, where its closed forms cancel.
+    _push!(
+        "ExponentiallyTilted logpdf and logcdf at zero tilt",
+        (θ, xs) -> sum(
+            x -> logpdf(ExponentiallyTilted(0.0, 1.0, θ[1]), x) +
+                logcdf(ExponentiallyTilted(0.0, 1.0, θ[1]), x),
+            xs
+        ),
+        [0.0], (Constant([0.2, 0.5, 0.9]),)
     )
 
     # Far upper tail of a tilted primary (#987): interval masses there

@@ -95,8 +95,8 @@ end
     @test all(y -> isfinite(logpdf(pc_width, y)), draws)
 
     b = [0.0, 1.0, 2.5, 4.0, 7.0, 10.0]
-    d_bounds = truncated(
-        interval_censored(primary_censored(delay, pe), b); upper = 8.0
+    d_bounds = interval_censored(
+        truncated(primary_censored(delay, pe); upper = 8.0), b
     )
     pc_bounds = PrimaryConditional(d_bounds, p)
     draws_b = [rand(rng, pc_bounds) for _ in 1:200]

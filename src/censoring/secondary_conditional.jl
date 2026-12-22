@@ -23,6 +23,13 @@ function _unwrap_primary_censored(d::IntervalCensored)
 end
 function _unwrap_primary_censored(d::Truncated)
     inner = _unwrap_primary_censored(d.untruncated)
+    # Truncating the recorded interval start is not truncating the total time.
+    isnothing(inner.interval) || throw(
+        ArgumentError(
+            "the latent form needs truncation inside interval censoring, as " *
+                "double_interval_censored builds it"
+        )
+    )
     lo,
         hi = promote(
         max(_bound_or(d.lower, -Inf), inner.lower),
@@ -156,7 +163,7 @@ function _insupport(interval, d::_SecondaryConditional, y::Real)
     return hi > c_lo && lo < c_hi
 end
 function _insupport(::Nothing, d::_SecondaryConditional, y::Real)
-    return d.lower <= y <= d.upper && insupport(d.delay, y - d.p)
+    return d.lower <= y <= d.upper && _insupport(d.delay, y - d.p)
 end
 
 function logpdf(d::_SecondaryConditional, y::Real)
@@ -217,16 +224,16 @@ end
 # typing the constant boundary with `partype(delay)` avoids `Float64`/`Dual`
 # type splits and `cdf_ad_safe` keeps `Gamma` shape derivatives differentiable.
 @inline function _delay_cdf(delay, x)
-    T = promote_type(typeof(float(x)), Distributions.partype(delay))
+    T = promote_type(typeof(float(x)), _partype(delay))
     x <= minimum(delay) && return zero(T)
     x >= maximum(delay) && return one(T)
-    return cdf_ad_safe(delay, x)
+    return _cdf_ad_safe(delay, x)
 end
 
 # Continuous secondary (truncated but not interval-censored): the shifted delay
 # density inside the truncation window, scaled by Z.
 function _secondary_logpdf(::Nothing, d::_SecondaryConditional, y::Real)
-    (d.lower <= y <= d.upper && insupport(d.delay, y - d.p)) ||
+    (d.lower <= y <= d.upper && _insupport(d.delay, y - d.p)) ||
         return oftype(float(y) - float(d.p), -Inf)
     lp = logpdf(d.delay, y - d.p)
     return lp - _logZ_or_zero(d.logZ, lp)
@@ -284,7 +291,13 @@ function _latent_batched_logpdf(
         d::PrimaryCensored, ys::AbstractVector,
         ps::AbstractVector
     )
-    return sum(logpdf.(d.dist, ys .- ps))
+    return sum(logpdf.(Ref(d.dist), ys .- ps))
+end
+
+function _latent_batched_logpdf(
+        d::Latent, ys::AbstractVector, ps::AbstractVector
+    )
+    return _latent_batched_logpdf(d.dist, ys, ps)
 end
 
 # Interval-censored pipeline: the interval-censored, truncated secondary mass
