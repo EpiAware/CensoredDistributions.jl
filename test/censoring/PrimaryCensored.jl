@@ -189,9 +189,9 @@ end
 
             @testset "Extreme value handling" begin
                 # Test extreme input values
-                @test logpdf(d, 0.0) ≠ NaN  # Should handle zero
-                @test logpdf(d, 1.0e-10) ≠ NaN  # Very small positive value
-                @test logpdf(d, 1.0e10) ≠ NaN  # Very large value
+                @test !isnan(logpdf(d, 0.0))  # Should handle zero
+                @test !isnan(logpdf(d, 1.0e-10))  # Very small positive value
+                @test !isnan(logpdf(d, 1.0e10))  # Very large value
             end
 
             @testset "In-support values" begin
@@ -200,7 +200,7 @@ end
                 for x in test_values
                     if insupport(d, x)
                         logpdf_val = logpdf(d, x)
-                        @test logpdf_val ≠ NaN
+                        @test !isnan(logpdf_val)
                         # Either finite or -Inf
                         @test logpdf_val > -Inf || logpdf_val == -Inf
                     end
@@ -216,14 +216,14 @@ end
                     # Just outside minimum
                     @test logpdf(d, min_val - 1.0e-10) == -Inf
                     logpdf_min = logpdf(d, min_val)
-                    @test logpdf_min ≠ NaN  # At minimum should be well-defined
+                    @test !isnan(logpdf_min)  # At minimum should be well-defined
                 end
 
                 if isfinite(max_val)
                     # Just outside maximum
                     @test logpdf(d, max_val + 1.0e-10) == -Inf
                     logpdf_max = logpdf(d, max_val)
-                    @test logpdf_max ≠ NaN  # At maximum should be well-defined
+                    @test !isnan(logpdf_max)  # At maximum should be well-defined
                 end
             end
         end
@@ -243,7 +243,7 @@ end
 
     for x in extreme_values
         logpdf_val = logpdf(d, x)
-        @test logpdf_val ≠ NaN  # Should not return NaN
+        @test !isnan(logpdf_val)  # Should not return NaN
         if !insupport(d, x)
             @test logpdf_val == -Inf  # Out of support should return -Inf
         end
@@ -254,7 +254,7 @@ end
     tiny_val = nextfloat(minimum(d))  # Just above minimum
     if isfinite(tiny_val)
         logpdf_val = logpdf(d, tiny_val)
-        @test logpdf_val ≠ NaN  # Should handle edge case gracefully
+        @test !isnan(logpdf_val)  # Should handle edge case gracefully
     end
 end
 
@@ -306,13 +306,13 @@ end
     test_values = [1.5, 3.0, 5.0, 8.0]
     for x in test_values
         logpdf_val = logpdf(d_trunc, x)
-        @test logpdf_val ≠ NaN
+        @test !isnan(logpdf_val)
         @test isfinite(logpdf_val) || logpdf_val == -Inf
     end
 
     # Test boundary values
-    @test logpdf(d_trunc, 1.0) ≠ NaN  # At lower bound
-    @test logpdf(d_trunc, 10.0) ≠ NaN  # At upper bound
+    @test !isnan(logpdf(d_trunc, 1.0))  # At lower bound
+    @test !isnan(logpdf(d_trunc, 10.0))  # At upper bound
 end
 
 @testitem "ExponentiallyTilted basic integration test" begin

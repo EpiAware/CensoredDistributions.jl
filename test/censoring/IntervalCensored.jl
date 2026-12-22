@@ -316,8 +316,8 @@ end
     # Test out-of-support values for underlying distribution
     # For Normal distribution, all real values are technically in support
     # but we can test extreme values
-    @test logpdf(ic, -1.0e10) ≠ NaN  # Very large negative value
-    @test logpdf(ic, 1.0e10) ≠ NaN   # Very large positive value
+    @test !isnan(logpdf(ic, -1.0e10))  # Very large negative value
+    @test !isnan(logpdf(ic, 1.0e10))   # Very large positive value
     @test isfinite(logpdf(ic, -1.0e10)) || logpdf(ic, -1.0e10) == -Inf
     @test isfinite(logpdf(ic, 1.0e10)) || logpdf(ic, 1.0e10) == -Inf
 
@@ -357,7 +357,7 @@ end
     test_vals = [0.0, 1.0e-11, 5.0, -3.0]
     for x in test_vals
         logpdf_val = logpdf(ic_tiny, x)
-        @test logpdf_val ≠ NaN
+        @test !isnan(logpdf_val)
         @test isfinite(logpdf_val) || logpdf_val == -Inf
         @test logpdf_val <= 0.0  # Log probability should be ≤ 0
     end
@@ -368,7 +368,7 @@ end
 
     for x in test_vals
         logpdf_val = logpdf(ic_huge, x)
-        @test logpdf_val ≠ NaN
+        @test !isnan(logpdf_val)
         @test isfinite(logpdf_val) || logpdf_val == -Inf
         @test logpdf_val <= 0.0
     end
@@ -382,7 +382,7 @@ end
     nearby_vals = [centre - 1.0, centre, centre + 1.0]
     for x in nearby_vals
         logpdf_val = logpdf(ic_extreme, x)
-        @test logpdf_val ≠ NaN
+        @test !isnan(logpdf_val)
         @test isfinite(logpdf_val) || logpdf_val == -Inf
     end
 end
@@ -488,7 +488,7 @@ end
 
             for x in test_range
                 logpdf_val = logpdf(ic, x)
-                @test logpdf_val ≠ NaN
+                @test !isnan(logpdf_val)
                 @test isfinite(logpdf_val) || logpdf_val == -Inf
                 @test logpdf_val <= 0.0
 
@@ -531,7 +531,7 @@ end
     boundary_vals = [-3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0]
     for x in boundary_vals
         logpdf_val = logpdf(ic_reg, x)
-        @test logpdf_val ≠ NaN
+        @test !isnan(logpdf_val)
         @test isfinite(logpdf_val) || logpdf_val == -Inf
     end
 end

@@ -179,15 +179,15 @@ end
     @test logpdf(d, -100.0) == -Inf  # Large negative value
 
     # Test extreme input values
-    @test logpdf(d, 1.0e-15) ≠ NaN  # Very small positive value
-    @test logpdf(d, 1.0e15) ≠ NaN   # Very large value
+    @test !isnan(logpdf(d, 1.0e-15))  # Very small positive value
+    @test !isnan(logpdf(d, 1.0e15))   # Very large value
 
     # Test values in support
     test_values = [0.1, 0.5, 1.0, 2.0, 5.0]
     for x in test_values
         if insupport(d, x)
             logpdf_val = logpdf(d, x)
-            @test logpdf_val ≠ NaN
+            @test !isnan(logpdf_val)
             @test isfinite(logpdf_val) || logpdf_val == -Inf
             @test logpdf_val <= 0.0
         end
@@ -223,21 +223,21 @@ end
     for x in test_values
         if insupport(d, x)
             logpdf_val = logpdf(d, x)
-            @test logpdf_val ≠ NaN
+            @test !isnan(logpdf_val)
             @test isfinite(logpdf_val) || logpdf_val == -Inf
             @test logpdf_val <= 0.0
         end
     end
 
     # Test boundary values
-    @test logpdf(d, upper_bound) ≠ NaN  # At upper bound
+    @test !isnan(logpdf(d, upper_bound))  # At upper bound
     min_val = minimum(d)
     if isfinite(min_val)
-        @test logpdf(d, min_val) ≠ NaN  # At lower bound
+        @test !isnan(logpdf(d, min_val))  # At lower bound
     end
 
     # Test extreme values
-    @test logpdf(d, 1.0e-10) ≠ NaN  # Very small positive
+    @test !isnan(logpdf(d, 1.0e-10))  # Very small positive
     @test logpdf(d, 100.0) == -Inf  # Well above truncation
 end
 
@@ -270,14 +270,14 @@ end
     boundary_vals = [0.0, 0.5, 1.0, 1.5, 2.0, 2.5]
     for x in boundary_vals
         logpdf_val = logpdf(d, x)
-        @test logpdf_val ≠ NaN
+        @test !isnan(logpdf_val)
         @test isfinite(logpdf_val) || logpdf_val == -Inf
         @test logpdf_val <= 0.0
     end
 
     # Test extreme values
-    @test logpdf(d, 1.0e10) ≠ NaN   # Very large value
-    @test logpdf(d, 1.0e-15) ≠ NaN  # Very small positive value
+    @test !isnan(logpdf(d, 1.0e10))   # Very large value
+    @test !isnan(logpdf(d, 1.0e-15))  # Very small positive value
 end
 
 @testitem "Test DoubleIntervalCensored logpdf edge cases - full pipeline" begin
@@ -311,8 +311,8 @@ end
     @test logpdf(d, 5.9) == logpdf(d, 5.75)   # Should discretize to 5.75
 
     # Test boundary values
-    @test logpdf(d, lower_bound) ≠ NaN   # At lower bound
-    @test logpdf(d, upper_bound) ≠ NaN   # At upper bound
+    @test !isnan(logpdf(d, lower_bound))   # At lower bound
+    @test !isnan(logpdf(d, upper_bound))   # At upper bound
 
     # Test regular interval boundaries within bounds
     interval_boundaries = [
@@ -321,7 +321,7 @@ end
     for x in interval_boundaries
         if lower_bound <= x <= upper_bound
             logpdf_val = logpdf(d, x)
-            @test logpdf_val ≠ NaN
+            @test !isnan(logpdf_val)
             @test isfinite(logpdf_val) || logpdf_val == -Inf
             @test logpdf_val <= 0.0
         end
@@ -435,7 +435,7 @@ end
                 # nearest grid point) For interval = 1e-6, the discretization
                 # effect should be minimal
                 if insupport(d3, x)
-                    @test logpdf3 ≠ NaN
+                    @test !isnan(logpdf3)
                 end
             end
 
@@ -463,7 +463,7 @@ end
     problematic_vals = [0.0, 1.0e-15, -1.0e-15, 1.0e-12, -1.0e-12]
     for x in problematic_vals
         logpdf_val = logpdf(d, x)
-        @test logpdf_val ≠ NaN  # Should never be NaN
+        @test !isnan(logpdf_val)  # Should never be NaN
         @test isfinite(logpdf_val) || logpdf_val == -Inf
     end
 
@@ -480,7 +480,7 @@ end
     mixed_vals = [0.0, 1.0e3, 1.0e6, 1.0e9]
     for x in mixed_vals
         logpdf_val = logpdf(d_mismatch, x)
-        @test logpdf_val ≠ NaN
+        @test !isnan(logpdf_val)
         @test isfinite(logpdf_val) || logpdf_val == -Inf
     end
 end
