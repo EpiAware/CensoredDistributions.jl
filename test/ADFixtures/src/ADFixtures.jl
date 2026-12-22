@@ -289,6 +289,29 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         ),
         [2.0, 1.5], (Constant(obs),)
     )
+    # Every parameter of the delay and of the primary event window.
+    _push!(
+        "PrimaryCensored LogNormal+Uniform every parameter",
+        (θ, obs) -> sum(
+            x -> logpdf(
+                primary_censored(LogNormal(θ[1], θ[2]), Uniform(θ[3], θ[4])), x
+            ),
+            obs
+        ),
+        [1.5, 0.75, 0.1, 1.3], (Constant(obs),)
+    )
+    _push!(
+        "DoubleIntervalCensored Gamma+Uniform every parameter",
+        (θ, obs) -> sum(
+            logpdf(
+                double_interval_censored(
+                    Gamma(θ[1], θ[2]), Uniform(θ[3], θ[4]);
+                    upper = 30, interval = 1
+                ), obs
+            )
+        ),
+        [2.0, 1.5, 0.1, 1.3], (Constant([2.0, 5.0, 9.0, 15.0]),)
+    )
 
     # ExponentiallyTilted primary event, with the scalar `r` parameter of
     # the prior included in θ (as θ[3]). Exercises gradient flow through

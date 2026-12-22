@@ -593,7 +593,7 @@ const _UniformWindowDelay = Union{
 }
 
 const _UniformWindowPrimaryCensored = PrimaryCensored{
-    <:_UniformWindowDelay, <:Uniform, <:Convolved{<:Any, <:AnalyticalSolver},
+    <:_UniformWindowDelay, <:Uniform, <:AnalyticalSolver,
 }
 
 @doc """
@@ -615,14 +615,14 @@ function _batched_cdf(dist, xs::AbstractVector)
 end
 
 function _batched_cdf(dist::_UniformWindowPrimaryCensored, xs::AbstractVector)
-    return cdf(dist.convolved, xs)
+    return cdf(_convolved(dist), xs)
 end
 
 @doc """
     _batched_ccdf(dist, xs)
 
 The survival function of `dist` at each of the sorted, non-empty boundaries
-`xs`, equal to `_ccdf_ad_safe(dist, x)` at each point. A Gamma uniform-window
+`xs`, equal to `_ccdf_ad_safe(dist, x)` at each point. A uniform-window
 primary-censored law shares work between adjacent windows.
 """
 function _batched_ccdf(dist, xs::AbstractVector)

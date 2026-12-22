@@ -115,8 +115,8 @@ end
 Represents the distribution of observed delays when the primary event time is
 subject to censoring.
 
-A thin wrapper over `ConvolvedDistributions.Convolved((primary_event, dist))`,
-held in the `convolved` field, to which every evaluation delegates.
+Every evaluation delegates to
+`ConvolvedDistributions.Convolved((primary_event, dist), method)`.
 Keeping a dedicated type lets other packages dispatch on a primary-censored
 delay, and keeps the delay and primary event readable through
 [`get_dist`](@ref) and [`get_primary_event`](@ref).
@@ -143,26 +143,28 @@ julia> round(cdf(d, 3.0); digits = 4)
 # See also
 - [`primary_censored`](@ref): Constructor function
 """
-struct PrimaryCensored{D1, D2, C <: Convolved} <:
+struct PrimaryCensored{D1, D2, M <: AbstractSolverMethod} <:
     AbstractPrimaryCensored
     "The delay distribution from primary event to observation."
     dist::D1
     "The primary event time distribution."
     primary_event::D2
-    "The wrapped `ConvolvedDistributions.Convolved((primary_event, dist))`."
-    convolved::C
+    "The ConvolvedDistributions solver method used for evaluation."
+    method::M
 
     function PrimaryCensored(
             dist::D1, primary_event::D2,
-            method::AbstractSolverMethod = AnalyticalSolver()
-        ) where {D1, D2}
+            method::M = AnalyticalSolver()
+        ) where {D1, D2, M <: AbstractSolverMethod}
         _check_dist(dist, "dist")
         _check_dist(primary_event, "primary_event")
         # `convolved` refuses a law with point masses it would integrate past.
-        c = convolved((primary_event, dist); method = method)
-        return new{D1, D2, typeof(c)}(dist, primary_event, c)
+        convolved((primary_event, dist); method = method)
+        return new{D1, D2, M}(dist, primary_event, method)
     end
 end
+
+_convolved(d::PrimaryCensored) = Convolved((d.primary_event, d.dist), d.method)
 
 params(d::PrimaryCensored) = (_params(d.dist)..., _params(d.primary_event)...)
 
@@ -185,7 +187,7 @@ julia> CensoredDistributions.solver_method(d) isa AnalyticalSolver
 true
 ```
 """
-solver_method(d::PrimaryCensored) = d.convolved.method
+solver_method(d::PrimaryCensored) = d.method
 
 # Duck-typed components may not define `eltype`; `_dist_eltype` reads that as
 # Float64 rather than `Any`.
@@ -197,15 +199,15 @@ end
 Distributions.partype(d::PrimaryCensored) =
     promote_type(_struct_partype(typeof(d.dist)), _partype(d.primary_event))
 
-# Support, moments and evaluation delegate to the wrapped convolution.
-minimum(d::PrimaryCensored) = minimum(d.convolved)
-maximum(d::PrimaryCensored) = maximum(d.convolved)
-insupport(d::PrimaryCensored, x::Real) = insupport(d.convolved, x)
-mean(d::PrimaryCensored) = mean(d.convolved)
-var(d::PrimaryCensored) = var(d.convolved)
+# Support, moments and evaluation delegate to the convolution.
+minimum(d::PrimaryCensored) = minimum(_convolved(d))
+maximum(d::PrimaryCensored) = maximum(_convolved(d))
+insupport(d::PrimaryCensored, x::Real) = insupport(_convolved(d), x)
+mean(d::PrimaryCensored) = mean(_convolved(d))
+var(d::PrimaryCensored) = var(_convolved(d))
 
 for f in (:cdf, :logcdf, :ccdf, :logccdf, :pdf, :logpdf)
-    @eval $f(d::PrimaryCensored, x::Real) = $f(d.convolved, x)
+    @eval $f(d::PrimaryCensored, x::Real) = $f(_convolved(d), x)
 end
 
 # Invert the delegated cdf with the shared solve, seeded at the delay
@@ -217,7 +219,7 @@ function quantile(d::PrimaryCensored, p::Real)
     return quantile_by_optimisation(d, p, [guess])
 end
 
-Base.rand(rng::AbstractRNG, d::PrimaryCensored) = rand(rng, d.convolved)
+Base.rand(rng::AbstractRNG, d::PrimaryCensored) = rand(rng, _convolved(d))
 
 # Distributions takes the mass above a lower bound as one minus the CDF there,
 # which rounds to zero for a bound far in the upper tail. Above the median take
@@ -310,7 +312,7 @@ end
 # The total mass is the delay's (the primary event is a proper law): one, or
 # the occurrence probability of a defective delay.
 function ConvolvedDistributions.occurrence_probability(d::PrimaryCensored)
-    return ConvolvedDistributions.occurrence_probability(d.convolved)
+    return ConvolvedDistributions.occurrence_probability(_convolved(d))
 end
 
 sampler(d::PrimaryCensored) = d
