@@ -3,9 +3,7 @@
 Latent-variable wrapper turning a primary-censored delay into its latent
 representation, sampling the primary event time rather than integrating it out.
 
-A latent primary-censored delay is multivariate over the event times
-`[primary, observed]`: the primary event time is a sampled latent variable
-rather than integrated out. `rand` produces `[primary, observed]` and
+`rand` produces `[primary, observed]` and
 `logpdf([primary, observed])` is the primary prior plus the conditional of the
 observed time given the primary.
 
@@ -137,30 +135,17 @@ function _rand_latent(rng::AbstractRNG, meta)
     return (primary = p, observed = _floor_observed(meta.interval, total))
 end
 
-# Batch the count form into `n` independent labelled records, hoisting wrapper
-# unwrapping once outside the draw loop. A `Latent` is multivariate but
-# `rand(rng, d)` returns a labelled `NamedTuple`, not a numeric vector that can
-# fill a matrix column, so the generic `rand(::Multivariate, ::Int)` matrix
-# fallback recurses (StackOverflow). This terminating method returns one full
-# record per draw, matching the record-aware `rand(d, rows)` batch shape. The
-# `n::Integer` count form is disambiguated from `rand(d, rows::AbstractVector)`.
+# A draw is a labelled `NamedTuple`, which cannot fill a column of the matrix
+# Distributions builds for a multivariate law, so `n` draws are a vector.
 function Base.rand(rng::AbstractRNG, d::Latent, n::Integer)
     meta = _unwrap_primary_censored(d.dist)
     return [_rand_latent(rng, meta) for _ in 1:n]
 end
-
-# Disambiguate against Distributions' `rand(::Sampleable{Multivariate,
-# Continuous}, ::Int)`: `Latent` is more specific in the distribution argument
-# but `Int` ties on the count, so spell out the `Int` method explicitly.
-function Base.rand(rng::AbstractRNG, d::Latent, n::Int)
-    return invoke(
-        rand, Tuple{AbstractRNG, Latent, Integer}, rng, d, n
-    )
-end
-
 Base.rand(d::Latent, n::Integer) = rand(default_rng(), d, n)
-
-# Disambiguate the no-rng count form against `rand(::Sampleable, ::Int...)`.
+# The `Int` methods settle the ambiguity with Distributions' own.
+function Base.rand(rng::AbstractRNG, d::Latent, n::Int)
+    return invoke(rand, Tuple{AbstractRNG, Latent, Integer}, rng, d, n)
+end
 Base.rand(d::Latent, n::Int) = rand(default_rng(), d, n)
 
 @doc "
@@ -221,10 +206,9 @@ function insupport(d::Latent, x::NamedTuple)
         insupport(PrimaryConditional(d, x.primary), x.observed)
 end
 
-# The joint `[primary, observed]` moments (and any untruncated observed
-# marginal) have no closed form in general, so estimate numeric components from
-# a fixed-seed Monte Carlo sample of `d` itself (keeping `mean`/`var`/`std`
-# deterministic and consistent with truncation selection on `primary`).
+# With an interval or a truncation the joint moments have no closed form, so
+# they come from a Monte Carlo sample of `d`. The fixed seed keeps `mean`,
+# `var` and `std` deterministic.
 const _MOMENT_MC_SEED = 20260706
 const _MOMENT_MC_SAMPLES = 100_000
 function _has_joint_selection(meta)

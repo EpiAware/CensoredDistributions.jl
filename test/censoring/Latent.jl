@@ -610,15 +610,13 @@ end
 
 @testitem "secondary conditional rand throws when bounds exclude delay" begin
     using Distributions, Random
-    using CensoredDistributions: _SecondaryConditional
 
-    # Truncation bounds that can never admit `p + delay` exhaust the bounded
-    # resample and raise rather than looping forever.
-    sc = _SecondaryConditional(
-        Uniform(0.0, 1.0e-9), Uniform(0, 1),
-        100.0, 101.0, 1.0, 0.0
+    # No delay reaches the bounds from a primary at zero, so the bounded
+    # resample raises rather than looping forever.
+    d = double_interval_censored(
+        Uniform(0.0, 0.1), Uniform(0, 1); lower = 0.5, interval = 0.5
     )
-    @test_throws ErrorException rand(Random.default_rng(), sc)
+    @test_throws ErrorException rand(Xoshiro(1), PrimaryConditional(d, 0.0))
 end
 
 @testitem "PrimaryEvent is the product of the per-record primary priors" begin
@@ -895,10 +893,9 @@ end
     )
 end
 
-@testitem "latent keeps wrapped delays, negative support, solver method" begin
-    using ConvolvedDistributions: NumericSolver, GaussLegendre
+@testitem "latent keeps wrapped delays, support and nested bounds" begin
     using Distributions
-    using CensoredDistributions: PrimaryConditional, get_dist, _conditional
+    using CensoredDistributions: PrimaryConditional, get_dist
 
     # 1. Wrapped delay inside PrimaryCensored must NOT be stripped.
     wrapped = truncated(Normal(4.0, 1.5); lower = 0.0)
@@ -944,16 +941,7 @@ end
     int_u = sum((vals_u[1:(end - 1)] .+ vals_u[2:end]) ./ 2) * step(ps)
     @test isapprox(int_u, pdf(marginal(neg_untrunc), -1.0); atol = 1.0e-8)
 
-    # 3. Solver method is preserved through `_SecondaryConditional` and nested
-    #    Truncated merges.
-    num_method = NumericSolver(GaussLegendre(; n = 2))
-    dic_num = double_interval_censored(
-        LogNormal(1.5, 0.75), Uniform(0, 1); upper = 10.0, interval = 1.0,
-        method = num_method
-    )
-    sc_num = _conditional(dic_num, 0.3)
-    @test sc_num.method === num_method
-
+    # 3. Nested truncations merge to the tighter bounds.
     tr2 = truncated(
         truncated(
             primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1)); lower = 2.0
@@ -1067,4 +1055,18 @@ end
     @test_throws ArgumentError latent(d)
     @test_throws ArgumentError PrimaryConditional(d, 0.5)
     @test get_primary_event(d) == Uniform(0, 1)
+end
+
+@testitem "Conditional survival of a count delay truncated from below" begin
+    using Distributions
+
+    law = Poisson(3.0)
+    delay = truncated(law; lower = 1)
+    d = PrimaryConditional(primary_censored(delay, Uniform(0, 1)), 0.25)
+    for k in 0:4
+        exact = min(ccdf(law, k) / ccdf(law, 0), 1)
+        @test ccdf(d, k + 0.25) ≈ exact
+        @test logccdf(d, k + 0.25) ≈ log(exact) atol = 1.0e-12
+        @test cdf(d, k + 0.25) + ccdf(d, k + 0.25) ≈ 1
+    end
 end

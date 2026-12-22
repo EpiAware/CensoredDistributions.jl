@@ -1,245 +1,68 @@
 # [Developer FAQ](@id developer-faq)
 
-This page contains frequently asked questions for developers and contributors to CensoredDistributions.jl.
+The [contributing guide](@ref contributing) covers setup, the test and docs commands, and style.
 
-## Development environment
+## How do I run specific tests?
 
-### Q: My code changes aren't reflecting when developing
-
-**A:** Install and use Revise.jl for automatic code reloading:
-
-```julia
-using Pkg
-Pkg.add("Revise")          # Install once
-using Revise               # Load before your package
-using CensoredDistributions # Now changes reload automatically
-```
-
-Better yet, add Revise to your `startup.jl` file as described in the [Julia setup guide](@ref julia).
-
-### Q: I get "Package not found" errors during development
-
-**A:** Make sure you're in the right environment:
-
-```julia
-using Pkg
-Pkg.activate(".")           # Activate current directory
-Pkg.instantiate()           # Install dependencies
-Pkg.develop(PackageSpec(path="."))  # Add local package in dev mode
-```
-
-## Testing
-
-### Q: Tests are failing or taking too long
-
-**A:** For development, you can skip quality tests:
-
-```bash
-julia --project=test test/runtests.jl skip_quality
-```
-
-This runs core functionality tests without slow formatting/linting checks.
-
-### Q: How do I run specific tests?
-
-**A:** Use TestItemRunner for targeted testing:
+Filter by file, name or tag with TestItemRunner:
 
 ```julia
 using TestItemRunner
-# Run tests for specific components
-run_tests("test/censoring/")
-# Run tests with specific tags
-run_tests(filter=ti->(:unit in ti.tags))
+
+# One directory
+TestItemRunner.run_tests(".";
+    filter = ti -> occursin("test/censoring/", ti.filename))
+
+# One item, by name
+TestItemRunner.run_tests(".";
+    filter = ti -> occursin("quantile", ti.name))
 ```
 
-### Q: How do I add new tests?
+Start Julia with `julia --project=test` from the repository root.
 
-**A:** Create tests using the `@testitem` macro:
+## How do I add a test?
+
+Use the `@testitem` macro in a file under `test/`.
+`Test` and `CensoredDistributions` are loaded for you:
 
 ```julia
-@testitem "My new feature" tags=[:unit] begin
-    using CensoredDistributions, Distributions
+@testitem "My new feature" begin
+    using Distributions
 
-    # Test your feature
-    result = my_new_function()
-    @test result isa SomeType
+    @test my_new_function() isa SomeType
 end
 ```
 
-## Documentation
+## How do I check a gradient?
 
-### Q: How do I build the documentation locally?
-
-**A:** Use the documentation environment:
+Add a scenario to `test/ADFixtures/src/ADFixtures.jl`, then run it on the backends you want:
 
 ```bash
-# Full build (includes Literate tutorial processing)
-julia --project=docs docs/make.jl
-
-# Fast build for development (skips notebook processing)
-julia --project=docs docs/make.jl --skip-notebooks
-
-# Alternative: use environment variable
-SKIP_NOTEBOOKS=true julia --project=docs docs/make.jl
+julia --project=test/ad test/ad/run_selected.jl --backend enzyme --scenario Gamma
 ```
 
-The `--skip-notebooks` option is useful during development for quick documentation checks without waiting for Literate tutorial processing.
+## How do I build the docs without running the tutorials?
 
-### Q: How do I add a new Literate.jl tutorial?
+Run `task docs-fast`, which replaces the slow tutorials with stubs.
 
-**A:**
-1. Create a `.jl` file in `docs/src/tutorials/` using `md"""..."""` blocks for markdown
-2. Add a `Literate.markdown()` call in `docs/make.jl`
-3. Add the generated `.md` file path to `docs/pages.jl`
+## How do I benchmark a change?
 
-### Q: How do I update docstrings?
+Run `task benchmark-compare`, which compares your branch with `main`.
+`benchmark/README.md` covers installing the command-line tool and filtering the suite.
 
-**A:** We use DocStringExtensions.jl for automatic documentation generation.
-The approach depends on content:
+## How do I add a closed form for another delay?
 
-For docstrings with DocStringExtensions macros only:
-```julia
-@doc "
-$(TYPEDSIGNATURES)
+The closed forms are in [ConvolvedDistributions.jl](https://convolveddistributions.epiaware.org/dev/); see the [FAQ](@ref faq).
 
-Compute the square of `x`.
+## My code changes are not picked up
 
-# See also
-- [`sqrt`](@ref): Inverse operation
-"
-function my_function(x::Real)
-    return x^2
-end
-```
-
-For docstrings with both macros and LaTeX math:
-```julia
-@doc """
-$(TYPEDSIGNATURES)
-
-Compute the function ``f(x) = x^2``.
-
-# Mathematical formulation
-The function computes: ``f(x) = x^2``
-"""
-function my_function(x::Real)
-    return x^2
-end
-```
-
-**Important:** Never use `@doc raw"` with DocStringExtensions macros as it prevents macro expansion.
-
-## Code quality
-
-### Q: How do I run code quality checks?
-
-**A:** Quality tests are included in the main test suite:
-
-```bash
-julia --project=. -e 'using Pkg; Pkg.test()'
-```
-
-Individual quality tests can be found in `test/package/`.
-
-### Q: My code doesn't pass formatting checks
-
-**A:** The project uses automatic formatting.
-Check the pre-commit hooks or run formatting tools as specified in the contributing guide.
-
-### Q: How do I check for type stability?
-
-**A:** Use JET.jl for static analysis:
+Load [Revise.jl](https://timholy.github.io/Revise.jl/stable/) before the package:
 
 ```julia
-using JET
-# Check specific function
-@report_opt primary_censored(Gamma(2, 1), Uniform(0, 1))
-# Check entire package
-@report_package CensoredDistributions
+using Revise
+using CensoredDistributions
 ```
 
-## Performance
+## A dependency will not resolve
 
-### Q: How do I benchmark my changes?
-
-**A:** Use BenchmarkTools.jl:
-
-```julia
-using BenchmarkTools
-pc = primary_censored(Gamma(2, 1), Uniform(0, 1))
-@benchmark cdf(pc, 5.0)
-```
-
-For benchmarking:
-
-```bash
-julia --project=benchmark benchmark/runbenchmarks.jl
-```
-
-### Q: How do I add analytical solutions for new distribution pairs?
-
-**A:** See the Analytical CDF Solutions tutorial in the [tutorials](@ref tutorials) section for implementation patterns.
-Add methods to the appropriate files in `src/censoring/` and ensure they're properly tested.
-
-## Contributing
-
-### Q: How can I contribute to the package?
-
-**A:** See our [Contributing Guide](@ref contributing) for details on setting up the development environment, running tests, code style guidelines, and submitting pull requests.
-
-### Q: I found a bug or have a feature request
-
-**A:**
-- **Bugs**: File a GitHub issue with a minimal reproducible example
-- **Feature requests**: Open a GitHub issue with rationale and use case
-- **Questions**: Use GitHub Discussions for broader questions
-
-### Q: How do I submit a pull request?
-
-**A:**
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes with tests
-4. Run the full test suite: `julia --project=. -e 'using Pkg; Pkg.test()'`
-5. Build documentation: `julia --project=docs docs/make.jl`
-6. Submit a pull request with a clear description
-
-### Q: What should I include in my pull request?
-
-**A:**
-- Clear description of changes and motivation
-- Tests for new functionality
-- Documentation updates if needed
-- Ensure all CI checks pass
-
-## Troubleshooting
-
-### Q: The documentation build is failing
-
-**A:** Common issues:
-- Check that all cross-references are valid
-- Ensure Literate tutorials run without errors
-- Verify all `@example` blocks execute successfully
-- Check for missing dependencies in `docs/Project.toml`
-
-### Q: Tutorial processing fails during docs build
-
-**A:**
-- Ensure you're using the docs environment: `julia --project=docs`
-- Check that Literate is installed: `] add Literate`
-- Try running the tutorial script directly: `julia --project=docs docs/src/tutorials/my-tutorial.jl`
-
-### Q: I'm getting precompilation errors
-
-**A:**
-- Clear compiled cache: `julia -e 'using Pkg; Pkg.precompile()'`
-- Reset environments: remove `Manifest.toml` and run `] instantiate`
-- Check for version conflicts: `] resolve`
-
-## Getting help
-
-For development-specific questions:
-
-- **Code issues**: Open a [GitHub Discussion](https://github.com/EpiAware/CensoredDistributions.jl/discussions)
-- **Bug reports**: [GitHub Issues](https://github.com/EpiAware/CensoredDistributions.jl/issues)
-- **General Julia development**: [Julia Discourse](https://discourse.julialang.org/)
+Delete the `Manifest.toml` of the environment you are using and instantiate it again.

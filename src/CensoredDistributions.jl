@@ -46,7 +46,7 @@ using Distributions: Distributions, Distribution, UnivariateDistribution,
 
 using PrecompileTools: @setup_workload, @compile_workload
 
-using LogExpFunctions: logsubexp
+using LogExpFunctions: logaddexp, logsubexp
 
 # Shared AD-safety machinery from EpiAwareADTools: the AD-safe cdf/logcdf hooks,
 # which route a `Gamma` through the gamma CDF whose per-backend rules the
@@ -112,7 +112,7 @@ include("public.jl")
 # Precompile workload covering the double_interval_censored pipeline for
 # representative delay distributions, toggling the solver method to hit both
 # the analytical and numeric primary-censored CDF paths in a single entry
-# point.
+# point. Batched scoring, quantiles and draws are the slowest first calls.
 @setup_workload begin
     delays = (
         Gamma(2.0, 1.5),
@@ -134,7 +134,18 @@ include("public.jl")
                 pdf(dic, x)
                 logpdf(dic, x)
             end
+            # The integer bounds, width and days a user is likely to write.
+            daily = double_interval_censored(
+                d, Uniform(0, 1); upper = 10, interval = 1
+            )
+            logpdf(daily, [1, 2, 3])
+            rand(daily, 2)
         end
+        quantile(
+            double_interval_censored(
+                first(delays), Uniform(0, 1); upper = 10, interval = 1
+            ), 0.5
+        )
     end
 end
 

@@ -56,14 +56,24 @@ and fall back to `Distributions.logccdf` for duck-typed distributions.
 end
 @inline _logccdf_ad_safe(d, x::Real) = logccdf(d, x)
 
+# A count truncated from below. Distributions gives it a survival of one at
+# the lower bound, although it can equal that bound.
+const _TruncatedCount = Truncated{<:DiscreteUnivariateDistribution}
+
+@inline _ccdf_ad_safe(d::_TruncatedCount, x::Real) = exp(_logccdf_ad_safe(d, x))
+
+# Whether every value of a law truncated from below is above `x`.
+_all_above(d::Truncated, x) = x <= d.lower
+_all_above(d::_TruncatedCount, x) = x < d.lower
+
 # Distributions takes `log1p(-ucdf)` for the mass above the upper bound, whose
 # gradient is `NaN` once that CDF rounds to one, so use the log survival there.
 function _logccdf_ad_safe(d::Truncated, x::Real)
     above = _logccdf_ad_safe(d.untruncated, x)
-    d.lower !== nothing && x <= d.lower && return zero(above)
+    d.lower !== nothing && _all_above(d, x) && return zero(above)
     d.upper === nothing && return above - d.logtp
     beyond = _logccdf_ad_safe(d.untruncated, d.upper)
-    x < d.upper && above > beyond || return oftype(above, -Inf)
+    (x >= d.upper || above <= beyond) && return oftype(above, -Inf)
     isinf(beyond) && return above - d.logtp
     return logsubexp(above, beyond) - d.logtp
 end

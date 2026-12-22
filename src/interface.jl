@@ -1,15 +1,9 @@
-# ============================================================================
-# Abstract type: the primary-censored family the package dispatches on
-# ============================================================================
-
 @doc """
     AbstractPrimaryCensored
 
-Supertype of the primary-censored family the package dispatches on:
-`PrimaryCensored` (the primary-event-censored delay) and the latent
-`PrimaryConditional` (the secondary conditioned on a realised primary). Core CD,
-distinct from interval censoring, and it stays in the package. Univariate and
-continuous, so non-parametric.
+Supertype of the primary-censored laws: `PrimaryCensored`, the delay with its
+primary event time integrated out, and `PrimaryConditional`, the observed time
+given a realised primary event time. Univariate and continuous.
 
 Required of a concrete subtype:
 

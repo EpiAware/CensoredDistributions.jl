@@ -7,8 +7,7 @@
     @test typeof(d) <: CensoredDistributions.CensoringIndicator
     @test d.dist === ic
 
-    # Also works with Distributions.jl's own Censored/Truncated types (#893:
-    # these should be first-class components everywhere a plain leaf is).
+    # Also works with Distributions.jl's own Censored/Truncated types.
     censored_d = indicate_censoring(censored(Normal(0, 1); upper = 2.0))
     @test censored_d.dist isa Distributions.Censored
 
@@ -67,7 +66,7 @@ end
     @test logpdf(d, (value = x, censored = true)) == logpdf(ic, x)
 
     # censored = false: the exact density of the UNDERLYING (unwrapped)
-    # dist - the invariant this feature exists for (CensoredDistributions#894).
+    # dist.
     @test logpdf(d, (value = x, censored = false)) == logpdf(base, x)
 
     # And that is NOT the same value as the censored contribution (interval
@@ -196,4 +195,28 @@ end
     @test logpdf(d, (value = 0.5, censored = false)) isa Float64
     @test pdf(d, (value = 0.5, censored = true)) isa Float64
     @test cdf(d, (value = 0.5, censored = true)) isa Float64
+end
+
+@testitem "CensoringIndicator right-censors a count truncated from below" begin
+    using Distributions
+
+    # One case is censored at the truncation's own lower bound, where every
+    # count is at or above the limit.
+    for law in (Poisson(3.0), NegativeBinomial(2, 0.4)), top in (Inf, 10)
+        lawt = truncated(law, 1, top)
+        mass = sum(k -> pdf(law, k), 1:min(top, 200))
+        for limit in 1:4
+            d = indicate_censoring(censored(lawt; upper = limit))
+            obs = (value = limit, censored = true)
+            exact = sum(k -> pdf(law, k), limit:min(top, 200)) / mass
+            @test pdf(d, obs) ≈ exact
+            @test logpdf(d, obs) ≈ log(exact) atol = 1.0e-12
+            @test logpdf(d, limit) == logpdf(d, obs)
+        end
+        d = indicate_censoring(censored(lawt; upper = 3))
+        @test logpdf(d, (value = 2, censored = true)) ≈ logpdf(lawt, 2)
+        @test logpdf(d, (value = 3, censored = false)) == logpdf(lawt, 3)
+        both = indicate_censoring(censored(lawt; lower = 2, upper = 2))
+        @test logpdf(both, (value = 2, censored = true)) == 0
+    end
 end

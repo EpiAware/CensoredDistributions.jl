@@ -38,7 +38,7 @@ for more nodes or adaptive accuracy, as in
 - `method`: The solver method and its quadrature payload (see above). Defaults
   to `AnalyticalSolver(GaussLegendre(; n = 8))`.
 
-This is useful for modeling:
+This is useful for modelling:
 - Infection-to-symptom onset times when infection time is uncertain
 - Exposure-to-outcome delays with uncertain exposure timing
 - Any process where the initiating event time has uncertainty
@@ -216,7 +216,23 @@ end
 
 Base.rand(rng::AbstractRNG, d::PrimaryCensored) = rand(rng, d.convolved)
 
+# A truncation that keeps none of the law's mass makes every value impossible.
+# Dividing by that mass would give an infinite or `NaN` density. A mass that is
+# itself `NaN` is passed on.
+function logpdf(d::Truncated{<:PrimaryCensored}, x::Real)
+    lp = logpdf(d.untruncated, x) - d.logtp
+    possible = !(d.logtp <= -Inf) && _accept_truncated_draw(x, d.lower, d.upper)
+    return possible ? lp : oftype(lp, -Inf)
+end
+pdf(d::Truncated{<:PrimaryCensored}, x::Real) = exp(logpdf(d, x))
+
 function Base.rand(rng::AbstractRNG, d::Truncated{<:PrimaryCensored})
+    d.logtp > -Inf || throw(
+        ArgumentError(
+            "cannot draw from a law truncated to a range with no mass, " *
+                "or whose mass is `NaN`"
+        )
+    )
     d0 = d.untruncated
     lower = d.lower
     upper = d.upper

@@ -179,15 +179,15 @@ end
     @test logpdf(d, -100.0) == -Inf  # Large negative value
 
     # Test extreme input values
-    @test logpdf(d, 1.0e-15) ≠ NaN  # Very small positive value
-    @test logpdf(d, 1.0e15) ≠ NaN   # Very large value
+    @test !isnan(logpdf(d, 1.0e-15))  # Very small positive value
+    @test !isnan(logpdf(d, 1.0e15))   # Very large value
 
     # Test values in support
     test_values = [0.1, 0.5, 1.0, 2.0, 5.0]
     for x in test_values
         if insupport(d, x)
             logpdf_val = logpdf(d, x)
-            @test logpdf_val ≠ NaN
+            @test !isnan(logpdf_val)
             @test isfinite(logpdf_val) || logpdf_val == -Inf
             @test logpdf_val <= 0.0
         end
@@ -223,21 +223,21 @@ end
     for x in test_values
         if insupport(d, x)
             logpdf_val = logpdf(d, x)
-            @test logpdf_val ≠ NaN
+            @test !isnan(logpdf_val)
             @test isfinite(logpdf_val) || logpdf_val == -Inf
             @test logpdf_val <= 0.0
         end
     end
 
     # Test boundary values
-    @test logpdf(d, upper_bound) ≠ NaN  # At upper bound
+    @test !isnan(logpdf(d, upper_bound))  # At upper bound
     min_val = minimum(d)
     if isfinite(min_val)
-        @test logpdf(d, min_val) ≠ NaN  # At lower bound
+        @test !isnan(logpdf(d, min_val))  # At lower bound
     end
 
     # Test extreme values
-    @test logpdf(d, 1.0e-10) ≠ NaN  # Very small positive
+    @test !isnan(logpdf(d, 1.0e-10))  # Very small positive
     @test logpdf(d, 100.0) == -Inf  # Well above truncation
 end
 
@@ -270,14 +270,14 @@ end
     boundary_vals = [0.0, 0.5, 1.0, 1.5, 2.0, 2.5]
     for x in boundary_vals
         logpdf_val = logpdf(d, x)
-        @test logpdf_val ≠ NaN
+        @test !isnan(logpdf_val)
         @test isfinite(logpdf_val) || logpdf_val == -Inf
         @test logpdf_val <= 0.0
     end
 
     # Test extreme values
-    @test logpdf(d, 1.0e10) ≠ NaN   # Very large value
-    @test logpdf(d, 1.0e-15) ≠ NaN  # Very small positive value
+    @test !isnan(logpdf(d, 1.0e10))   # Very large value
+    @test !isnan(logpdf(d, 1.0e-15))  # Very small positive value
 end
 
 @testitem "Test DoubleIntervalCensored logpdf edge cases - full pipeline" begin
@@ -311,8 +311,8 @@ end
     @test logpdf(d, 5.9) == logpdf(d, 5.75)   # Should discretize to 5.75
 
     # Test boundary values
-    @test logpdf(d, lower_bound) ≠ NaN   # At lower bound
-    @test logpdf(d, upper_bound) ≠ NaN   # At upper bound
+    @test !isnan(logpdf(d, lower_bound))   # At lower bound
+    @test !isnan(logpdf(d, upper_bound))   # At upper bound
 
     # Test regular interval boundaries within bounds
     interval_boundaries = [
@@ -321,7 +321,7 @@ end
     for x in interval_boundaries
         if lower_bound <= x <= upper_bound
             logpdf_val = logpdf(d, x)
-            @test logpdf_val ≠ NaN
+            @test !isnan(logpdf_val)
             @test isfinite(logpdf_val) || logpdf_val == -Inf
             @test logpdf_val <= 0.0
         end
@@ -435,7 +435,7 @@ end
                 # nearest grid point) For interval = 1e-6, the discretization
                 # effect should be minimal
                 if insupport(d3, x)
-                    @test logpdf3 ≠ NaN
+                    @test !isnan(logpdf3)
                 end
             end
 
@@ -463,7 +463,7 @@ end
     problematic_vals = [0.0, 1.0e-15, -1.0e-15, 1.0e-12, -1.0e-12]
     for x in problematic_vals
         logpdf_val = logpdf(d, x)
-        @test logpdf_val ≠ NaN  # Should never be NaN
+        @test !isnan(logpdf_val)  # Should never be NaN
         @test isfinite(logpdf_val) || logpdf_val == -Inf
     end
 
@@ -480,7 +480,7 @@ end
     mixed_vals = [0.0, 1.0e3, 1.0e6, 1.0e9]
     for x in mixed_vals
         logpdf_val = logpdf(d_mismatch, x)
-        @test logpdf_val ≠ NaN
+        @test !isnan(logpdf_val)
         @test isfinite(logpdf_val) || logpdf_val == -Inf
     end
 end
@@ -594,7 +594,7 @@ end
     using ConvolvedDistributions: AnalyticalSolver, NumericSolver
     using Distributions, Test
 
-    # Regression for #367: the analytic-vs-numeric solver choice must be a
+    # The analytic-vs-numeric solver choice must be a
     # type-level decision so the return type stays concrete even when the
     # delay parameters arrive as runtime values (as in a Turing model). The
     # default resolves to a concrete `AnalyticalSolver` via dispatch, with no
@@ -743,4 +743,53 @@ end
             @test logpdf(closed, x) ≈ logpdf(quad, x) rtol = 1.0e-6
         end
     end
+end
+
+@testitem "A truncation that keeps no mass makes every value impossible" begin
+    using Distributions, Random
+
+    # The delay is about 1000 days, so none of it is seen by day 10. The
+    # last law has all its mass below the lower bound.
+    pe = Uniform(0, 1)
+    ys = [6.0, 7.0]
+    ps = [0.2, 0.8]
+    laws = (
+        (Normal(1000, 1), nothing), (Gamma(0.05, 1.0e-3), 5),
+    )
+    for (delay, lower) in laws
+        for interval in (nothing, 1)
+            d = double_interval_censored(delay, pe; lower, upper = 10, interval)
+            @test logpdf(d, 7.0) == -Inf
+            @test pdf(d, 7.0) == 0
+            @test logpdf(PrimaryConditional(d, 0.5), 7.0) == -Inf
+            @test logpdf(PrimaryConditional(d, ps), ys) == -Inf
+            @test logpdf(latent(d), [0.5, 7.0]) == -Inf
+            @test_throws ArgumentError rand(Xoshiro(1), d)
+        end
+        d = double_interval_censored(delay, pe; lower, upper = 10, interval = 1)
+        @test logpdf(d, ys) == [-Inf, -Inf]
+        @test pdf(d, ys) == [0, 0]
+    end
+end
+
+@testitem "A NaN mass is passed on rather than scored as impossible" begin
+    using Distributions, Random
+
+    pe = Uniform(0, 1)
+    delay = Gamma(NaN, 1.0; check_args = false)
+    ys = [6.0, 7.0]
+    for interval in (nothing, 1), upper in (nothing, 10)
+        d = double_interval_censored(delay, pe; upper, interval)
+        @test isnan(logpdf(d, 7.0))
+        @test isnan(pdf(d, 7.0))
+        @test isnan(logpdf(PrimaryConditional(d, 0.5), 7.0))
+        @test isnan(logpdf(PrimaryConditional(d, [0.2, 0.8]), ys))
+        @test isnan(logpdf(latent(d), [0.5, 7.0]))
+        if interval !== nothing
+            @test all(isnan, logpdf(d, ys))
+            @test all(isnan, pdf(d, ys))
+        end
+    end
+    d = double_interval_censored(delay, pe; upper = 10)
+    @test_throws ArgumentError rand(Xoshiro(1), d)
 end

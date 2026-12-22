@@ -1,691 +1,161 @@
 md"""
 # Fitting CensoredDistributions.jl modified distributions with Turing.jl
 
-## Introduction
-
-### What are we going to do in this exercise
-
-We'll demonstrate how to use `CensoredDistributions.jl` in conjunction with
-Turing.jl for Bayesian inference of epidemiological delay distributions.
-We'll cover the following key points:
-
-1. Defining a simple delay distribution model without observation processes.
-2. Exploring the prior distribution of this model.
-3. Defining a Bayesian model that incorporates double censoring and right
-   truncation
-4. Generating synthetic data from the model using fixed parameters
-5. Fitting a naive model that ignores censoring
-6. Fitting a model that accounts for secondary event censoring and
-   truncation but not primary event censoring.
-7. Fitting the full model that accounts for double censoring and right
-   truncation.
-8. Using improved weight conditioning with joint observations and
-   fix() patterns
-9. Demonstrating StatsBase.AbstractWeights integration patterns
-
-## What might I need to know before starting
-
-This tutorial builds on the concepts introduced in
-[Getting Started with CensoredDistributions.jl](@ref getting-started).
-
-We sample with Mooncake forward-mode AD
-(`AutoMooncakeForward`); see
-[Automatic differentiation backends](@ref ad-backends) for the support
-matrix and per-backend benchmarks.
-
-## Packages used
-We use CairoMakie for plotting, Turing for probabilistic programming,
-FlexiChains for working with MCMC output, Chain.jl for data pipeline
-workflows, DataFramesMeta, Random, and StatsBase.
+Delays recorded in days, and cut short by the date of the analysis, give biased estimates if they are fitted as they stand.
+This tutorial fits a delay with those problems built into the model, and shows what goes wrong without them.
 """
 
-using DataFramesMeta
-using Turing
-using DynamicPPL
-using Distributions
-using Random
-using CairoMakie, PairPlots
-using StatsBase
-using FlexiChains
-using FlexiChains: Parameter, Prefixed, parameters
 using CensoredDistributions
 using ModifiedDistributions: weight
-using ADTypes: AutoMooncakeForward, AutoMooncake
+using Distributions
+using Turing, FlexiChains
+using ADTypes: AutoMooncake, AutoMooncakeForward
 import Mooncake
+using DataFramesMeta
+using Random, StatsBase
+using CairoMakie, AlgebraOfGraphics
 
+CairoMakie.activate!(type = "png", px_per_unit = 2)
+set_theme!(theme_latexfonts(); fontsize = 14)
 md"""
-## Generate synthetic data using Turing model simulation
+## The data
 
-We'll generate synthetic data by simulating from our Turing model with
-known true parameters. This approach ensures consistency between the
-data generation process and the model we'll use for inference,
-demonstrating how Turing models can be used for both simulation and
-fitting.
-
-The proper Turing simulation approach:
-1. Define a Turing model that incorporates double censoring and right
-   truncation
-2. Create a model instance with missing observations for simulation
-3. Use DynamicPPL's `fix` function to set parameters to their true
-   values
-4. Sample from the prior predictive distribution by calling the model
-   as a function
+Each of 2,000 people has an infection known to a window of one to three days, a symptom onset known to a window of one to three days, and 8 to 12 days of follow-up.
+[`double_interval_censored`](@ref) puts all three into the delay.
 """
 
-md"""
-### Define the true parameters for generating synthetic data
-"""
+truth = LogNormal(1.5, 0.75)
+
+function recorded_delay(delay, pwindow, swindow, followup)
+    return double_interval_censored(
+        delay, Uniform(0, pwindow); upper = followup, interval = swindow
+    )
+end
+
+rng = Xoshiro(123)
+people = DataFrame(
+    pwindow = rand(rng, 1:3, 2000), swindow = rand(rng, 1:3, 2000),
+    followup = rand(rng, 8:12, 2000)
+)
+people.delay = [
+    rand(rng, recorded_delay(truth, p.pwindow, p.swindow, p.followup))
+        for p in eachrow(people)
+];
+
+# People with the same record are counted once and given a weight, which makes the fit faster.
+
+records = @combine(groupby(people, All()), :people = length(:delay))
+first(records, 5)
 
 md"""
-We start by defining the number of samples and the true parameters
-of the lognormal.
+## The model
+
+Each record has its own windows and follow-up, so each has its own distribution.
 """
 
-n = 2000;
-
-meanlog = 1.5;
-
-sdlog = 0.75;
-
-md"""
-Now we can define a lognormal distribution using Distributions.jl.
-"""
-
-true_dist = LogNormal(meanlog, sdlog);
-
-md"""
-For each individual we now sample a primary and secondary event
-window as well as a relative observation time (relative to their
-censored primary event).
-"""
-
-md"""
-### Define a reusable submodel for the latent delay distribution
-
-To avoid code duplication across our models, we define a submodel
-that encapsulates the latent delay distribution parameters. This
-pattern allows us to reuse the same prior structure across all our
-models:
-"""
-
-@model function latent_delay_dist()
+@model function delay_model(delays, records)
     mu ~ Normal(1.0, 2.0)
-    sigma ~ truncated(Normal(0.5, 1); lower = 0.0)
-    return LogNormal(mu, sigma)
+    sigma ~ truncated(Normal(0.5, 1.0); lower = 0.0)
+    dists = recorded_delay.(
+        LogNormal(mu, sigma), records.pwindow, records.swindow, records.followup
+    )
+    delays ~ product_distribution(weight.(dists, records.people))
 end
 
-md"""
-and define a helper function to standardise our pairplot
-visualisations across all model fits. We sample with
-`chain_type = VNChain` to get a FlexiChains `VNChain` and wrap it
-in `PairPlots.Series` so we can overlay a `PairPlots.Truth` layer
-with the known values. The same helper works for both the plain
-`latent_delay_dist()` chain and chains where `latent_delay_dist()`
-has been used as a submodel (where parameters are automatically
-prefixed, e.g. `dist.mu`).
-"""
-
-function plot_fit_with_truth(chain, truth_nt)
-    samples = NamedTuple{keys(truth_nt)}(
-        Tuple(vec(chain[Prefixed(k)]) for k in keys(truth_nt))
-    )
-    return pairplot(
-        PairPlots.Series(samples),
-        PairPlots.Truth(truth_nt, label = "True Values")
-    )
-end
-
-md"""
-### Prior predictive checks using pairplot
-
-First, let's visualise the prior predictive distribution by sampling
-from the instantiated model with uninformative priors and comparing
-against our true parameters. This shows what the model believes
-before seeing any data.
-"""
-
-Random.seed!(123);
-
-## Sample from the latent delay distribution prior
-latent_prior_samples = sample(
-    latent_delay_dist(), Prior(), 1000; chain_type = VNChain
+fit = sample(
+    Xoshiro(1), delay_model(records.delay, records),
+    NUTS(; adtype = AutoMooncakeForward()), 500;
+    chain_type = VNChain, progress = false
 )
-
-## Visualise the prior distribution
-plot_fit_with_truth(
-    latent_prior_samples,
-    (; mu = meanlog, sigma = sdlog)
-)
+summarystats(fit)
 
 md"""
-### Define the double censored model for simulation and fitting
+## What it corrects
 
-We first factor the shared structure into a submodel, `censored_delays`, that
-draws the delay distribution parameters (via the `latent_delay_dist()` submodel)
-and builds one [`double_interval_censored`](@ref) distribution per record from
-its primary window, secondary interval and observation time:
+This model takes the same delays at face value.
 """
 
-@model function censored_delays(pwindows, swindows, obs_times)
-    dist ~ to_submodel(latent_delay_dist())
-    return map(pwindows, obs_times, swindows) do pw, D, sw
-        double_interval_censored(dist, Uniform(0, pw); upper = D, interval = sw)
-    end
+@model function uncorrected_model(delays, people)
+    mu ~ Normal(1.0, 2.0)
+    sigma ~ truncated(Normal(0.5, 1.0); lower = 0.0)
+    delays ~ product_distribution(weight.(LogNormal(mu, sigma), people))
 end
 
-md"""
-The full model samples the observation windows, calls `censored_delays` to build
-the per-record distributions, and scores the weighted observations. Reusing this
-submodel lets the marginal fit here and the latent fit later share one model up
-to the observation step (`to_submodel(...; false)` keeps the delay parameters at
-`dist.mu`/`dist.sigma` rather than nesting a further prefix):
-"""
-
-@model function CensoredDistributions_model(
-        pwindow_bounds, swindow_bounds, obs_time_bounds
-    )
-    pwindows ~ product_distribution(
-        [DiscreteUniform(pw[1], pw[2]) for pw in pwindow_bounds]
-    )
-    swindows ~ product_distribution(
-        [DiscreteUniform(sw[1], sw[2]) for sw in swindow_bounds]
-    )
-    obs_times ~ product_distribution(
-        [DiscreteUniform(ot[1], ot[2]) for ot in obs_time_bounds]
-    )
-
-    dists ~ to_submodel(
-        censored_delays(pwindows, swindows, obs_times), false
-    )
-
-    obs ~ product_distribution(weight.(dists))
-end
-
-md"""
-We also need to define our simulated observation window bounds for
-each observed delay as well as the bounds on the amount of censored
-time in which events have been observed (required to adjust for
-truncation). We will then combine these bounds with the model in
-order to simulate data.
-"""
-
-bounds_df = DataFrame(
-    pwindow_bounds = fill((1, 3), n),
-    swindow_bounds = fill((1, 3), n),
-    obs_time_bounds = fill((8, 12), n)
+uncorrected = sample(
+    Xoshiro(1),
+    ## A recorded delay of zero is impossible for a LogNormal.
+    uncorrected_model(max.(records.delay, 0.5), records.people),
+    NUTS(; adtype = AutoMooncakeForward()), 500;
+    chain_type = VNChain, progress = false
 );
 
-md"""
-### Simulate from the double censored distribution for each
-individual
-"""
+# The bands hold 90% of the fitted densities, and the dashed line is the true delay.
 
-md"""
-Using the double censored model, we simulate data by sampling from
-the model using known true parameters. We use Turing's simulation
-approach with DynamicPPL's `fix` function to set parameters to their
-true values and sample from the prior predictive distribution. This
-means we can use the same model for simulation and inference.
-"""
-
-md"""
-We first create the base model which only specifies bounds to sample
-for the observations processes. We'll use this for both simulation
-and fitting:
-"""
-
-base_model = @with bounds_df begin
-    CensoredDistributions_model(
-        :pwindow_bounds,
-        :swindow_bounds,
-        :obs_time_bounds
+ts = collect(range(0.05, 20.0; length = 200))
+function band(chain, label)
+    mus, sigmas = vec(chain[@varname(mu)]), vec(chain[@varname(sigma)])
+    at = [pdf(LogNormal(m, s), t) for t in ts, (m, s) in zip(mus, sigmas)]
+    return (
+        t = ts, lower = [quantile(row, 0.05) for row in eachrow(at)],
+        upper = [quantile(row, 0.95) for row in eachrow(at)],
+        model = fill(label, length(ts)),
     )
 end
-
-md"""
-For simulation, fix the distribution parameters to known true
-values:
-"""
-
-simulation_model = fix(
-    base_model,
-    (
-        @varname(dist.mu) => meanlog,
-        @varname(dist.sigma) => sdlog,
-    )
+draw(
+    (data(band(fit, "corrected")) + data(band(uncorrected, "face value"))) *
+        mapping(:t, :lower, :upper, color = :model => "") *
+        visual(Band, alpha = 0.5) +
+        data((t = ts, density = pdf.(truth, ts))) *
+        mapping(:t, :density) * visual(Lines, linestyle = :dash);
+    figure = (size = (600, 350),),
+    axis = (xlabel = "Delay (days)", ylabel = "Density")
 )
-
-md"""
-Now we can sample from the model using `rand` to get simulated
-observations with their observation windows and relative observation
-time:
-"""
-
-simulated_data = @chain simulation_model begin
-    rand
-    NamedTuple
-    DataFrame
-end;
-
-md"""
-### Visualise the simulated data
-
-To make handling the data easier and later to speed up our models we
-first create a dataframe with the data we just generated, aggregated
-to unique combinations and count occurrences.
-"""
-
-simulated_counts = @chain simulated_data begin
-    @transform :obs_upper = :obs .+ :swindows
-    @groupby All()
-    @combine :n = length(:pwindows)
-end;
-
-md"""
-Now let's compare the samples with and without double interval
-censoring to the true distribution. First let's calculate the
-empirical CDF:
-"""
-
-empirical_cdf_obs = @with(simulated_counts, ecdf(:obs, weights = :n));
-
-## Create a sequence of x values for the theoretical CDF
-x_seq = @with simulated_counts begin
-    range(
-        minimum(:obs),
-        stop = maximum(:obs) + 2,
-        length = 100
-    )
-end;
-
-## Calculate theoretical CDF using true log-normal distribution
-theoretical_cdf = @chain x_seq begin
-    cdf.(true_dist, _)
-end;
-
-## Generate uncensored samples from the true distribution
-uncensored_samples = rand(true_dist, n);
-empirical_cdf_uncensored = ecdf(uncensored_samples);
-
-f = Figure()
-ax = Axis(
-    f[1, 1],
-    title = "Censored vs Uncensored vs Theoretical CDF",
-    ylabel = "Cumulative Probability",
-    xlabel = "Delay"
-)
-scatter!(
-    ax,
-    x_seq,
-    empirical_cdf_obs.(x_seq),
-    label = "Empirical CDF (Censored)",
-    color = :blue
-)
-scatter!(
-    ax,
-    x_seq,
-    empirical_cdf_uncensored.(x_seq),
-    label = "Empirical CDF (Uncensored)",
-    color = :red,
-    marker = :cross
-)
-lines!(
-    ax, x_seq, theoretical_cdf,
-    label = "Theoretical CDF",
-    color = :black, linewidth = 2
-)
-vlines!(
-    ax, [mean(simulated_data.obs)],
-    color = :blue, linestyle = :dash,
-    label = "Censored mean", linewidth = 2
-)
-vlines!(
-    ax, [mean(uncensored_samples)],
-    color = :red, linestyle = :dash,
-    label = "Uncensored mean", linewidth = 2
-)
-vlines!(
-    ax, [mean(true_dist)],
-    linestyle = :dash,
-    label = "Theoretical mean",
-    color = :black, linewidth = 2
-)
-axislegend(position = :rb)
-f
-
-md"""
-## Fitting a naive model using Turing
-
-We'll now fit a naive model that ignores the censoring process. This
-model treats the observed delay data as if it came directly from the
-uncensored delay distribution, providing a baseline for comparison.
-"""
-
-@model function naive_model()
-    dist ~ to_submodel(latent_delay_dist())
-    obs ~ weight(dist)
-end
-
-md"""
-Now let's instantiate and condition this model using weighted
-observations. We use a small constant to avoid issues at zero (a
-hint that this model is misspecified) and condition directly using
-NamedTuple format `(values = values, weights = counts)` which
-enables joint observation conditioning.
-"""
-
-naive_mdl = @with simulated_counts begin
-    condition(
-        naive_model(),
-        obs = (values = :obs .+ 1.0e-6, weights = :n)
-    )
-end
-
-md"""
-Now let's fit the conditioned model using the joint observation
-pattern `(values = values, weights = counts)`.
-"""
-
-naive_fit = sample(
-    naive_mdl,
-    NUTS(; adtype = AutoMooncakeForward()),
-    MCMCThreads(), 500, 4;
-    chain_type = VNChain
-);
-
-summarystats(naive_fit)
-
-md"""
-And let's visualise the posterior alongside the true values:
-"""
-
-plot_fit_with_truth(
-    naive_fit,
-    (; mu = meanlog, sigma = sdlog)
-)
-
-md"""
-We see that the model has converged and the diagnostics look good.
-However, just from the model posterior summary we see that we might
-not be very happy with the fit. `mu` is smaller than the target
-1.5 and `sigma` is larger than the target 0.75.
-"""
-
-md"""
-## Fitting a truncation-adjusted interval model
-
-Now let's fit an intermediate model that accounts for interval
-censoring and right truncation but ignores the primary censoring
-process. This provides a comparison point between the naive model
-and the full model.
-"""
-
-@model function interval_only_model(
-        swindow_bounds, obs_time_bounds
-    )
-    swindows ~ product_distribution(
-        [Uniform(sw[1], sw[2]) for sw in swindow_bounds]
-    )
-    obs_times ~ product_distribution(
-        [Uniform(ot[1], ot[2]) for ot in obs_time_bounds]
-    )
-
-    dist ~ to_submodel(latent_delay_dist())
-
-    icens_dists = map(obs_times, swindows) do D, sw
-        truncated(
-            interval_censored(dist, sw), upper = D
-        )
-    end
-    obs ~ product_distribution(weight.(icens_dists))
-    return obs
-end
-
-md"""
-Create the interval-only model with bounds, fix the window
-parameters, and condition on observations
-"""
-
-interval_only_mdl = @with simulated_counts begin
-    @chain interval_only_model(
-        bounds_df.swindow_bounds,
-        bounds_df.obs_time_bounds
-    ) begin
-        fix(
-            (
-                @varname(swindows) => :swindows,
-                @varname(obs_times) => :obs_times,
-            )
-        )
-        condition(
-            obs = (values = :obs, weights = :n)
-        )
-    end
-end;
-
-md"""
-Fit the interval-only model (*Note: `Turing.jl` supports a wide
-range of fitting methods but here we use the No-U-turn sampler*):
-"""
-
-interval_only_fit = sample(
-    interval_only_mdl,
-    NUTS(; adtype = AutoMooncakeForward()),
-    MCMCThreads(), 500, 4;
-    chain_type = VNChain
-);
-
-summarystats(interval_only_fit)
-
-md"""
-Lets plot the posterior compared to the true values again. `to_submodel()`
-automatically prefixes the LHS name to all variables in the inner model
-(so `mu` becomes `dist.mu`). Using FlexiChains' `Prefixed` wrapper in
-`plot_fit_with_truth` handles that transparently, so the same helper
-works for both the plain prior chain and the prefixed posterior chain.
-"""
-
-plot_fit_with_truth(
-    interval_only_fit,
-    (; mu = meanlog, sigma = sdlog)
-)
-
-md"""
-## Fitting the double censored model
-
-Now we'll fit the full model that accounts for the censoring
-process. Since the CensoredDistributions_model was defined earlier
-and used for simulation, we'll reuse it for fitting. Here we fix
-the censoring windows and observation time based on the observed
-data and then condition on the weighted observations.
-"""
-
-CensoredDistributions_mdl = @with simulated_counts begin
-    @chain base_model begin
-        fix(
-            (
-                @varname(pwindows) => :pwindows,
-                @varname(swindows) => :swindows,
-                @varname(obs_times) => :obs_times,
-            )
-        )
-        condition(
-            obs = (values = :obs, weights = :n)
-        )
-    end
-end;
-
-CensoredDistributions_mdl()
-
-md"""
-Now we fit the model to recover the true parameters from the
-synthetic data we generated earlier. This demonstrates the
-package's ability to perform accurate parameter recovery when
-the censoring process is properly modelled.
-"""
-
-t_marginal = @elapsed CensoredDistributions_fit = sample(
-    CensoredDistributions_mdl,
-    NUTS(; adtype = AutoMooncakeForward()), MCMCThreads(), 1000, 4;
-    chain_type = VNChain
-);
-
-summarystats(CensoredDistributions_fit)
-
-md"""
-And the corresponding pair plot with the true parameters overlaid:
-"""
-
-plot_fit_with_truth(
-    CensoredDistributions_fit,
-    (; mu = meanlog, sigma = sdlog)
-)
-
-md"""
-We see that the model has converged and the diagnostics look good.
-We also see that the posterior means are near the true parameters
-and the 90% credible intervals include the true parameters.
-"""
 
 md"""
 ## Fitting the same model in latent form
 
-Every fit so far is marginal: the within-window primary event time is
-integrated out inside the primary-censored `logpdf`, leaving only the delay
-parameters in the chain.
-The latent form instead samples it.
-
-The latent model reuses the same `censored_delays` submodel as the marginal
-model and swaps only the final observation step:
+The model above averages over when in its window each infection happened.
+The latent form estimates each infection time as well.
+Use it when you want those times, because it is slower.
+Only the last two lines of the model change.
 """
 
-@model function latent_double_censored_model(
-        obs, pwindows, swindows, obs_times
+@model function latent_model(delays, records)
+    mu ~ Normal(1.0, 2.0)
+    sigma ~ truncated(Normal(0.5, 1.0); lower = 0.0)
+    dists = recorded_delay.(
+        LogNormal(mu, sigma), records.pwindow, records.swindow, records.followup
     )
-    dists ~ to_submodel(
-        censored_delays(pwindows, swindows, obs_times), false
-    )
-    ps ~ PrimaryEvent(dists)
-    obs ~ PrimaryConditional(dists, ps)
+    infected ~ PrimaryEvent(dists)
+    delays ~ PrimaryConditional(dists, infected)
 end
 
-md"""
-Where the marginal model ends in
-`obs ~ product_distribution(weight.(dists))`, integrating each primary out, the
-latent model draws one within-window primary per record from
-`ps ~ PrimaryEvent(dists)`, the distribution of the primary event times, and the
-observed delays follow `obs ~ PrimaryConditional(dists, ps)`, their distribution
-given those primaries.
-It conditions on the *same* observed records; the primary is latent either way,
-so there is no separate latent dataset.
-We fit a subsample of the shared records as typically the latent approach
-scales less well than the marginal approach.
-"""
-
-latent_n = 120
-
-latent_records = simulated_data[1:latent_n, :]
-
-latent_mdl = latent_double_censored_model(
-    latent_records.obs, latent_records.pwindows,
-    latent_records.swindows, latent_records.obs_times
-);
-
-md"""
-The latent form adds one sampled primary per record on top of the two delay
-parameters, so it is high-dimensional where the marginal fit is not.
-We fit it with reverse-mode Mooncake (`AutoMooncake`), whose cost scales with
-the delay-parameter count rather than the record count, unlike the forward mode
-the low-dimensional marginal fits use.
-The high-dimensional, per-record geometry makes the sampler prone to
-divergences, so we raise the target acceptance to `NUTS(0.9)` (a smaller step
-size) to suppress them while still recovering the delay parameters.
-"""
-
-t_latent = @elapsed latent_fit = sample(
-    latent_mdl,
-    NUTS(0.9; adtype = AutoMooncake(; config = nothing)), MCMCThreads(), 250, 4;
+some = first(people[people.pwindow .== 3, :], 100)
+latent_fit = sample(
+    Xoshiro(1), latent_model(some.delay, some),
+    NUTS(0.9; adtype = AutoMooncake(; config = nothing)), 500;
     chain_type = VNChain, progress = false
 );
 
-md"""
-The chain now carries the two delay parameters and one sampled primary per
-record, so it holds many more latent variables than the marginal fit: one per
-subsampled record.
-"""
+# Someone with a short recorded delay was probably infected early in the window, because the delay counts from its start.
 
-length(latent_records.obs)
-
-md"""
-Printing the full summary would show every one of those primaries, so we index
-the chain down to the two delay parameters and pass that sub-chain to the
-built-in `summarystats`, which reports the posterior mean, standard deviation
-and the usual MCMC diagnostics (`mcse`, `ess`, `rhat`):
-"""
-
-summarystats(
-    latent_fit[
-        [
-            Parameter(@varname(dist.mu)),
-            Parameter(@varname(dist.sigma)),
-        ],
-    ]
+infected = reduce(hcat, vec(latent_fit[@varname(infected)]))
+estimates = (
+    delay = some.delay, infected = vec(mean(infected; dims = 2)),
+)
+draw(
+    data(estimates) *
+        mapping(
+        :delay => "Recorded delay (days)",
+        :infected => "Estimated infection time in the window (days)"
+    ) *
+        visual(Scatter, color = (:steelblue, 0.5));
+    figure = (size = (600, 350),)
 )
 
 md"""
-The pairplot shows the true `mu` and `sigma` inside the posterior, now with the
-primary sampled per record rather than integrated out.
+## Where next
+
+- [Automatic differentiation backends](@ref ad-backends) compares the backends for these models.
+- [Exponentially tilted primary events](exponentially-tilted-primary-events.md) covers infections that are not spread evenly over a window.
 """
-
-plot_fit_with_truth(
-    latent_fit,
-    (; mu = meanlog, sigma = sdlog)
-)
-
-md"""
-### Runtime: marginal versus latent
-
-This is an indicative comparison, not a like-for-like benchmark: the marginal
-fit draws 1000 samples over 4 chains while the latent fit draws 250.
-Even so, the latent form's per-record primaries make each gradient more
-expensive:
-"""
-
-DataFrame(
-    model = ["marginal (weighted)", "latent (per-record primary)"],
-    seconds = round.([t_marginal, t_latent], digits = 1)
-)
-
-md"""
-## Working with FlexiChains output
-
-Because we asked Turing to return a `VNChain`, the posterior is keyed
-by `VarName`s rather than flattened `Symbol`s. That makes it easy to
-pull out specific quantities without string munging. For example, we
-can list the parameters in the chain directly:
-"""
-
-parameters(CensoredDistributions_fit)
-
-md"""
-We can also compute per-parameter summaries by passing the chain to
-Statistics functions that FlexiChains extends. Here we ask for the
-posterior mean of each parameter:
-"""
-
-mean(CensoredDistributions_fit)
-
-md"""
-and the rhat convergence diagnostic:
-"""
-
-rhat(CensoredDistributions_fit)
-
-md"""
-Finally, because the chain is keyed by `VarName`, we can index into
-it with a `Prefixed` wrapper to recover the raw samples for a single
-parameter as a matrix of `(iter, chain)`:
-"""
-
-mu_samples = CensoredDistributions_fit[Prefixed(@varname(mu))]
-size(mu_samples)

@@ -82,192 +82,43 @@ function indicate_censoring(dist::UnivariateDistribution)
     return CensoringIndicator(dist)
 end
 
-# ============================================================================
-# Distributions.jl Interface - delegates to the wrapped `dist`
-# ============================================================================
-
 Base.eltype(::Type{<:CensoringIndicator{D}}) where {D} = eltype(D)
 minimum(d::CensoringIndicator) = minimum(d.dist)
 maximum(d::CensoringIndicator) = maximum(d.dist)
 insupport(d::CensoringIndicator, x::Real) = insupport(d.dist, x)
 params(d::CensoringIndicator) = params(d.dist)
-
 quantile(d::CensoringIndicator, p::Real) = quantile(d.dist, p)
 Base.rand(rng::AbstractRNG, d::CensoringIndicator) = rand(rng, d.dist)
 sampler(d::CensoringIndicator) = sampler(d.dist)
 
-# ============================================================================
-# Scalar scoring - defaults to the censored (bounded) contribution
-# ============================================================================
-
-@doc "
-
-Score a scalar observation as the censored (bounded) contribution, exactly
-as `dist` itself would score it. Used when no per-record indicator is
-supplied; see the joint-observation `pdf` method for the per-record form.
-
-See also: [`logpdf`](@ref)
-"
-function pdf(d::CensoringIndicator, x::Real)
-    return pdf(d.dist, x)
+# A bare number scores as the censored contribution. A joint observation
+# `(value, censored)` picks the contribution from its own flag.
+for f in (:pdf, :logpdf, :cdf, :logcdf, :ccdf, :logccdf)
+    @eval $f(d::CensoringIndicator, x::Real) = $f(d.dist, x)
+    @eval function $f(
+            d::CensoringIndicator, obs::NamedTuple{(:value, :censored)}
+        )
+        return obs.censored ? $f(d, obs.value) :
+            $f(get_dist(d.dist), obs.value)
+    end
 end
 
-@doc "
+# Right censoring at `x` leaves the mass at or above it. `Censored` takes that
+# from a survival that is wrong at the lower bound of a truncated count.
+const _CensoredCount =
+    CensoringIndicator{<:Distributions.Censored{<:_TruncatedCount}}
 
-Score a scalar observation as the censored (bounded) contribution, exactly
-as `dist` itself would score it. Used when no per-record indicator is
-supplied; see the joint-observation `logpdf` method for the per-record
-form.
-
-See also: [`pdf`](@ref)
-"
-function logpdf(d::CensoringIndicator, x::Real)
-    return logpdf(d.dist, x)
+function logpdf(d::_CensoredCount, x::Real)
+    (x == d.dist.upper && x != d.dist.lower) || return logpdf(d.dist, x)
+    law = d.dist.uncensored
+    return logaddexp(_logccdf_ad_safe(law, x), logpdf(law, x))
 end
-
-@doc "
-
-Score a scalar observation as the censored (bounded) contribution, exactly
-as `dist` itself would score it.
-
-See also: [`logcdf`](@ref)
-"
-function cdf(d::CensoringIndicator, x::Real)
-    return cdf(d.dist, x)
-end
-
-@doc "
-
-Score a scalar observation as the censored (bounded) contribution, exactly
-as `dist` itself would score it.
-
-See also: [`cdf`](@ref)
-"
-function logcdf(d::CensoringIndicator, x::Real)
-    return logcdf(d.dist, x)
-end
-
-@doc "
-
-Score a scalar observation as the censored (bounded) contribution, exactly
-as `dist` itself would score it.
-
-See also: [`logccdf`](@ref)
-"
-function ccdf(d::CensoringIndicator, x::Real)
-    return ccdf(d.dist, x)
-end
-
-@doc "
-
-Score a scalar observation as the censored (bounded) contribution, exactly
-as `dist` itself would score it.
-
-See also: [`ccdf`](@ref)
-"
-function logccdf(d::CensoringIndicator, x::Real)
-    return logccdf(d.dist, x)
-end
-
-# ============================================================================
-# Joint-observation scoring - `censored` selects the branch per record
-# ============================================================================
-
-@doc "
-
-Select the censored branch (`dist` itself) or the exact branch (`dist`
-unwrapped one level via [`get_dist`](@ref)) for a joint observation
-`(value, censored)`, then apply scoring function `f` to the chosen
-distribution and value.
-
-`censored` is data carried alongside the observation, not a model
-parameter, so branching on it is safe under every AD backend the package
-supports - no differentiated quantity is inspected by the branch.
-"
-function _score(f, d::CensoringIndicator, obs::NamedTuple{(:value, :censored)})
-    return obs.censored ? f(d.dist, obs.value) : f(get_dist(d.dist), obs.value)
-end
-
-@doc "
-
-Score a joint observation `(value, censored)`: the density of `dist`
-itself when `censored` is `true`, or the exact density of
-`get_dist(dist)` otherwise.
-
-See also: [`logpdf`](@ref)
-"
-function pdf(d::CensoringIndicator, obs::NamedTuple{(:value, :censored)})
-    return _score(pdf, d, obs)
-end
-
-@doc "
-
-Score a joint observation `(value, censored)`: the log density of `dist`
-itself when `censored` is `true`, or the exact log density of
-`get_dist(dist)` otherwise.
-
-`censored` is data carried alongside the observation, not a model
-parameter, so branching on it is safe under every AD backend the package
-supports - no differentiated quantity is inspected by the branch.
-
-See also: [`CensoringIndicator`](@ref), [`indicate_censoring`](@ref)
-"
-function logpdf(d::CensoringIndicator, obs::NamedTuple{(:value, :censored)})
-    return _score(logpdf, d, obs)
-end
-
-@doc "
-
-Score a joint observation `(value, censored)`: the cumulative probability
-under `dist` itself when `censored` is `true`, or under `get_dist(dist)`
-otherwise.
-
-See also: [`logcdf`](@ref)
-"
-function cdf(d::CensoringIndicator, obs::NamedTuple{(:value, :censored)})
-    return _score(cdf, d, obs)
-end
-
-@doc "
-
-Score a joint observation `(value, censored)`: the log cumulative
-probability under `dist` itself when `censored` is `true`, or under
-`get_dist(dist)` otherwise.
-
-See also: [`cdf`](@ref)
-"
-function logcdf(d::CensoringIndicator, obs::NamedTuple{(:value, :censored)})
-    return _score(logcdf, d, obs)
-end
-
-@doc "
-
-Score a joint observation `(value, censored)`: the complementary
-cumulative probability under `dist` itself when `censored` is `true`, or
-under `get_dist(dist)` otherwise.
-
-See also: [`logccdf`](@ref)
-"
-function ccdf(d::CensoringIndicator, obs::NamedTuple{(:value, :censored)})
-    return _score(ccdf, d, obs)
-end
-
-@doc "
-
-Score a joint observation `(value, censored)`: the log complementary
-cumulative probability under `dist` itself when `censored` is `true`, or
-under `get_dist(dist)` otherwise.
-
-See also: [`ccdf`](@ref)
-"
-function logccdf(d::CensoringIndicator, obs::NamedTuple{(:value, :censored)})
-    return _score(logccdf, d, obs)
-end
+pdf(d::_CensoredCount, x::Real) = exp(logpdf(d, x))
 
 @doc "
 
 Score a table of joint observations `(values, censored)`, one record per
-index: the sum of each record's single-observation log density.
+index: the sum of each record's log density.
 
 See also: [`logpdf`](@ref)
 "
@@ -282,8 +133,7 @@ end
 
 @doc "
 
-Score a single joint observation `(value, censored)` as a log-likelihood
-(identical to [`logpdf`](@ref) for a single record).
+Score one joint observation `(value, censored)`, the same as [`logpdf`](@ref).
 "
 function loglikelihood(
         d::CensoringIndicator, obs::NamedTuple{(:value, :censored)}
