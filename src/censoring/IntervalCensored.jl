@@ -396,34 +396,183 @@ end
     _compute_boundary_cdfs(d::IntervalCensored, boundaries)
 
 Evaluate the boundary CDF once per unique boundary, returning a vector
-parallel to the sorted unique `boundaries`. `cdf_ad_safe` keeps the
-`Gamma` path differentiable. CDF values keep their natural type
-so the AD tangent is not stripped. Boundaries at or below `minimum(dist)` /
-at or above `maximum(dist)` get the literal `0` / `1` (typed via
-`partype`) instead of an evaluation, mirroring the scalar [`pdf`](@ref)
-guard; evaluating `cdf_ad_safe` at a degenerate boundary (e.g. `LogNormal`
-at `0`) would poison the reverse sweep with a `-Inf`/`NaN` adjoint.
+parallel to the sorted unique `boundaries`. Masses are then differences of
+these values, as primarycensored's `dprimarycensored` evaluates the CDF once
+on a grid and differences it
+(https://primarycensored.epinowcast.org/reference/dprimarycensored.html).
+The interior boundaries are evaluated in one call to `_batched_cdf`, which
+for a uniform primary event shares the delay CDF between adjacent windows,
+following Jessica Cox's WrenOpt in
+JuliaBayes/Wren.jl.
+
+`cdf_ad_safe` keeps the `Gamma` path differentiable. CDF values keep their
+natural type so the AD tangent is not stripped. Boundaries at or below
+`minimum(dist)` / at or above `maximum(dist)` get the literal `0` / `1`
+(typed via `partype`) instead of an evaluation, mirroring the scalar
+[`pdf`](@ref) guard; evaluating `cdf_ad_safe` at a degenerate boundary (e.g.
+`LogNormal` at `0`) would poison the reverse sweep with a `-Inf`/`NaN`
+adjoint.
 """
 function _compute_boundary_cdfs(d::IntervalCensored, boundaries::AbstractVector)
     dist = get_dist(d)
     dist_min = minimum(dist)
     dist_max = maximum(dist)
     z = zero(_partype(dist))
+    # The boundaries inside the support, evaluated together so a closed form
+    # can share work between adjacent windows (see `_batched_cdf`).
+    inner = _interior_boundaries(boundaries, dist_min, dist_max)
     # Plain loops here and below rather than `map` with a closure: a closure
     # holds constant data next to the active law, which strict Enzyme rejects.
-    v1 = _boundary_cdf(dist, boundaries[1], dist_min, dist_max, z)
-    out = Vector{typeof(v1)}(undef, length(boundaries))
-    out[1] = v1
-    for i in 2:length(boundaries)
-        out[i] = _boundary_cdf(dist, boundaries[i], dist_min, dist_max, z)
+    if isempty(inner)
+        out = Vector{typeof(z)}(undef, length(boundaries))
+        for i in eachindex(boundaries)
+            out[i] = boundaries[i] <= dist_min ? z : z + _total_mass(dist)
+        end
+        return out
+    end
+    vals = _batched_cdf(dist, inner)
+    # The vector holds both `z` and the CDF values, so it is typed by both.
+    out = Vector{promote_type(typeof(z), eltype(vals))}(
+        undef, length(boundaries)
+    )
+    k = 1
+    for i in eachindex(boundaries)
+        b = boundaries[i]
+        out[i] = _boundary_value(dist, b, dist_min, dist_max, z, vals, k)
+        k += b > dist_min && b < dist_max
     end
     return out
 end
 
-function _boundary_cdf(dist, b, dist_min, dist_max, z)
+# The boundary CDF: `z` at or below the support, the total mass at or above
+# it, and otherwise the `k`th batched interior value.
+function _boundary_value(dist, b, dist_min, dist_max, z, vals, k)
     b <= dist_min && return z
     b >= dist_max && return z + _total_mass(dist)
-    return _cdf_ad_safe(dist, b)
+    return vals[k]
+end
+
+# The sorted boundaries strictly inside `(dist_min, dist_max)`.
+function _interior_boundaries(boundaries, dist_min, dist_max)
+    inner = similar(boundaries, 0)
+    for b in boundaries
+        b > dist_min && b < dist_max && push!(inner, b)
+    end
+    return inner
+end
+
+# Uniform-window primary censoring of a delay with a closed form, under the
+# closed-form solver. ConvolvedDistributions' batched `cdf` for it reuses the
+# delay CDF at the lower end of a window when that is the upper end of the
+# previous one, so a grid of boundaries spaced by the window width costs one
+# delay CDF each. Other delays, including duck-typed ones, keep the
+# per-boundary loop, whose values the scalar methods share.
+const _UniformWindowDelay = Union{
+    Gamma, LogNormal, Weibull, Exponential, Normal, Beta, Erlang, Chisq,
+}
+
+const _UniformWindowPrimaryCensored = PrimaryCensored{
+    <:_UniformWindowDelay, <:Uniform, <:Convolved{<:Any, <:AnalyticalSolver},
+}
+
+const _GammaUniformPrimaryCensored = PrimaryCensored{
+    <:Gamma, <:Uniform, <:Convolved{<:Any, <:AnalyticalSolver},
+}
+
+@doc """
+    _batched_cdf(dist, xs)
+
+The CDF of `dist` at each of the sorted, non-empty interior boundaries `xs`,
+equal to `_cdf_ad_safe(dist, x)` at each point. A uniform-window
+primary-censored law, or one truncated, is evaluated in one batched call that
+shares work between adjacent windows.
+"""
+function _batched_cdf(dist, xs::AbstractVector)
+    v1 = _cdf_ad_safe(dist, xs[1])
+    out = Vector{typeof(v1)}(undef, length(xs))
+    out[1] = v1
+    for i in 2:length(xs)
+        out[i] = _cdf_ad_safe(dist, xs[i])
+    end
+    return out
+end
+
+function _batched_cdf(dist::_UniformWindowPrimaryCensored, xs::AbstractVector)
+    return cdf(dist.convolved, xs)
+end
+
+# Distributions' `cdf(::Truncated, x)` applied to the batched untruncated CDF.
+function _batched_cdf(
+        dist::Truncated{<:_UniformWindowPrimaryCensored}, xs::AbstractVector
+    )
+    u = _batched_cdf(dist.untruncated, xs)
+    v1 = _truncated_cdf(dist, xs[1], u[1])
+    out = Vector{typeof(v1)}(undef, length(xs))
+    out[1] = v1
+    for i in 2:length(xs)
+        out[i] = _truncated_cdf(dist, xs[i], u[i])
+    end
+    return out
+end
+
+function _truncated_cdf(d::Truncated, x, cdf_untruncated)
+    result = clamp((cdf_untruncated - d.lcdf) / d.tp, 0, 1)
+    return if d.lower !== nothing && x < d.lower
+        zero(result)
+    elseif d.upper !== nothing && x >= d.upper
+        one(result)
+    else
+        result
+    end
+end
+
+function _truncated_ccdf(d::Truncated, x, cdf_untruncated)
+    result = clamp((d.ucdf - cdf_untruncated) / d.tp, 0, 1)
+    return if d.lower !== nothing && x <= d.lower
+        one(result)
+    elseif d.upper !== nothing && x > d.upper
+        zero(result)
+    else
+        result
+    end
+end
+
+@doc """
+    _batched_ccdf(dist, xs)
+
+The survival function of `dist` at each of the sorted, non-empty boundaries
+`xs`, equal to `_ccdf_ad_safe(dist, x)` at each point. A Gamma uniform-window
+primary-censored law shares work between adjacent windows, and a truncated
+uniform-window law reads its survival function from the batched untruncated
+CDF, as Distributions' `ccdf(::Truncated, x)` does.
+"""
+function _batched_ccdf(dist, xs::AbstractVector)
+    v1 = _ccdf_ad_safe(dist, xs[1])
+    out = Vector{typeof(v1)}(undef, length(xs))
+    out[1] = v1
+    for i in 2:length(xs)
+        out[i] = _ccdf_ad_safe(dist, xs[i])
+    end
+    return out
+end
+
+function _batched_ccdf(dist::_GammaUniformPrimaryCensored, xs::AbstractVector)
+    return ConvolvedDistributions.uniform_window_ccdf(
+        dist.dist, dist.primary_event, xs
+    )
+end
+
+function _batched_ccdf(
+        dist::Truncated{<:_UniformWindowPrimaryCensored}, xs::AbstractVector
+    )
+    u = _batched_cdf(dist.untruncated, xs)
+    v1 = _truncated_ccdf(dist, xs[1], u[1])
+    out = Vector{typeof(v1)}(undef, length(xs))
+    out[1] = v1
+    for i in 2:length(xs)
+        out[i] = _truncated_ccdf(dist, xs[i], u[i])
+    end
+    return out
 end
 
 @doc """
@@ -440,7 +589,15 @@ function _compute_boundary_ccdfs(
     )
     dist = get_dist(d)
     dist_max = maximum(dist)
+    # The upper-tail boundaries inside the support, evaluated together.
+    tail = similar(boundaries, 0)
+    for i in eachindex(boundaries, cdf_values)
+        cdf_values[i] > 0.5 && boundaries[i] < dist_max &&
+            push!(tail, boundaries[i])
+    end
+    survival = isempty(tail) ? cdf_values[1:0] : _batched_ccdf(dist, tail)
     out = similar(cdf_values)
+    k = 1
     for i in eachindex(boundaries, cdf_values)
         c = cdf_values[i]
         out[i] = if c <= 0.5
@@ -448,7 +605,8 @@ function _compute_boundary_ccdfs(
         elseif boundaries[i] >= dist_max
             1 - _total_mass(dist) + zero(c)
         else
-            _ccdf_ad_safe(dist, boundaries[i])
+            k += 1
+            survival[k - 1]
         end
     end
     return out
@@ -518,8 +676,11 @@ end
 
 Compute probability masses for an array of values using optimised vectorisation.
 
-This method collects unique interval boundaries, computes CDFs once, then uses
-cached values for efficient PDF computation across the array.
+This method collects the unique interval boundaries, evaluates the CDF once at
+each and differences the cached values, as primarycensored's
+`dprimarycensored` does on a grid. For a uniform primary event the delay CDF
+is also shared between adjacent windows, following Jessica Cox's WrenOpt
+in JuliaBayes/Wren.jl.
 
 See also: [`pdf`](@ref), [`logpdf`](@ref)
 "
@@ -611,6 +772,44 @@ See also: [`logcdf`](@ref)
 "
 function cdf(d::IntervalCensored, x::Real)
     return _interval_cdf(d, x, cdf)
+end
+
+@doc "
+
+Compute the cumulative distribution function at each value of `x`.
+
+Each value equals the scalar [`cdf`](@ref). The underlying CDF is evaluated
+once per unique interval end, in one batched call, as primarycensored's
+`dprimarycensored` evaluates the CDF once on a grid. For a uniform primary
+event the delay CDF is also shared between adjacent windows, following
+Jessica Cox's WrenOpt in JuliaBayes/Wren.jl.
+
+See also: [`pdf`](@ref)
+"
+function cdf(d::IntervalCensored, x::AbstractVector{<:Real})
+    T = promote_type(eltype(x), eltype(d.boundaries))
+    # The end of the interval containing each value, or `NaN` below the
+    # first boundary.
+    ends = Vector{float(T)}(undef, length(x))
+    for i in eachindex(x)
+        u = _interval_upper(d, x[i])
+        ends[i] = u === nothing ? oftype(float(zero(T)), NaN) : u
+    end
+    boundaries = float(T)[]
+    for u in ends
+        isnan(u) || push!(boundaries, u)
+    end
+    boundaries = sort(unique(boundaries))
+    isempty(boundaries) && return zeros(float(T), length(x))
+    cdf_values = _compute_boundary_cdfs(d, boundaries)
+    R = promote_type(float(T), eltype(cdf_values))
+    out = Vector{R}(undef, length(x))
+    for i in eachindex(x, ends)
+        u = ends[i]
+        out[i] = isnan(u) ? zero(R) :
+            _lookup_boundary_cdf(boundaries, cdf_values, u)
+    end
+    return out
 end
 
 @doc "

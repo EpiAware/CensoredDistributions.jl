@@ -400,6 +400,50 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         [2.0, 1.5, 0.5], (Constant(obs_tail),)
     )
 
+    # Batched masses on a daily grid with a uniform primary event: the
+    # boundary CDFs and survival functions are evaluated together, sharing the
+    # delay CDF between adjacent windows. The zero observation puts the first
+    # boundary at the support edge.
+    obs_grid = [0.0, 1.0, 2.0, 3.0, 5.0, 8.0, 13.0, 21.0, 34.0]
+    _push!(
+        "DoubleIntervalCensored Gamma+Uniform batched grid",
+        (θ, obs) -> sum(
+            logpdf(
+                double_interval_censored(
+                    Gamma(θ[1], θ[2]), Uniform(0.0, 1.0); interval = 1.0
+                ),
+                obs
+            )
+        ),
+        [2.0, 3.0], (Constant(obs_grid),)
+    )
+    _push!(
+        "DoubleIntervalCensored Gamma+Uniform truncated batched grid",
+        (θ, obs) -> sum(
+            logpdf(
+                double_interval_censored(
+                    Gamma(θ[1], θ[2]), Uniform(0.0, 1.0);
+                    interval = 1.0, upper = 40.0
+                ),
+                obs
+            )
+        ),
+        [2.0, 3.0], (Constant(obs_grid),)
+    )
+    _push!(
+        "DoubleIntervalCensored Gamma+Uniform batched cdf",
+        (θ, xs) -> sum(
+            cdf(
+                double_interval_censored(
+                    Gamma(θ[1], θ[2]), Uniform(0.0, 1.0);
+                    interval = 1.0, upper = 40.0
+                ),
+                xs
+            )
+        ),
+        [2.0, 3.0], (Constant(collect(0.0:1.0:30.0)),)
+    )
+
     _push!(
         "IntervalCensored LogNormal regular",
         (θ, obs) -> sum(
