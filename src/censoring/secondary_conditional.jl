@@ -50,8 +50,9 @@ pipeline truncation constant so the joint over `p` integrates to the analytic
 `double_interval_censored` marginal. A `nothing` `interval` is the
 truncated-only continuous case.
 
-Fields `delay`, `lower`, `upper`, `interval`, `p`, `logZ`. Always carries a truncation or an interval; the bare untruncated case
-is a `_ShiftedDelayCore` instead.
+Fields `delay`, `lower`, `upper`, `interval`, `p`, `logZ`. Always carries a
+truncation or an interval; the bare untruncated case is a `_ShiftedDelayCore`
+instead.
 """
 struct _SecondaryConditional{D, B, I, P <: Real, Z} <:
     UnivariateDistribution{Continuous}
