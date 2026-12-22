@@ -822,6 +822,31 @@ end
     end
 end
 
+@testitem "Log densities of delays out to 200 days match exact values" begin
+    using Distributions
+
+    # Closed forms for `LogNormal(1.5, 0.5)` with a uniform day, evaluated with
+    # 300 bits.
+    days = [1, 5, 10, 20, 40, 60, 100, 150, 200]
+    continuous = [
+        -6.607726221510349, -1.7340116320990024, -3.598569817130559,
+        -7.514942056072628, -13.371994398639567, -17.68471400220044,
+        -24.047108579521296, -29.834902093454538, -34.33773010016136,
+    ]
+    daily = [
+        -3.9873439554669083, -1.861258657227099, -3.8017547811131482,
+        -7.685173949494457, -13.49180077239025, -17.778216202361108,
+        -24.113545878125812, -29.884668032770136, -34.377966662384594,
+    ]
+    law = LogNormal(1.5, 0.5)
+    d = primary_censored(law, Uniform(0, 1))
+    @test all(isapprox.(logpdf.(d, days), continuous; rtol = 1.0e-13))
+    d = double_interval_censored(law, Uniform(0, 1); interval = 1)
+    @test all(isapprox.(logpdf.(d, days), daily; rtol = 1.0e-11))
+    @test all(isapprox.(logpdf(d, days), daily; rtol = 1.0e-11))
+    @test all(isapprox.(pdf(d, days), exp.(daily); rtol = 1.0e-9))
+end
+
 @testitem "Daily masses of a delay with a very large mean" begin
     using Distributions, QuadGK
 
