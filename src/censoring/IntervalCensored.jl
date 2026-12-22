@@ -338,7 +338,31 @@ function logpdf(d::IntervalCensored, x::Real)
     if !insupport(d, x)
         return -Inf
     end
-    return log(pdf(d, x))
+    mass = pdf(d, x)
+    return mass > 0 ? log(mass) : _log_underflowed_mass(d, x)
+end
+
+# The log mass of the interval containing `x` when the mass itself underflows
+# to zero: the difference of the log tail probabilities, taken in whichever
+# tail the interval lies. A mass that is still zero gives a constant `-Inf`,
+# because differentiating `log` at zero would give a `NaN` gradient.
+function _log_underflowed_mass(d::IntervalCensored, x::Real)
+    lower, upper = _get_interval_bounds(d, x)
+    dist = get_dist(d)
+    # A bound at or past the edge of the support is not evaluated, because the
+    # log tail probability there is constant but can have a `NaN` gradient.
+    at_min = lower <= minimum(dist)
+    if at_min || _logcdf_ad_safe(dist, lower) < -log(2)
+        outer = _logcdf_ad_safe(dist, upper)
+        inner = at_min ? oftype(outer, -Inf) : _logcdf_ad_safe(dist, lower)
+    else
+        outer = _logccdf_ad_safe(dist, lower)
+        inner = upper >= maximum(dist) ?
+            oftype(outer, log1p(-_total_mass(dist))) :
+            _logccdf_ad_safe(dist, upper)
+    end
+    outer > inner || return oftype(outer, -Inf)
+    return isinf(inner) ? outer : logsubexp(outer, inner)
 end
 
 #### Vectorised PDF optimization
@@ -717,8 +741,13 @@ function logpdf(d::IntervalCensored, x::AbstractVector{<:Real})
     # `pdf_val` is a tracked number and the value type would strip it.
     out = similar(pdf_vals, typeof(log(zero(eltype(pdf_vals)))))
     for i in eachindex(x, pdf_vals)
-        lp = log(pdf_vals[i])
-        out[i] = insupport(d, x[i]) ? lp : oftype(lp, -Inf)
+        out[i] = if !insupport(d, x[i])
+            -Inf
+        elseif pdf_vals[i] > 0
+            log(pdf_vals[i])
+        else
+            _log_underflowed_mass(d, x[i])
+        end
     end
     return out
 end
@@ -822,22 +851,18 @@ function logcdf(d::IntervalCensored, x::Real)
     return _interval_cdf(d, x, logcdf)
 end
 
-function ccdf(d::IntervalCensored, x::Real)
-    return 1 - cdf(d, x)
-end
+# The survival functions read the underlying law's log survival, since
+# `1 - cdf` rounds to zero in the upper tail, where a record right-censored
+# late in follow-up lies.
+ccdf(d::IntervalCensored, x::Real) = exp(logccdf(d, x))
 
 function logccdf(d::IntervalCensored, x::Real)
-    # Use log1mexp for numerical stability: log(1 - exp(logcdf))
-    logcdf_val = logcdf(d, x)
-
-    # Handle edge cases
-    if logcdf_val == -Inf
-        return 0.0  # log(1) when CDF = 0
-    elseif logcdf_val >= 0.0
-        return -Inf  # log(0) when CDF = 1
-    end
-
-    return log1mexp(logcdf_val)
+    dist = get_dist(d)
+    u = _interval_upper(d, x)
+    z = zero(_partype(dist))
+    (u === nothing || u <= minimum(dist)) && return z
+    u >= maximum(dist) && return z + log1p(-_total_mass(dist))
+    return _logccdf_ad_safe(dist, u)
 end
 
 #### Sampling
