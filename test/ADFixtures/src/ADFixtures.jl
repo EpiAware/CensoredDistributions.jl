@@ -14,10 +14,12 @@ __precompile__(false)
 using CensoredDistributions
 using ModifiedDistributions: weight, thin, affine, modify, gate
 using Distributions: Distributions, Gamma, LogNormal, Weibull, Uniform, Normal,
+    Poisson, NegativeBinomial, Binomial,
     truncated, pdf, logpdf, ccdf, logccdf, cdf, logcdf
 using ADTypes: ADTypes, AutoForwardDiff, AutoReverseDiff, AutoMooncake,
     AutoMooncakeForward, AutoEnzyme
 using DifferentiationInterface: DifferentiationInterface, Constant
+using EpiAwareADTools: truncated_ad_safe
 import ForwardDiff, ReverseDiff, Mooncake, Enzyme
 import DifferentiationInterfaceTest as DIT
 
@@ -417,6 +419,38 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             obs
         ),
         [3.0, 1.0], (Constant([4.0, 1.0e3]),)
+    )
+    # Count laws grouped into weeks. The last week lies in the upper tail.
+    weeks = [0.0, 7.0, 21.0]
+    _push!(
+        "IntervalCensored Poisson weekly",
+        (θ, obs) -> sum(logpdf(interval_censored(Poisson(θ[1]), 7), obs)) +
+            logccdf(interval_censored(Poisson(θ[1]), 7), 14.0),
+        [9.0], (Constant(weeks),)
+    )
+    _push!(
+        "IntervalCensored NegativeBinomial weekly",
+        (θ, obs) -> sum(
+            logpdf(interval_censored(NegativeBinomial(θ[1], θ[2]), 7), obs)
+        ),
+        [3.0, 0.2], (Constant(weeks),)
+    )
+    _push!(
+        "IntervalCensored Binomial weekly",
+        (θ, obs) -> sum(logpdf(interval_censored(Binomial(30, θ[1]), 7), obs)),
+        [0.3], (Constant(weeks),)
+    )
+    # Truncated inside the last week.
+    _push!(
+        "IntervalCensored truncated Poisson weekly",
+        (θ, obs) -> sum(
+            logpdf(
+                interval_censored(
+                    truncated_ad_safe(Poisson(θ[1]); upper = 24), 7
+                ), obs
+            )
+        ),
+        [9.0], (Constant(weeks),)
     )
     # A batch with every record below the median, so that no survival function
     # is evaluated.

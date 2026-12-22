@@ -8,6 +8,8 @@
     prefixes = (
         "Modified ", "Convolved ", "censored_logmass ", "Latent ",
         "PrimaryConditional ",
+        "IntervalCensored Poisson", "IntervalCensored NegativeBinomial",
+        "IntervalCensored Binomial", "IntervalCensored truncated Poisson",
     )
     scens = filter(
         s -> any(p -> startswith(s.name, p), prefixes),

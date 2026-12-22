@@ -22,10 +22,14 @@ TestItemRunner = "f8b46487-2199-4994-9208-9a1283c18c0a"
 TestItems = "1c621080-faea-4a02-84b6-bbd5e436b8fe"
 Turing = "fce5fe82-541a-59a6-adf8-730c64b5f9a0"
 
+[extras]
+EpiAwareADTools = "908e2895-a690-4874-a954-ca006cb9734d"
+
 [sources]
 CensoredDistributions = {path = ".."}
 ComposedDistributions = {rev = "4718a99ae7759de403450f6dc2d900242aacd470", url = "https://github.com/EpiAware/ComposedDistributions.jl"}
 ConvolvedDistributions = {rev = "9a3e672faaf4b1bc2d2d76b2ed9508557767b9f4", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
+EpiAwareADTools = {rev = "21420225a2592956c075eb6ba5dc73e0027a4269", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
 EpiAwarePackageTools = {rev = "28f8a33874e8ffc97c210bf31cedfeb03bd179f5", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
 ModifiedDistributions = {rev = "35df69a1e7ef15b469d0c6147140ef123dc87ae3", url = "https://github.com/EpiAware/ModifiedDistributions.jl"}
 

@@ -105,8 +105,9 @@ end
 
 # Right censoring at `x` leaves the mass at or above it. `Censored` takes that
 # from a survival that is wrong at the lower bound of a truncated count.
-const _CensoredCount =
-    CensoringIndicator{<:Distributions.Censored{<:_TruncatedCount}}
+const _CensoredCount = CensoringIndicator{
+    <:Distributions.Censored{<:Truncated{<:DiscreteUnivariateDistribution}},
+}
 
 function logpdf(d::_CensoredCount, x::Real)
     (x == d.dist.upper && x != d.dist.lower) || return logpdf(d.dist, x)
