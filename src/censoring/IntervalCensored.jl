@@ -828,16 +828,18 @@ function _interval_cdf(d::IntervalCensored, x::Real, f::Function)
     f === logcdf && return _log_mass_below(dist, u)
     law = _mass_law(dist)
     c = _cdf_ad_safe(law, u)
-    return _conditional_cdf(dist, c, c > 0.5 ? _ccdf_ad_safe(law, u) : 1 - c)
+    _bottom_cdf(dist) > 0.5 || return _conditional_cdf(dist, c)
+    return _conditional_cdf_in_tail(dist, _ccdf_ad_safe(law, u))
 end
 
-# The CDF of the censored law from the CDF `c` and survival `s` of the law its
-# masses are taken from. Above the median only `s` keeps its accuracy.
-function _conditional_cdf(dist, c, s)
-    mass = c > 0.5 ? _bottom_survival(dist) - s : c - _bottom_cdf(dist)
-    p = mass / _kept_mass(dist)
-    return clamp(p, zero(p), one(p))
-end
+# The CDF of the censored law from the CDF `c` of the law its masses are taken
+# from, or from that law's survival `s` when the lower bound is in its upper
+# tail, where `c` may have rounded to one.
+_conditional_cdf(dist, c) =
+    _unit_clamp((c - _bottom_cdf(dist)) / _kept_mass(dist))
+_conditional_cdf_in_tail(dist, s) =
+    _unit_clamp((_bottom_survival(dist) - s) / _kept_mass(dist))
+_unit_clamp(p) = clamp(p, zero(p), one(p))
 
 @doc "
 
@@ -881,8 +883,10 @@ function cdf(d::IntervalCensored, x::AbstractVector{<:Real})
     boundaries = sort(unique(boundaries))
     isempty(boundaries) && return zeros(float(T), length(x))
     cdf_values = _compute_boundary_cdfs(d, boundaries)
-    ccdf_values = _compute_boundary_ccdfs(d, boundaries, cdf_values)
     dist = get_dist(d)
+    in_tail = _bottom_cdf(dist) > 0.5
+    values = in_tail ? _compute_boundary_ccdfs(d, boundaries, cdf_values) :
+        cdf_values
     R = promote_type(
         float(T), eltype(cdf_values), typeof(_kept_mass(dist))
     )
@@ -894,10 +898,9 @@ function cdf(d::IntervalCensored, x::AbstractVector{<:Real})
         elseif u >= maximum(dist)
             zero(R) + _total_mass(dist)
         else
-            _conditional_cdf(
-                dist, _lookup_boundary_cdf(boundaries, cdf_values, u),
-                _lookup_boundary_cdf(boundaries, ccdf_values, u)
-            )
+            v = _lookup_boundary_cdf(boundaries, values, u)
+            in_tail ? _conditional_cdf_in_tail(dist, v) :
+                _conditional_cdf(dist, v)
         end
     end
     return out
