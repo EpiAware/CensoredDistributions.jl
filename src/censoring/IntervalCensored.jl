@@ -455,6 +455,21 @@ function _log_mass_between(dist::Truncated, lower, upper)
     return _log_mass_between(law, a, b) - dist.logtp
 end
 
+# The log CDF and log survival at a point inside the support. For a truncated law
+# they come from the untruncated one, as its masses do.
+_log_mass_below(dist, u) = _logcdf_ad_safe(dist, u)
+function _log_mass_below(dist::Truncated, u)
+    law = dist.untruncated
+    dist.lower === nothing && return _logcdf_ad_safe(law, u) - dist.logtp
+    return _log_mass_between(law, _below(law, dist.lower), u) - dist.logtp
+end
+_log_mass_above(dist, u) = _logccdf_ad_safe(dist, u)
+function _log_mass_above(dist::Truncated, u)
+    law = dist.untruncated
+    dist.upper === nothing && return _logccdf_ad_safe(law, u) - dist.logtp
+    return _log_mass_between(law, u, dist.upper) - dist.logtp
+end
+
 #### Vectorised PDF optimization
 
 @doc """
@@ -810,7 +825,7 @@ function _interval_cdf(d::IntervalCensored, x::Real, f::Function)
     end
     # The AD-safe helpers keep the `Gamma` path differentiable rather than
     # hitting `gamma_inc` directly.
-    f === logcdf && return _logcdf_ad_safe(dist, u)
+    f === logcdf && return _log_mass_below(dist, u)
     law = _mass_law(dist)
     c = _cdf_ad_safe(law, u)
     return _conditional_cdf(dist, c, c > 0.5 ? _ccdf_ad_safe(law, u) : 1 - c)
@@ -909,7 +924,7 @@ function logccdf(d::IntervalCensored, x::Real)
     z = zero(_partype(dist))
     (u === nothing || u <= minimum(dist)) && return z
     u >= maximum(dist) && return z + log1p(-_total_mass(dist))
-    return _logccdf_ad_safe(dist, u)
+    return _log_mass_above(dist, u)
 end
 
 #### Sampling

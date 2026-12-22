@@ -844,3 +844,26 @@ end
         @test all(isapprox.(pdf(d, days), exact; rtol = 1.0e-8))
     end
 end
+
+@testitem "Truncated survival and log CDF near bounds far in the tail" begin
+    using Distributions
+
+    θ = big(3) / 2
+    part(a) = θ * (2 + a / θ) * exp(-a / θ)
+    sf(x) = part(big(x) - 1) - part(big(x))
+    bounds = ((nothing, 40), (nothing, 60), (2, 60), (40, 60), (60, 100))
+    for (lower, upper) in bounds
+        d = double_interval_censored(
+            Gamma(2.0, 1.5), Uniform(0, 1); lower, upper, interval = 1
+        )
+        top = sf(upper)
+        bottom = lower === nothing ? big(1) : sf(lower)
+        for x in (upper - 2, upper - 5, upper - 15)
+            # The day before `x` ends at `x`.
+            above = log((sf(x) - top) / (bottom - top))
+            below = log((bottom - sf(x)) / (bottom - top))
+            @test logccdf(d, x - 1) ≈ above rtol = 1.0e-10
+            @test logcdf(d, x - 1) ≈ below atol = 1.0e-10
+        end
+    end
+end
