@@ -238,3 +238,29 @@ end
         )
     end
 end
+
+@testitem "Duck-typed delay in the conditional and latent forms" setup = [
+    DuckCensoringHelpers,
+] begin
+    # `DuckFixedExp` is an exponential law with mean 2.
+    pe = Uniform(0, 1)
+    laws(delay) = (
+        primary_censored(delay, pe),
+        double_interval_censored(delay, pe; upper = 10, interval = 1),
+    )
+    ps = [0.2, 0.5, 0.9]
+    ys = [3.0, 4.0, 2.0]
+    for (duck, ref) in zip(laws(DuckFixedExp()), laws(Exponential(2.0)))
+        @test logpdf(PrimaryConditional(duck, 0.3), 2.0) ≈
+            logpdf(PrimaryConditional(ref, 0.3), 2.0)
+        @test insupport(PrimaryConditional(duck, 0.3), 2.0)
+        @test logpdf(PrimaryConditional(duck, ps), ys) ≈
+            logpdf(PrimaryConditional(ref, ps), ys)
+        @test logpdf(latent(duck), [0.3, 2.0]) ≈ logpdf(latent(ref), [0.3, 2.0])
+    end
+    pc = PrimaryConditional(primary_censored(DuckFixedExp(), pe), 0.3)
+    ref = PrimaryConditional(primary_censored(Exponential(2.0), pe), 0.3)
+    for f in (cdf, logcdf, ccdf, logccdf)
+        @test f(pc, 2.0) ≈ f(ref, 2.0)
+    end
+end

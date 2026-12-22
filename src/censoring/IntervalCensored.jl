@@ -18,6 +18,7 @@ struct IntervalCensored{D, T} <:
 
     function IntervalCensored(dist::D, interval::Real) where {D}
         _check_dist(dist, "dist")
+        _check_not_discrete(dist)
         interval > 0 || throw(ArgumentError("Interval width must be positive"))
         return new{D, typeof(interval)}(dist, interval)
     end
@@ -26,6 +27,7 @@ struct IntervalCensored{D, T} <:
             dist::D, boundaries::AbstractVector{<:Real}
         ) where {D}
         _check_dist(dist, "dist")
+        _check_not_discrete(dist)
         length(boundaries) >= 2 ||
             throw(ArgumentError("Must provide at least 2 interval boundaries"))
         issorted(boundaries) ||
@@ -40,6 +42,22 @@ struct IntervalCensored{D, T} <:
         return new{D, typeof(boundaries)}(dist, copy(boundaries))
     end
 end
+
+# Interval masses difference the inner CDF, which counts a point mass on an
+# interval's end in the wrong interval.
+function _check_not_discrete(dist)
+    _is_discrete(dist) && throw(
+        ArgumentError(
+            "interval_censored needs a continuous distribution, got the " *
+                "discrete $(nameof(typeof(dist)))"
+        )
+    )
+    return nothing
+end
+_is_discrete(::DiscreteUnivariateDistribution) = true
+_is_discrete(::Distribution) = false
+# A duck-typed law says it is discrete by drawing integers.
+_is_discrete(dist) = eltype(typeof(dist)) <: Integer
 
 @doc "
 
@@ -296,7 +314,7 @@ See also: [`logpdf`](@ref), [`cdf`](@ref)
 function pdf(d::IntervalCensored, x::Real)
     lower, upper = _get_interval_bounds(d, x)
     if isnan(lower) || isnan(upper)
-        return 0.0
+        return zero(float(_partype(d)))
     end
 
     # Handle boundary cases for distributions with bounded support
@@ -335,10 +353,8 @@ Compute the log probability mass for the interval containing `x`.
 See also: [`pdf`](@ref), [`logcdf`](@ref)
 "
 function logpdf(d::IntervalCensored, x::Real)
-    if !insupport(d, x)
-        return -Inf
-    end
     mass = pdf(d, x)
+    insupport(d, x) || return oftype(log(mass), -Inf)
     return mass > 0 ? log(mass) : _log_underflowed_mass(d, x)
 end
 
@@ -380,7 +396,7 @@ the distribution's AD parameters, so AD rules mark this non-differentiable (the
 function _collect_unique_boundaries(
         d::IntervalCensored, x::AbstractVector{<:Real}
     )
-    T = promote_type(eltype(x), eltype(d.boundaries))
+    T = float(promote_type(eltype(x), eltype(d.boundaries)))
 
     boundaries = T[]
     if is_regular_intervals(d)
@@ -713,7 +729,7 @@ function pdf(d::IntervalCensored, x::AbstractVector{<:Real})
     boundaries = _collect_unique_boundaries(d, x)
 
     # Handle empty boundaries case (all x values outside intervals)
-    T = promote_type(eltype(x), eltype(d.boundaries))
+    T = float(promote_type(eltype(x), eltype(d.boundaries)))
     if isempty(boundaries)
         return fill(zero(T), length(x))
     end
@@ -772,7 +788,8 @@ _total_mass(dist) = ConvolvedDistributions.occurrence_probability(dist)
 
 # Internal function for efficient cdf/logcdf computation
 function _interval_cdf(d::IntervalCensored, x::Real, f::Function)
-    below = f === logcdf ? -Inf : 0.0
+    T = float(_partype(d))
+    below = T(f === logcdf ? -Inf : 0)
     # Route through the AD-safe helpers so the `Gamma` path stays
     # differentiable rather than hitting `gamma_inc` directly.
     f_safe = f === logcdf ? _logcdf_ad_safe : _cdf_ad_safe
@@ -784,7 +801,7 @@ function _interval_cdf(d::IntervalCensored, x::Real, f::Function)
     # mass: one, or the occurrence probability of a defective law.
     if u >= maximum(dist)
         total = _total_mass(dist)
-        return f === logcdf ? log(total) : total
+        return zero(T) + (f === logcdf ? log(total) : total)
     end
     return f_safe(dist, u)
 end

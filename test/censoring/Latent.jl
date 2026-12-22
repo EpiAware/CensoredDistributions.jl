@@ -1043,3 +1043,16 @@ end
     @test insupport(ld, (primary = 0.5, observed = 2.0))
     @test !insupport(ld, (primary = 0.5, observed = 0.2))
 end
+
+@testitem "latent form refuses truncation outside interval censoring" begin
+    using Distributions
+    using CensoredDistributions: get_primary_event
+
+    # The marginal truncates the recorded interval start, which the
+    # conditional law given a primary cannot reproduce.
+    pc = primary_censored(Gamma(2.0, 1.5), Uniform(0, 1))
+    d = truncated(interval_censored(pc, 2.0); upper = 5.0)
+    @test_throws ArgumentError latent(d)
+    @test_throws ArgumentError PrimaryConditional(d, 0.5)
+    @test get_primary_event(d) == Uniform(0, 1)
+end

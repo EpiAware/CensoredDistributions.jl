@@ -158,7 +158,8 @@ struct PrimaryCensored{D1, D2, C <: Convolved} <:
         ) where {D1, D2}
         _check_dist(dist, "dist")
         _check_dist(primary_event, "primary_event")
-        c = Convolved((primary_event, dist); method = method)
+        # `convolved` refuses a law with point masses it would integrate past.
+        c = convolved((primary_event, dist); method = method)
         return new{D1, D2, typeof(c)}(dist, primary_event, c)
     end
 end

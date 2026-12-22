@@ -64,7 +64,11 @@ Parameters:
   b = 1.0
 ```
 """
-get_primary_event(d) = _unwrap_primary_censored(d).primary_event
+get_primary_event(d::PrimaryCensored) = d.primary_event
+get_primary_event(d::IntervalCensored) = get_primary_event(d.dist)
+get_primary_event(d::Latent) = get_primary_event(d.dist)
+get_primary_event(d::Truncated) = get_primary_event(d.untruncated)
+get_primary_event(d) = _throw_unsupported_conditional(d)
 
 @doc raw"""
 

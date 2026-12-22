@@ -38,7 +38,8 @@ import Base: minimum, maximum
 # extension)
 using Distributions: Distributions, Distribution, UnivariateDistribution,
     Continuous, Multivariate,
-    ValueSupport, Discrete, Truncated, truncated, Product,
+    ValueSupport, Discrete, DiscreteUnivariateDistribution, Truncated,
+    truncated, Product,
     product_distribution, Exponential, Gamma, LogNormal, Uniform, Normal,
     Erlang, Chisq, LogLogistic, Beta,
     Weibull, _in_closed_interval
@@ -58,7 +59,7 @@ using EpiAwareADTools: cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe,
 # this package extends for its own wrappers. Primary censoring is a convolution
 # of the primary event and the delay, so its evaluation, solver methods and
 # quantile inversion come from ConvolvedDistributions too.
-using ConvolvedDistributions: ConvolvedDistributions, Convolved,
+using ConvolvedDistributions: ConvolvedDistributions, Convolved, convolved,
     AbstractSolverMethod, AnalyticalSolver, NumericSolver, GaussLegendre,
     quantile_by_optimisation, cdf_bracket_quantile, tilted_window_cdf,
     tilted_window_pdf, is_default_payload
