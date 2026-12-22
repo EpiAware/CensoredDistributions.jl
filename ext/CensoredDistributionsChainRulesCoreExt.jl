@@ -1,13 +1,9 @@
 module CensoredDistributionsChainRulesCoreExt
 
-using CensoredDistributions: _collect_unique_boundaries
+using CensoredDistributions: _sorted_unique_positions
 using ChainRulesCore: ChainRulesCore
 
-# `_collect_unique_boundaries(d, x)` returns the batched-pdf boundaries:
-# functions of the (constant) lags and interval spec, not the AD parameters,
-# so they carry no tangent. `@non_differentiable` covers reverse-mode AD
-# (ReverseDiff) without tracing the `unique`/sort internals; the parameter
-# gradient flows through the CDF evaluation in `_compute_boundary_cdfs`.
-ChainRulesCore.@non_differentiable _collect_unique_boundaries(::Any, ::Any)
+# Positions are whole numbers, so they have no derivative.
+ChainRulesCore.@non_differentiable _sorted_unique_positions(::Any)
 
 end

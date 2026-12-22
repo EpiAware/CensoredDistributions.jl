@@ -1128,3 +1128,34 @@ end
     @test pdf(d, 6) ≈ exact(Poisson(9.0), 6:10)
     @test pdf(interval_censored(Poisson(3.0), 1), 0) ≈ exp(-3)
 end
+
+@testitem "Multiples of a decimal interval width start their interval" begin
+    using Distributions
+
+    # The mass of `Exponential(1)` from `n * w` to `(n + 1) * w`.
+    mass(n, w) = exp(-n * w) * -expm1(-w)
+    for w in (0.1, 0.2, 0.7, 1.1)
+        d = interval_censored(Exponential(1.0), w)
+        ns = 0:60
+        # The same grid values from multiplying and as typed decimals.
+        for x in (ns .* w, round.(ns .* w; digits = 1), (ns .+ 0.5) .* w)
+            @test pdf.(d, x) ≈ mass.(ns, w) rtol = 1.0e-10
+            @test pdf(d, collect(x)) ≈ mass.(ns, w) rtol = 1.0e-10
+            @test cdf.(d, x) ≈ -expm1.(-(ns .+ 1) .* w)
+        end
+        # A value just below a multiple stays in the interval before it.
+        @test pdf.(d, ns[2:end] .* w .* (1 - 1.0e-9)) ≈
+            mass.(ns[1:(end - 1)], w) rtol = 1.0e-10
+    end
+end
+
+@testitem "A vector of mixed number types scores like its values" begin
+    using Distributions
+
+    d = double_interval_censored(Gamma(2.0, 1.5), Uniform(0, 1); interval = 1)
+    x = Real[0, 1.0, 2.5f0, 3]
+    for f in (pdf, logpdf, cdf)
+        @test f(d, x) == f.(d, x)
+        @test eltype(f(d, x)) == Float64
+    end
+end

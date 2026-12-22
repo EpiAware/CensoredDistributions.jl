@@ -273,6 +273,25 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         ),
         [2.0, 1.5], (Constant(obs),)
     )
+    # Boundaries and widths that are themselves fitted.
+    _push!(
+        "IntervalCensored Gamma fitted boundaries batched",
+        (θ, obs) -> sum(
+            logpdf(interval_censored(Gamma(θ[1], θ[2]), [0.0, θ[3], θ[4]]), obs)
+        ),
+        [2.0, 1.5, 1.5, 4.0], (Constant([0.0, 2.0, 4.5]),)
+    )
+    _push!(
+        "DoubleIntervalCensored Gamma+Uniform fitted width batched",
+        (θ, obs) -> sum(
+            logpdf(
+                double_interval_censored(
+                    Gamma(θ[1], θ[2]), Uniform(0.0, 1.0); interval = θ[3]
+                ), obs
+            )
+        ),
+        [2.0, 1.5, 1.3], (Constant([3.3, 7.2]),)
+    )
     _push!(
         "PrimaryCensored Weibull+Uniform numerical",
         (

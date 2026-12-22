@@ -10,11 +10,11 @@ const QA_CONFIG = (
     aqua = (;),
     # Non-public names the package imports on purpose:
     # - _in_closed_interval: Distributions' bounds-check utility.
-    # - _collect_unique_boundaries: internal boundary builder the AD
-    #   extensions mark non-differentiable.
+    # - _sorted_unique_positions: the order of the interval boundaries, which
+    #   the AD extensions mark non-differentiable.
     ei_ignore = (
         :_in_closed_interval,
-        :_collect_unique_boundaries,
+        :_sorted_unique_positions,
     ),
     crossref_ignore = (),
     docstring = (;),

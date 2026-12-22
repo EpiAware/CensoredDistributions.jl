@@ -210,9 +210,19 @@ function Distributions.support(
     return d.boundaries
 end
 
+# The number of the interval holding `x`. A decimal width such as 0.1 divides
+# its own multiples inexactly, so a ratio within rounding of a whole number is
+# that number.
+function _interval_number(x::Real, interval::Real)
+    ratio = x / interval
+    nearest = round(ratio)
+    close = abs(ratio - nearest) <= 4 * eps(float(one(ratio))) * abs(nearest)
+    return close ? nearest : floor(ratio)
+end
+
 # Floor value to interval
 function _floor_to_interval(x::Real, interval::Real)
-    return floor(x / interval) * interval
+    return _interval_number(x, interval) * interval
 end
 
 # Find which interval contains x for arbitrary intervals
@@ -243,8 +253,8 @@ end
 # Shared interval-bounds helpers for both `IntervalCensored` and
 # `_SecondaryConditional`.
 function _interval_bounds(width::Real, x::Real)
-    lower = _floor_to_interval(x, width)
-    return (lower, lower + width)
+    n = _interval_number(x, width)
+    return (n * width, (n + 1) * width)
 end
 function _interval_bounds(boundaries::AbstractVector, x::Real)
     idx = _find_interval_index(x, boundaries)
@@ -265,11 +275,12 @@ function _get_interval_bounds(d::IntervalCensored, x::Real)
 end
 
 # The point at which the inner CDF gives the mass strictly below `b`. That is
-# `b` for a continuous law. A discrete law can have mass on `b`, so it is the
-# next number down, with a floor on the step so it is not lost at zero.
+# `b` for a continuous law. A discrete law can have mass on `b`, so it is a
+# little further down, by more than `_interval_number` treats as rounding, with
+# a floor on the step so it is not lost at zero.
 function _below(dist, b)
     (_is_discrete(dist) && isfinite(b)) || return b
-    return b - eps(max(abs(float(b)), one(float(b))))
+    return b - 16 * eps(max(abs(float(b)), one(float(b))))
 end
 _is_discrete(::DiscreteUnivariateDistribution) = true
 _is_discrete(::Distribution) = false
@@ -495,7 +506,25 @@ function _collect_unique_boundaries(
         n += 2
     end
     resize!(boundaries, n)
-    return unique!(sort!(boundaries))
+    return _sorted_unique(boundaries)
+end
+
+# Values of mixed number types converted to the one they promote to.
+_one_type(x) = convert(Vector{mapreduce(typeof, promote_type, x)}, x)
+
+# The boundaries may depend on fitted parameters, but the order they sort into
+# does not vary with them, so only the positions are marked as constant for
+# Mooncake and Enzyme, which cannot differentiate the sort.
+_sorted_unique(values) = values[_sorted_unique_positions(values)]
+function _sorted_unique_positions(values)
+    positions = sortperm(values)
+    n = 0
+    for i in positions
+        (n > 0 && values[i] == values[positions[n]]) && continue
+        n += 1
+        positions[n] = i
+    end
+    return resize!(positions, n)
 end
 
 @doc """
@@ -739,6 +768,7 @@ in JuliaBayes/Wren.jl.
 See also: [`pdf`](@ref), [`logpdf`](@ref)
 "
 function pdf(d::IntervalCensored, x::AbstractVector{<:Real})
+    isconcretetype(eltype(x)) || isempty(x) || return pdf(d, _one_type(x))
     # Collect all unique boundaries needed
     boundaries = _collect_unique_boundaries(d, x)
 
@@ -792,7 +822,7 @@ end
 function _interval_upper(d::IntervalCensored, x::Real)
     if is_regular_intervals(d)
         w = interval_width(d)
-        return _below(d.dist, _floor_to_interval(x, w) + w)
+        return _below(d.dist, last(_interval_bounds(w, x)))
     end
     b = d.boundaries
     idx = _find_interval_index(x, b)
@@ -864,6 +894,7 @@ Jessica Cox's WrenOpt in JuliaBayes/Wren.jl.
 See also: [`pdf`](@ref)
 "
 function cdf(d::IntervalCensored, x::AbstractVector{<:Real})
+    isconcretetype(eltype(x)) || isempty(x) || return cdf(d, _one_type(x))
     T = promote_type(eltype(x), eltype(d.boundaries))
     # The end of the interval containing each value, or `NaN` below the
     # first boundary.
@@ -876,7 +907,7 @@ function cdf(d::IntervalCensored, x::AbstractVector{<:Real})
     for u in ends
         isnan(u) || push!(boundaries, u)
     end
-    boundaries = sort(unique(boundaries))
+    boundaries = _sorted_unique(boundaries)
     isempty(boundaries) && return zeros(float(T), length(x))
     cdf_values = _compute_boundary_cdfs(d, boundaries)
     dist = get_dist(d)

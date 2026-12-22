@@ -1,17 +1,12 @@
 module CensoredDistributionsMooncakeExt
 
-using CensoredDistributions: _collect_unique_boundaries, IntervalCensored
+using CensoredDistributions: _sorted_unique_positions
 using Mooncake: Mooncake
 
-# `_collect_unique_boundaries(d, x)` returns the batched-pdf boundaries:
-# functions of the (constant) lags `x` and interval spec, NOT the AD
-# parameters, so they carry no tangent. Without a rule Mooncake traces the
-# `unique`/sort internals (a `Dict` seen-set and a `Float64`->`UInt64`
-# bitcast it refuses). `@zero_derivative` (both modes) runs the primal
-# and returns a zero tangent; the parameter gradient flows through the CDF
-# evaluation in `_compute_boundary_cdfs`, not here.
+# Positions are whole numbers, so they have no derivative. Mooncake refuses the
+# bitcasts inside the sort that finds them.
 Mooncake.@zero_derivative Mooncake.DefaultCtx Tuple{
-    typeof(_collect_unique_boundaries), IntervalCensored, AbstractVector,
+    typeof(_sorted_unique_positions), AbstractVector,
 }
 
 end
