@@ -313,7 +313,7 @@ See also: [`logpdf`](@ref), [`cdf`](@ref)
 "
 function pdf(d::IntervalCensored, x::Real)
     lower, upper = _get_interval_bounds(d, x)
-    if isnan(lower) || isnan(upper)
+    if isnan(lower) || isnan(upper) || _keeps_no_mass(get_dist(d))
         return zero(float(_partype(d)))
     end
 
@@ -337,13 +337,13 @@ function pdf(d::IntervalCensored, x::Real)
         s_upper = upper >= dist_max ?
             z + (1 - _total_mass(get_dist(d))) :
             _ccdf_ad_safe(get_dist(d), upper)
-        return _mass_or_zero(s_lower - s_upper)
+        return max(s_lower - s_upper, zero(s_lower))
     end
 
     cdf_upper = upper >= dist_max ? z + _total_mass(get_dist(d)) :
         _cdf_ad_safe(get_dist(d), upper)
 
-    return _mass_or_zero(cdf_upper - cdf_lower)
+    return max(cdf_upper - cdf_lower, zero(cdf_upper))
 end
 
 @doc "
@@ -358,9 +358,12 @@ function logpdf(d::IntervalCensored, x::Real)
     return mass > 0 ? log(mass) : _log_underflowed_mass(d, x)
 end
 
-# A mass can come out negative by rounding, or `NaN` when the law is truncated
-# to a range that holds none of its mass.
-_mass_or_zero(mass) = mass > 0 ? mass : zero(mass)
+# Whether a law is truncated to a range that holds none of its mass, so that
+# every value is impossible. Its values divide by that mass, so callers check
+# this first: reverse mode gives a `NaN` gradient even for an unused division.
+# A mass of `NaN`, as from parameters that overflow, counts as none.
+_keeps_no_mass(dist) = false
+_keeps_no_mass(dist::Truncated) = !(dist.tp > 0)
 
 # The log mass of the interval containing `x` when the mass itself underflows
 # to zero: the difference of the log tail probabilities, taken in whichever
@@ -369,6 +372,9 @@ _mass_or_zero(mass) = mass > 0 ? mass : zero(mass)
 function _log_underflowed_mass(d::IntervalCensored, x::Real)
     lower, upper = _get_interval_bounds(d, x)
     dist = get_dist(d)
+    if dist isa Truncated && !(dist.logtp > -Inf)
+        return oftype(dist.logtp, -Inf)
+    end
     # A bound at or past the edge of the support is not evaluated, because the
     # log tail probability there is constant but can have a `NaN` gradient.
     at_min = lower <= minimum(dist)
@@ -707,14 +713,14 @@ function _cached_mass(
         s_upper = upper >= dist_max ?
             one(T) * (1 - _total_mass(get_dist(d))) :
             _lookup_boundary_cdf(boundaries, ccdf_values, upper)
-        return _mass_or_zero(s_lower - s_upper)
+        return max(s_lower - s_upper, zero(s_lower))
     end
 
     # At or above the top of the support the CDF is the total mass
     cdf_upper = upper >= dist_max ? one(T) * _total_mass(get_dist(d)) :
         _lookup_boundary_cdf(boundaries, cdf_values, upper)
 
-    return _mass_or_zero(cdf_upper - cdf_lower)
+    return max(cdf_upper - cdf_lower, zero(cdf_upper))
 end
 
 @doc "
@@ -737,6 +743,9 @@ function pdf(d::IntervalCensored, x::AbstractVector{<:Real})
     T = float(promote_type(eltype(x), eltype(d.boundaries)))
     if isempty(boundaries)
         return fill(zero(T), length(x))
+    end
+    if _keeps_no_mass(get_dist(d))
+        return fill(zero(promote_type(T, _partype(d))), length(x))
     end
 
     # CDF once per unique boundary, stored parallel to `boundaries` for a

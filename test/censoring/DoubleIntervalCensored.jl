@@ -749,11 +749,15 @@ end
     using Distributions, Random
 
     # The delay is about 1000 days, so none of it is seen by day 10. The
-    # second law has all its mass below the lower bound.
+    # last law has all its mass below the lower bound.
     pe = Uniform(0, 1)
     ys = [6.0, 7.0]
     ps = [0.2, 0.8]
-    for (delay, lower) in ((Normal(1000, 1), nothing), (Gamma(0.05, 1.0e-3), 5))
+    laws = (
+        (Normal(1000, 1), nothing), (LogNormal(1000, 1), nothing),
+        (Gamma(0.05, 1.0e-3), 5),
+    )
+    for (delay, lower) in laws
         for interval in (nothing, 1)
             d = double_interval_censored(delay, pe; lower, upper = 10, interval)
             @test logpdf(d, 7.0) == -Inf
