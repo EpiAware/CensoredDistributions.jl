@@ -681,8 +681,9 @@ function _compute_pdfs_with_cache(
 end
 
 function _cached_mass(
-        d, xi, boundaries, cdf_values, ccdf_values, dist_min, dist_max, T
-    )
+        d, xi, boundaries, cdf_values, ccdf_values, dist_min, dist_max,
+        ::Type{T}
+    ) where {T}
     lower, upper = _get_interval_bounds(d, xi)
     (isnan(lower) || isnan(upper)) && return zero(T)
 
