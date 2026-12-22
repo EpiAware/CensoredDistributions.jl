@@ -216,14 +216,16 @@ end
                     # Just outside minimum
                     @test logpdf(d, min_val - 1.0e-10) == -Inf
                     logpdf_min = logpdf(d, min_val)
-                    @test !isnan(logpdf_min)  # At minimum should be well-defined
+                    # At minimum should be well-defined
+                    @test !isnan(logpdf_min)
                 end
 
                 if isfinite(max_val)
                     # Just outside maximum
                     @test logpdf(d, max_val + 1.0e-10) == -Inf
                     logpdf_max = logpdf(d, max_val)
-                    @test !isnan(logpdf_max)  # At maximum should be well-defined
+                    # At maximum should be well-defined
+                    @test !isnan(logpdf_max)
                 end
             end
         end

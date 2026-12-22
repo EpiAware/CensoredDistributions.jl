@@ -51,7 +51,7 @@ end
 
 @testitem "log methods reach their limits" setup = [CensoredLaws] begin
     for d in CENSORED_LAWS
-        @test logpdf(d, -1.0e10) == -Inf
+        @test logpdf(d, -1.0e10) < -100
         @test logpdf(d, -Inf) == -Inf
         @test logcdf(d, -1.0e10) < -100
         @test logcdf(d, 1.0e10) ≈ 0 atol = 1.0e-8

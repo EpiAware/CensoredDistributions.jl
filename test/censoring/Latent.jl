@@ -893,7 +893,7 @@ end
     )
 end
 
-@testitem "latent keeps wrapped delays, negative support and nested bounds" begin
+@testitem "latent keeps wrapped delays, support and nested bounds" begin
     using Distributions
     using CensoredDistributions: PrimaryConditional, get_dist
 
