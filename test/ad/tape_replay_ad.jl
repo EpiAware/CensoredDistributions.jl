@@ -2,6 +2,7 @@
     :ad, :reversediff_compiled,
 ] begin
     using CensoredDistributions, Distributions
+    using EpiAwareADTools: truncated_ad_safe
     using ForwardDiff: ForwardDiff
     using ReverseDiff: ReverseDiff
 
@@ -9,23 +10,28 @@
     # does not reuse a tape then. A sampler does, so record at one point and
     # replay at the others. No probability underflows at these points: a tape
     # keeps the branch it was recorded in, so it is wrong across that change.
-    daily(law; kwargs...) = double_interval_censored(
-        law, Uniform(0.0, 1.0); interval = 1, kwargs...
+    daily(law; upper) = double_interval_censored(
+        law, Uniform(0.0, 1.0); interval = 1, upper
     )
     weekly(law) = interval_censored(law, 7)
     positive = [[2.0, 1.5], [1.2, 0.6], [3.0, 1.0], [0.8, 2.5]]
-    cases = (
-        (θ -> daily(Gamma(θ[1], θ[2])), positive),
-        (θ -> daily(Gamma(θ[1], θ[2]); upper = 60), positive),
-        (θ -> daily(LogNormal(θ[1], θ[2])), positive),
-        (θ -> daily(Weibull(θ[1], θ[2])), positive),
+    delays = (Gamma, Weibull, LogNormal)
+    cases = [
+        (
+            (θ -> daily(law(θ[1], θ[2]); upper), positive)
+                for law in delays, upper in (nothing, 60)
+        )...,
         (θ -> weekly(Poisson(θ[1])), [[9.0], [4.0], [20.0]]),
+        (
+            θ -> weekly(truncated_ad_safe(Poisson(θ[1]); upper = 24)),
+            [[9.0], [4.0], [20.0]],
+        ),
         (
             θ -> weekly(NegativeBinomial(θ[1], θ[2])),
             [[3.0, 0.2], [6.0, 0.5], [2.0, 0.1]],
         ),
         (θ -> weekly(Binomial(30, θ[1])), [[0.3], [0.1], [0.6]]),
-    )
+    ]
     for (build, points) in cases, y in (0, 3, 7)
         one(θ) = logpdf(build(θ), y)
         batch(θ) = sum(logpdf(build(θ), [y, 1]))
