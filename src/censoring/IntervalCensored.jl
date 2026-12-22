@@ -827,19 +827,19 @@ function _interval_cdf(d::IntervalCensored, x::Real, f::Function)
     # hitting `gamma_inc` directly.
     f === logcdf && return _log_mass_below(dist, u)
     law = _mass_law(dist)
-    c = _cdf_ad_safe(law, u)
-    _bottom_cdf(dist) > 0.5 || return _conditional_cdf(dist, c)
-    return _conditional_cdf_in_tail(dist, _ccdf_ad_safe(law, u))
+    below = _bottom_cdf(dist)
+    mass = below > 0.5 ? _bottom_survival(dist) - _ccdf_ad_safe(law, u) :
+        _cdf_ad_safe(law, u) - below
+    return _share_of_kept(dist, mass)
 end
 
-# The CDF of the censored law from the CDF `c` of the law its masses are taken
-# from, or from that law's survival `s` when the lower bound is in its upper
-# tail, where `c` may have rounded to one.
-_conditional_cdf(dist, c) =
-    _unit_clamp((c - _bottom_cdf(dist)) / _kept_mass(dist))
-_conditional_cdf_in_tail(dist, s) =
-    _unit_clamp((_bottom_survival(dist) - s) / _kept_mass(dist))
-_unit_clamp(p) = clamp(p, zero(p), one(p))
+# The mass between the lower edge and a point as a share of the mass kept. The
+# caller takes it from survival functions when the lower bound is in the upper
+# tail, where the CDF may have rounded to one.
+function _share_of_kept(dist, mass)
+    p = mass / _kept_mass(dist)
+    return clamp(p, zero(p), one(p))
+end
 
 @doc "
 
@@ -884,7 +884,9 @@ function cdf(d::IntervalCensored, x::AbstractVector{<:Real})
     isempty(boundaries) && return zeros(float(T), length(x))
     cdf_values = _compute_boundary_cdfs(d, boundaries)
     dist = get_dist(d)
-    in_tail = _bottom_cdf(dist) > 0.5
+    below = _bottom_cdf(dist)
+    in_tail = below > 0.5
+    edge = in_tail ? _bottom_survival(dist) : below
     values = in_tail ? _compute_boundary_ccdfs(d, boundaries, cdf_values) :
         cdf_values
     R = promote_type(
@@ -899,8 +901,7 @@ function cdf(d::IntervalCensored, x::AbstractVector{<:Real})
             zero(R) + _total_mass(dist)
         else
             v = _lookup_boundary_cdf(boundaries, values, u)
-            in_tail ? _conditional_cdf_in_tail(dist, v) :
-                _conditional_cdf(dist, v)
+            _share_of_kept(dist, in_tail ? edge - v : v - edge)
         end
     end
     return out
