@@ -80,6 +80,23 @@ julia> round(pdf(d, 5.0); digits = 4)  # mass of the interval containing 5
 
 julia> quantile(d, 0.25)  # 25th percentile, an interval boundary
 3.0
+
+julia> weekly = interval_censored(Poisson(9), 7);  # daily counts, by week
+
+julia> round(pdf(weekly, 7); digits = 4)  # a count of 7 to 13
+0.7194
+```
+
+To differentiate a truncated count in its parameters, truncate it with
+`truncated_ad_safe`, since the counts from `truncated` do not work with every
+backend:
+
+```julia
+using EpiAwareADTools: truncated_ad_safe
+
+rate -> logpdf(
+    interval_censored(truncated_ad_safe(Poisson(rate); upper = 24), 7), 7
+)
 ```
 "
 function interval_censored(dist, interval::Real)
