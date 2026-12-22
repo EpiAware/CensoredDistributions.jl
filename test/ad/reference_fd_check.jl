@@ -10,6 +10,8 @@
         "PrimaryConditional ",
         "IntervalCensored Poisson", "IntervalCensored NegativeBinomial",
         "IntervalCensored Binomial", "IntervalCensored truncated Poisson",
+        "PrimaryCensored LogNormal+Uniform every parameter",
+        "DoubleIntervalCensored Gamma+Uniform every parameter",
     )
     scens = filter(
         s -> any(p -> startswith(s.name, p), prefixes),
