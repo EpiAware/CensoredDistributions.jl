@@ -102,7 +102,6 @@ Against an adaptive quadrature reference (QuadGK, `rtol = 1e-13`), the largest C
 
 Quadrature loses accuracy when the delay density is not smooth at zero, as for a Weibull with shape below 1.
 Prefer the default solver there, or pass a larger payload such as `NumericSolver(GaussLegendre(; n = 32))`, which brings both Weibull cases below 3e-8.
-A 64-node rule cannot be requested: it has the same type as ConvolvedDistributions' default payload, which is replaced by the 8-node rule.
 The tilted closed forms are used where the CDF is at most 0.5, and the general convolution path above that, because the closed forms lose precision in the upper tail.
 Interval-censored masses in the upper tail are differenced on the survival side, so they keep their relative accuracy.
 The test suite checks far-tail log masses of a double interval censored Gamma against a `BigFloat` reference to a relative tolerance of `1e-10`.

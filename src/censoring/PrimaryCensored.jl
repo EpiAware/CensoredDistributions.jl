@@ -28,9 +28,7 @@ below 1e-7 on heavy-tailed delays at half the cost of a 64-node rule. Pass
 another `GaussLegendre(; n)`, or e.g. `QuadGKJL()` with Integrals.jl loaded,
 for more nodes or adaptive accuracy, as in
 `method = NumericSolver(GaussLegendre(; n = 16))`. `AnalyticalSolver()` and
-`NumericSolver()` with no payload use the 8-node default. An explicit
-`GaussLegendre(; n = 64)` has the same type as ConvolvedDistributions' default
-payload, so it is replaced by the 8-node rule too; use another node count.
+`NumericSolver()` with no payload use the 8-node default.
 
 # Arguments
 - `dist`: The delay distribution from primary event to observation
@@ -87,19 +85,20 @@ end
 const _PRIMARY_CENSORED_SOLVER = GaussLegendre(; n = 8)
 
 # ConvolvedDistributions' default payload, which `AnalyticalSolver()` and
-# `NumericSolver()` carry, is swapped for this package's default. The swap
-# dispatches on the payload type so the solver type is inferred; a 64-node
-# rule shares that type, so an explicit `GaussLegendre(; n = 64)` is swapped
-# too.
+# `NumericSolver()` carry, is swapped for this package's default. An explicit
+# payload is kept, including a `GaussLegendre(; n = 64)`: the default marker is
+# part of the payload type, so dispatch and `is_default_payload` tell them
+# apart at compile time and the solver type is inferred.
 const _ConvolvedDefaultPayload = typeof(AnalyticalSolver().solver)
 
-# Dispatch on the argument type so the solver type is inferred.
 _resolve_method(::Nothing) = AnalyticalSolver(_PRIMARY_CENSORED_SOLVER)
 _resolve_method(method::AbstractSolverMethod) = method
-function _resolve_method(::AnalyticalSolver{<:_ConvolvedDefaultPayload})
+function _resolve_method(method::AnalyticalSolver{<:_ConvolvedDefaultPayload})
+    is_default_payload(method.solver) || return method
     return AnalyticalSolver(_PRIMARY_CENSORED_SOLVER)
 end
-function _resolve_method(::NumericSolver{<:_ConvolvedDefaultPayload})
+function _resolve_method(method::NumericSolver{<:_ConvolvedDefaultPayload})
+    is_default_payload(method.solver) || return method
     return NumericSolver(_PRIMARY_CENSORED_SOLVER)
 end
 function _resolve_method(method)
