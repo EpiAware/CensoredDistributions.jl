@@ -3,32 +3,15 @@ md"""
 
 ## Introduction
 
-### What are we going to do in this exercise
+During an epidemic, primary events do not occur uniformly within an observation window.
+This adds a bias to observed delays that is separate from truncation:
 
-We'll demonstrate how epidemic growth creates additional
-bias in observed delay distributions through primary event
-censoring - distinct from truncation bias. We'll cover:
+- **Growth phase**: recent primary events are over-represented, so observed delays are shorter.
+- **Decline phase**: older primary events are over-represented, so observed delays are longer.
+- **Steady state**: timing is uniform, so there is little additional bias.
 
-1. Exponentially tilted vs Uniform primary events
-2. Double interval censoring effects
-3. Impact on delay distributions
-
-### What might I need to know before starting
-
-This tutorial builds on
-[Getting Started with CensoredDistributions.jl](@ref getting-started)
-and focusses on **exponentially tilted primary events** -
-when primary events occur non-uniformly within observation
-windows (due here to exponential dynamics).
-
-During epidemic growth/decline, primary events don't occur
-uniformly within our observation window:
-- **Growth phase**: Recent primary events over-represented
-  leading to shorter observed delays
-- **Decline phase**: Older primary events more represented
-  leading to longer observed delays
-- **Steady state**: Uniform timing leading to minimal
-  additional bias
+This tutorial compares exponentially tilted and uniform primary events, then shows their effect with double interval censoring.
+It builds on [Getting started](@ref getting-started).
 """
 
 md"""
@@ -88,7 +71,7 @@ end
 
 md"""
 Created 5 epidemic scenarios for
-comparison. Now lets plot the primary event timing
+comparison. Now let's plot the primary event timing
 distributions.
 """
 
@@ -359,8 +342,8 @@ md"""
    - **Growth rate magnitude**: Stronger growth
      (larger |r|) creates more divergence from the
      uniform case
-   - **Window length**: Longer windows increases
-     divergence for same growth rate
+   - **Window length**: Longer windows increase
+     divergence for the same growth rate
 
 3. **When to use `ExponentiallyTilted`:**
    - Most important when primary censoring intervals are
@@ -368,11 +351,9 @@ md"""
    - For daily primary censoring and moderate epidemic
      growth, Uniform distributions are often a reasonable
      approximation
-   - Key benefit of Uniform: Analytical solutions
-     available that are much faster computationally
-   - Use `ExponentiallyTilted` when precision is
-     critical, the computational cost is acceptable, and
-     the growth rate is relatively well known.
+   - Use it when the growth rate is relatively well
+     known. A Uniform primary event is faster to
+     evaluate.
 
 ## References
 

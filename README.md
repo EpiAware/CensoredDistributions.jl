@@ -18,7 +18,7 @@
 - Fitting observed delays as if they were exact biases the estimate, because the initial event is usually known only to within a window and the longest delays are missing wherever observation stopped.
 - `double_interval_censored` adds primary event censoring, interval censoring and right truncation to any `Distributions.jl` distribution, in the order that keeps the likelihood correct.
 - The result is still a `Distributions.jl` distribution, so it can be fitted anywhere that takes a distribution, by Bayesian inference or maximum likelihood.
-- Gamma, lognormal and Weibull delays with a uniform primary event use analytical CDFs, and every other pairing falls back to numerical integration, so the common cases are fast and nothing is left unsupported.
+- Common delays with a uniform or exponentially tilted primary event use closed-form CDFs, and every other pairing falls back to numerical integration, so any delay and primary event pair works.
 - Gradients are tested against ForwardDiff, ReverseDiff, Enzyme and Mooncake in CI, so a censored likelihood can be fitted with gradient-based methods.
 
 ## Getting started
@@ -67,15 +67,13 @@ Both CensoredDistributions.jl and Distributions.jl's built-in `censored()` funct
 | **Type** | Observation censoring | Event timing censoring |
 | **Question** | "Can't measure outside bounds?" | "Don't know exactly when it happened?" |
 | **Example** | Lab test detection limits | Disease onset within time window |
-| **Use case** | Measurement limitations | Epidemiological modeling |
+| **Use case** | Measurement limitations | Epidemiological modelling |
 
 These approaches complement each other - you can apply observation limits to distributions with event timing uncertainty when both types of censoring affect your data.
 
-CensoredDistributions.jl also works well with `truncated()` from Distributions.jl and supports both primary event censoring (initial event timing uncertainty) and secondary event censoring (observation window effects).
-
 ## Related packages
 
-- [ComposedDistributions.jl](https://composeddistributions.epiaware.org/dev/) is the general composition layer split out of this package, building event trees from chains, branches and competing outcomes, with a censored delay usable as one leaf.
+- [ComposedDistributions.jl](https://composeddistributions.epiaware.org/dev/) builds event trees from chains, branches and competing outcomes, with a censored delay usable as one delay in the tree.
 - [ComposableRecurrences.jl](https://github.com/EpiAware/ComposableRecurrences.jl) provides discrete renewal recurrences and count-series convolutions (`Convolution`, `Recurrence`), accepting regular-grid interval-censored delays from this package via `delay_masses`.
 - [ConvolvedDistributions.jl](https://convolveddistributions.epiaware.org/dev/) convolves independent delays into sums, differences and products.
 - [ModifiedDistributions.jl](https://modifieddistributions.epiaware.org/dev/) rescales, weights and hazard-modifies a distribution, and those modifiers wrap a censored distribution the same way they wrap any other.

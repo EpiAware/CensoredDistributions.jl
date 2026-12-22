@@ -1,10 +1,5 @@
 # [Getting started](@id getting-started)
 
-This page introduces the main functions and ideas in `CensoredDistributions`.
-The sidebar lists the tutorials and the FAQ.
-
-# Introduction
-
 A delay distribution describes the time between two events, such as infection and symptom onset.
 Observed delays are rarely exact, for three reasons:
 
@@ -15,8 +10,6 @@ Observed delays are rarely exact, for three reasons:
 When both events are censored we call this double interval censoring.
 Ignoring these effects biases estimates of the delay distribution.
 `CensoredDistributions` builds distributions that include them, so a model can be fitted to the data as observed.
-
-This page sets out the maths, shows the key functions and points to where to learn more.
 
 ## Packages used in this getting started guide
 
@@ -75,7 +68,7 @@ where $F$ is the CDF of the delay distribution and $f_{\text{primary}}$ is the P
 
 For theory explained in more detail, see the [primary_censored](https://primarycensored.epinowcast.org/dev/articles/primarycensored.html) documentation.
 
-We can now generate a random sample from the primary distribution
+We can now generate a random sample from the primary censored distribution
 
 ```@example getting-started
 Random.seed!(123)
@@ -232,18 +225,6 @@ rand(latent_dist)
 
 [`marginal`](@ref) inverts this to recover the marginal distribution.
 See [the latent section](@ref "Fitting the same model in latent form") of the Fitting with Turing.jl tutorial.
-
-## Key package features
-
-In addition to these main functions, the package also includes:
-
-- **Distributions.jl integration:** Full compatibility with the Distributions.jl ecosystem, supporting all standard distribution methods (`pdf`, `cdf`, `quantile`, `rand`, etc.).
-
-- **Analytical solutions:** For common combinations of primary event and delay distributions (e.g., uniform primary events with gamma, lognormal, or Weibull delays), analytical solutions provide significant computational speedups compared to numerical integration.
-
-- **Automatic differentiation compatibility:** Full support for automatic differentiation backends including ForwardDiff.jl, ReverseDiff.jl, Mooncake.jl, and Enzyme.jl for use in probabilistic programming and optimisation.
-
-- **Type stability:** Efficient implementation with type-stable operations for high-performance computation.
 
 ## Learning more
 

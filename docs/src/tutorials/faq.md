@@ -1,6 +1,5 @@
 # [Frequently Asked Questions](@id faq)
 
-This page contains frequently asked questions about CensoredDistributions.jl.
 If you have a question that is not answered here, please open a discussion on the GitHub repository.
 
 ## Working with tutorials
@@ -77,7 +76,7 @@ weekly_expected = Convolution(weekly_delay; lags = 7, width = 7)(infections)
 
 ### Q: Which distributions have analytical solutions for better performance?
 
-**A:** See the Analytical CDF Solutions tutorial in the [tutorials](@ref tutorials) section for details on which distribution combinations have optimized implementations.
+**A:** See the Analytical CDF Solutions tutorial in the [tutorials](@ref tutorials) section for details on which distribution combinations have closed forms.
 
 ### Q: Can I use this with automatic differentiation?
 
@@ -101,7 +100,7 @@ Against an adaptive quadrature reference (QuadGK, `rtol = 1e-13`), the largest C
 | `Weibull(0.8, 3)`, `ExponentiallyTilted(0, 1, 1.5)` | 1e-14 | 2e-5 |
 
 Quadrature loses accuracy when the delay density is not smooth at zero, as for a Weibull with shape below 1.
-Prefer the default solver there, or pass a larger payload such as `NumericSolver(GaussLegendre(; n = 32))`, which brings both Weibull cases below 3e-8.
+Prefer the default solver there, or pass a solver with more nodes, such as `NumericSolver(GaussLegendre(; n = 32))`, which brings both Weibull cases below 3e-8.
 The tilted closed forms are used where the CDF is at most 0.5, and the general convolution path above that, because the closed forms lose precision in the upper tail.
 Interval-censored masses in the upper tail are differenced on the survival side, so they keep their relative accuracy.
 The test suite checks far-tail log masses of a double interval censored Gamma against a `BigFloat` reference to a relative tolerance of `1e-10`.

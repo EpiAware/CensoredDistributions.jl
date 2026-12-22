@@ -1,43 +1,29 @@
 md"""
 # Analytical CDF solutions for primary censored distributions
 
-This tutorial demonstrates the analytical CDF solutions
-available in CensoredDistributions.jl.
-These analytical solutions provide significant performance
-improvements over numerical integration whilst maintaining
-machine precision accuracy.
+Some delay and primary event pairs have closed-form CDFs.
+`primary_censored` uses a closed form where there is one and quadrature otherwise.
+This tutorial shows which pairs have one, and compares the two for speed and accuracy.
 
-## Overview
-
-Primary event censoring occurs when the exact time of an
-initiating event is unknown but falls within a known window.
+Primary event censoring occurs when the time of an initiating event is only known to lie in a window.
 The observed time is the sum of:
-1. The primary event time (uncertain, within a window)
-2. A delay from the primary event to observation
-
-CensoredDistributions.jl provides analytical solutions for
-certain distribution combinations, automatically using them
-when available for optimal performance.
+1. the primary event time, somewhere in the window;
+2. the delay from the primary event to the observation.
 """
 
 md"""
-## Currently supported analytical solutions
+## Closed forms
 
-| Delay Distribution | Primary Distribution | Status |
-|-------------------|---------------------|---------|
-| Gamma, LogNormal, Weibull | Uniform | Analytical |
-| Exponential, Normal, Beta, Erlang, Chisq | Uniform | Analytical |
-| Pareto, InverseGamma | Uniform | Analytical |
-| Others | Any | Numerical |
+| Primary event | Delays with a closed form |
+|:--|:--|
+| `Uniform` | Gamma, LogNormal, Weibull, Exponential, Normal, Beta, Erlang, Chisq, Pareto, InverseGamma |
+| `ExponentiallyTilted` | Gamma, LogNormal, Weibull, Exponential, Normal, Uniform, Erlang, Chisq, LogLogistic |
 
-The closed forms live in
-[ConvolvedDistributions.jl](https://convolveddistributions.epiaware.org/dev/),
-which `primary_censored` uses for every evaluation.
-The Gamma, LogNormal and Weibull solutions follow the
-derivations implemented in the
-[primarycensored R package](https://primarycensored.epinowcast.org/),
-with detailed mathematical formulations available in their
-[analytical solutions vignette](https://primarycensored.epinowcast.org/articles/analytic-solutions.html).
+The tilted closed forms are used where the CDF is at most one half, and quadrature above that.
+The LogNormal, Weibull and LogLogistic ones are series.
+
+The formulas are in [ConvolvedDistributions.jl](https://convolveddistributions.epiaware.org/dev/).
+The Gamma, LogNormal and Weibull ones for a uniform primary event follow the [analytical solutions vignette](https://primarycensored.epinowcast.org/articles/analytic-solutions.html) of the primarycensored R package.
 """
 
 md"""
@@ -61,13 +47,8 @@ set_theme!(theme_latexfonts(); fontsize = 14)
 md"""
 ## Automatic method selection
 
-CensoredDistributions.jl automatically selects the
-appropriate method:
-- **Analytical** solutions when available
-  (optimal performance)
-- **Numerical** integration as fallback
-
-Let's see this in action with a Gamma distribution:
+A Gamma delay with a uniform primary event uses its closed form by default.
+Passing `method = NumericSolver()` forces quadrature:
 """
 
 ## Create a Gamma distribution for delays
@@ -327,8 +308,8 @@ fig_benchmarks
 md"""
 ## Accuracy verification
 
-The analytical solutions maintain machine precision
-accuracy. Let's verify this:
+The two methods should agree closely.
+The largest difference on a grid of delays shows how closely:
 """
 
 function compare_accuracy(dist, primary, name, x_range)
@@ -511,27 +492,8 @@ tests against numerical integration.
 """
 
 md"""
-## Summary
+## References
 
-The analytical CDF solutions in
-CensoredDistributions.jl provide:
-
-1. **Automatic optimisation**: The package automatically
-   uses analytical solutions when available
-2. **Significant speedup**: 15-100x performance
-   improvement over numerical integration
-3. **Machine precision accuracy**: Errors typically
-   < 1e-15
-4. **Consistent API**: Same interface whether using
-   analytical or numerical methods
-5. **Flexibility**: Can force numerical methods or use
-   custom solvers when needed
-
-### References
-
-- [primarycensored R package](https://primarycensored.epinowcast.org/):
-  Reference implementation with mathematical derivations
-- [Analytical solutions vignette](https://primarycensored.epinowcast.org/articles/analytic-solutions.html):
-  Detailed mathematical formulations
-- [park2024estimating](@cite): Background on truncation and double interval censoring
+- [Analytical solutions vignette](https://primarycensored.epinowcast.org/articles/analytic-solutions.html): the derivations.
+- [park2024estimating](@cite): background on truncation and double interval censoring.
 """

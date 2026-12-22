@@ -8,10 +8,6 @@ using ChainRulesCore: ChainRulesCore
 # so they carry no tangent. `@non_differentiable` covers reverse-mode AD
 # (ReverseDiff) without tracing the `unique`/sort internals; the parameter
 # gradient flows through the CDF evaluation in `_compute_boundary_cdfs`.
-#
-# The gamma-CDF `rrule`/`frule` formerly defined here now live in
-# `EpiAwareADToolsChainRulesCoreExt`; only this censoring-specific boundary
-# rule stays local.
 ChainRulesCore.@non_differentiable _collect_unique_boundaries(::Any, ::Any)
 
 end

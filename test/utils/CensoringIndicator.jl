@@ -7,8 +7,7 @@
     @test typeof(d) <: CensoredDistributions.CensoringIndicator
     @test d.dist === ic
 
-    # Also works with Distributions.jl's own Censored/Truncated types (#893:
-    # these should be first-class components everywhere a plain leaf is).
+    # Also works with Distributions.jl's own Censored/Truncated types.
     censored_d = indicate_censoring(censored(Normal(0, 1); upper = 2.0))
     @test censored_d.dist isa Distributions.Censored
 
@@ -67,7 +66,7 @@ end
     @test logpdf(d, (value = x, censored = true)) == logpdf(ic, x)
 
     # censored = false: the exact density of the UNDERLYING (unwrapped)
-    # dist - the invariant this feature exists for (CensoredDistributions#894).
+    # dist.
     @test logpdf(d, (value = x, censored = false)) == logpdf(base, x)
 
     # And that is NOT the same value as the censored contribution (interval
