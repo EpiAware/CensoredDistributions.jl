@@ -1,499 +1,108 @@
 md"""
 # Analytical CDF solutions for primary censored distributions
 
-Some delay and primary event pairs have closed-form CDFs.
-`primary_censored` uses a closed form where there is one and quadrature otherwise.
-This tutorial shows which pairs have one, and compares the two for speed and accuracy.
+For some pairs of delay and primary event the cdf has a formula.
+`primary_censored` uses the formula when there is one, and quadrature otherwise, so you do not have to choose.
+This page shows which pairs have one, and how much time it saves.
 
-Primary event censoring occurs when the time of an initiating event is only known to lie in a window.
-The observed time is the sum of:
-1. the primary event time, somewhere in the window;
-2. the delay from the primary event to the observation.
-"""
-
-md"""
-## Closed forms
+## Pairs with a formula
 
 | Primary event | Delays with a closed form |
 |:--|:--|
 | `Uniform` | Gamma, LogNormal, Weibull, Exponential, Normal, Beta, Erlang, Chisq, Pareto, InverseGamma |
 | `ExponentiallyTilted` | Gamma, LogNormal, Weibull, Exponential, Normal, Uniform, Erlang, Chisq, LogLogistic |
 
-The tilted closed forms are used where the CDF is at most one half, and quadrature above that.
-The LogNormal, Weibull and LogLogistic ones are series.
-
-The formulas are in [ConvolvedDistributions.jl](https://convolveddistributions.epiaware.org/dev/).
-The Gamma, LogNormal and Weibull ones for a uniform primary event follow the [analytical solutions vignette](https://primarycensored.epinowcast.org/articles/analytic-solutions.html) of the primarycensored R package.
-"""
-
-md"""
-### Packages used
+The tilted formulas are used where the cdf is at most one half, and quadrature above that.
+The tilted LogNormal, Weibull and LogLogistic ones are series.
 """
 
 using CensoredDistributions
 using ConvolvedDistributions: AnalyticalSolver, NumericSolver
 using Distributions
 using BenchmarkTools
-using CairoMakie
-using AlgebraOfGraphics
-using DataFramesMeta
-using Printf
-using Statistics
 using Integrals
+using CairoMakie, AlgebraOfGraphics
 
 CairoMakie.activate!(type = "png", px_per_unit = 2)
 set_theme!(theme_latexfonts(); fontsize = 14)
+delay = primary_censored(Gamma(2.0, 3.0), Uniform(0.0, 1.0))
 
 md"""
-## Automatic method selection
+## The time it saves
 
-A Gamma delay with a uniform primary event uses its closed form by default.
-Passing `method = NumericSolver()` forces quadrature:
+Each pair of bars is the time to evaluate one cdf.
+The longer bar forces quadrature with `method = NumericSolver()`.
 """
 
-## Create a Gamma distribution for delays
-gamma_delay = Gamma(2.0, 3.0)
-
-## Primary event window (uniform over 1 day)
-primary_uniform = Uniform(0.0, 1.0)
-
-## Default: uses analytical solution for Gamma
-pc_gamma_analytical = primary_censored(
-    gamma_delay, primary_uniform
-)
-
-## Force numerical integration
-pc_gamma_numerical = primary_censored(
-    gamma_delay, primary_uniform; method = NumericSolver()
-)
-
-## Store solver types for display
-solver_types = (
-    analytical = typeof(CensoredDistributions.solver_method(pc_gamma_analytical)),
-    numerical = typeof(CensoredDistributions.solver_method(pc_gamma_numerical)),
-)
-
-md"""
-Let's verify both methods give the same results:
-"""
-
-md"""
-```@raw html
-<details><summary>Show plotting code</summary>
-```
-"""
-
-x_compare = 0:0.5:10
-cdf_analytical_vals = cdf.(pc_gamma_analytical, x_compare)
-cdf_numerical_vals = cdf.(pc_gamma_numerical, x_compare)
-
-cdf_compare_df = vcat(
-    DataFrame(
-        x = collect(x_compare),
-        cdf = cdf_analytical_vals,
-        method = "Analytical"
-    ),
-    DataFrame(
-        x = collect(x_compare),
-        cdf = cdf_numerical_vals,
-        method = "Numerical"
-    )
-)
-
-fig_cdf_compare = draw(
-    data(cdf_compare_df) *
-        mapping(:x, :cdf => "CDF", color = :method => "Method") *
-        visual(Lines, linewidth = 2);
-    axis = (title = "CDF Comparison: Analytical vs Numerical",)
-);
-
-md"""
-```@raw html
-</details>
-```
-"""
-
-fig_cdf_compare
-
-md"""
-## Performance comparison
-
-Let's benchmark the performance difference between
-analytical and numerical methods:
-"""
-
-## Create distributions for benchmarking
-lognormal_delay = LogNormal(1.5, 0.75)
-weibull_delay = Weibull(2.0, 1.5)
-
-function benchmark_cdf_methods(
-        dist, primary, name;
-        x_values = [0.5, 1.0, 2.0, 5.0, 10.0, 20.0]
-    )
-    ## Create both versions
-    d_analytical = primary_censored(dist, primary)
-    d_numerical = primary_censored(
-        dist, primary; method = NumericSolver()
-    )
-
-    ## Benchmark at multiple x values
-    speedups = Float64[]
-    analytical_times = Float64[]
-    numerical_times = Float64[]
-
-    for x in x_values
-        bench_analytical = @benchmark(cdf($d_analytical, $x), samples = 100)
-        bench_numerical = @benchmark(cdf($d_numerical, $x), samples = 100)
-
-        ## Extract times in microseconds
-        time_analytical = median(
-            bench_analytical
-        ).time / 1000
-        time_numerical = median(
-            bench_numerical
-        ).time / 1000
-
-        push!(analytical_times, time_analytical)
-        push!(numerical_times, time_numerical)
-        push!(
-            speedups, time_numerical / time_analytical
-        )
-    end
-
-    return (
-        name = name,
-        x_values = x_values,
-        analytical_μs = analytical_times,
-        numerical_μs = numerical_times,
-        speedups = speedups,
-        mean_speedup = mean(speedups),
-        median_speedup = median(speedups),
-        min_speedup = minimum(speedups),
-        max_speedup = maximum(speedups),
-    )
-end
-
-## Run benchmarks for all supported distributions
-benchmark_results = [
-    benchmark_cdf_methods(
-        gamma_delay, primary_uniform, "Gamma"
-    ),
-    benchmark_cdf_methods(
-        lognormal_delay, primary_uniform, "LogNormal"
-    ),
-    benchmark_cdf_methods(
-        weibull_delay, primary_uniform, "Weibull"
-    ),
-];
-
-md"""
-```@raw html
-<details><summary>Show plotting code</summary>
-```
-"""
-
-## Summary statistics: build long-form DataFrames for AoG
-dist_names = [r.name for r in benchmark_results]
-mean_speedups = [r.mean_speedup for r in benchmark_results]
-min_speedups = [r.min_speedup for r in benchmark_results]
-max_speedups = [r.max_speedup for r in benchmark_results]
-
-summary_df = DataFrame(
-    distribution = dist_names,
-    mean_speedup = mean_speedups,
-    low = mean_speedups .- min_speedups,
-    high = max_speedups .- mean_speedups
-)
-
-speedup_long_df = vcat(
-    [
-        DataFrame(
-            distribution = r.name,
-            x = r.x_values,
-            speedup = r.speedups
-        ) for r in benchmark_results
-    ]...
-)
-
-times_long_df = vcat(
-    [
-        vcat(
-            DataFrame(
-                distribution = r.name,
-                x = r.x_values,
-                time_us = r.analytical_μs,
-                method = "Analytical"
-            ),
-            DataFrame(
-                distribution = r.name,
-                x = r.x_values,
-                time_us = r.numerical_μs,
-                method = "Numerical"
-            )
-        ) for r in benchmark_results
-    ]...
-)
-
-fig_benchmarks = Figure(size = (700, 900))
-
-## Mean performance improvement (bar) with error bars
-ax1 = Axis(
-    fig_benchmarks[1, 1],
-    title = "Mean Performance Improvement",
-    ylabel = "Speedup Factor",
-    xticks = (1:length(dist_names), dist_names)
-)
-barplot!(
-    ax1, 1:length(dist_names), mean_speedups,
-    color = :steelblue
-)
-errorbars!(
-    ax1, 1:length(dist_names), mean_speedups,
-    summary_df.low, summary_df.high;
-    whiskerwidth = 10
-)
-for (i, speedup) in enumerate(mean_speedups)
-    text!(
-        ax1, i, speedup + 5;
-        text = @sprintf("%.0fx", speedup),
-        align = (:center, :bottom)
-    )
-end
-
-## Speedup by x (log x)
-draw!(
-    fig_benchmarks[2, 1],
-    data(speedup_long_df) *
-        mapping(
-        :x,
-        :speedup => "Speedup Factor",
-        color = :distribution => "Distribution"
-    ) *
-        (
-        visual(Lines, linewidth = 2) +
-            visual(Scatter, markersize = 8)
-    );
-    axis = (
-        title = "Speedup Factor by x Value",
-        xscale = log10,
-    )
-)
-
-## Computation time comparison (log-log)
-draw!(
-    fig_benchmarks[3, 1],
-    data(times_long_df) *
-        mapping(
-        :x,
-        :time_us => "Time (microseconds)",
-        color = :distribution => "Distribution",
-        linestyle = :method => "Method"
-    ) *
-        visual(Lines, linewidth = 2);
-    axis = (
-        title = "Computation Time Comparison",
-        xscale = log10,
-        yscale = log10,
-    )
-);
-
-md"""
-```@raw html
-</details>
-```
-"""
-
-fig_benchmarks
-
-md"""
-## Accuracy verification
-
-The two methods should agree closely.
-The largest difference on a grid of delays shows how closely:
-"""
-
-function compare_accuracy(dist, primary, name, x_range)
-    d_analytical = primary_censored(dist, primary)
-    d_numerical = primary_censored(
-        dist, primary; method = NumericSolver()
-    )
-
-    ## Compute CDFs
-    cdf_analytical = [cdf(d_analytical, x) for x in x_range]
-    cdf_numerical = [cdf(d_numerical, x) for x in x_range]
-
-    ## Compute absolute errors
-    abs_errors = abs.(cdf_analytical .- cdf_numerical)
-
-    return (
-        name = name,
-        x = x_range,
-        analytical = cdf_analytical,
-        numerical = cdf_numerical,
-        errors = abs_errors,
-        max_error = maximum(abs_errors),
-    )
-end
-
-x_test = range(0.1, 20, length = 100)
-
-accuracy_gamma = compare_accuracy(
-    gamma_delay, primary_uniform, "Gamma", x_test
-)
-accuracy_lognormal = compare_accuracy(
-    lognormal_delay, primary_uniform,
-    "LogNormal", x_test
-)
-accuracy_weibull = compare_accuracy(
-    weibull_delay, primary_uniform,
-    "Weibull", x_test
-)
-
-## Store accuracy results for display
-max_errors = (
-    gamma = accuracy_gamma.max_error,
-    lognormal = accuracy_lognormal.max_error,
-    weibull = accuracy_weibull.max_error,
-)
-
-md"""
-```@raw html
-<details><summary>Show plotting code</summary>
-```
-"""
-
-## Build long-form DataFrames for CDF and error plots
-cdf_accuracy_df = vcat(
-    DataFrame(
-        x = collect(accuracy_gamma.x),
-        cdf = accuracy_gamma.analytical,
-        distribution = "Gamma"
-    ),
-    DataFrame(
-        x = collect(accuracy_lognormal.x),
-        cdf = accuracy_lognormal.analytical,
-        distribution = "LogNormal"
-    ),
-    DataFrame(
-        x = collect(accuracy_weibull.x),
-        cdf = accuracy_weibull.analytical,
-        distribution = "Weibull"
-    )
-)
-
-error_df = vcat(
-    DataFrame(
-        x = collect(accuracy_gamma.x),
-        err = accuracy_gamma.errors .+ 1.0e-17,
-        distribution = "Gamma"
-    ),
-    DataFrame(
-        x = collect(accuracy_lognormal.x),
-        err = accuracy_lognormal.errors .+ 1.0e-17,
-        distribution = "LogNormal"
-    ),
-    DataFrame(
-        x = collect(accuracy_weibull.x),
-        err = accuracy_weibull.errors .+ 1.0e-17,
-        distribution = "Weibull"
-    )
-)
-
-fig_acc = Figure(size = (700, 600))
-
-draw!(
-    fig_acc[1, 1],
-    data(cdf_accuracy_df) *
-        mapping(
-        :x,
-        :cdf => "CDF",
-        color = :distribution => "Distribution"
-    ) *
-        visual(Lines, linewidth = 2);
-    axis = (
-        title = "CDF Comparison: Analytical vs Numerical",
-    )
-)
-
-draw!(
-    fig_acc[2, 1],
-    data(error_df) *
-        mapping(
-        :x,
-        :err => "Absolute Error",
-        color = :distribution => "Distribution"
-    ) *
-        visual(Lines, linewidth = 2);
-    axis = (
-        title = "Absolute Error: |Analytical - Numerical|",
-        yscale = log10,
-        limits = (nothing, (1.0e-17, 1.0e-13)),
-    )
-);
-
-md"""
-```@raw html
-</details>
-```
-"""
-
-fig_acc
-
-md"""
-## Exploring available closed forms
-
-`PrimaryCensored` wraps `ConvolvedDistributions.Convolved((primary_event, dist))`,
-so the closed forms come from ConvolvedDistributions.
-Its `has_closed_form` reports whether a pair evaluates without quadrature:
-"""
-
-using ConvolvedDistributions: convolved, has_closed_form
-
-closed_forms = [
-    string(nameof(typeof(delay))) =>
-        has_closed_form(convolved(primary_uniform, delay))
-        for delay in (
-            gamma_delay, Gamma(2.0, 1.5), LogNormal(1.5, 0.75),
-            Weibull(2.0, 1.5), Exponential(2.0), Normal(5.0, 1.0),
-        )
+time_cdf(d) = 1.0e6 * @belapsed(cdf($d, 5.0), samples = 50)
+delays = [
+    "Gamma" => Gamma(2.0, 3.0), "LogNormal" => LogNormal(1.5, 0.75),
+    "Weibull" => Weibull(2.0, 5.0),
 ]
-
-md"""
-## Custom solver options
-
-The `method` keyword sets the quadrature used whenever no closed form
-applies, here for a truncated Normal primary event:
-"""
-
-truncated_primary = truncated(Normal(0.5, 0.3), 0.0, 1.0)
-
-## Default solver (GaussLegendre, AD-friendly)
-pc_default = primary_censored(gamma_delay, truncated_primary)
-
-## Custom solver (HCubatureJL from Integrals.jl)
-pc_custom = primary_censored(
-    gamma_delay, truncated_primary; method = AnalyticalSolver(HCubatureJL())
+window = Uniform(0.0, 1.0)
+timings = (
+    delay = repeat(first.(delays), 2),
+    time = [
+        [time_cdf(primary_censored(d, window)) for (_, d) in delays];
+        [
+            time_cdf(primary_censored(d, window; method = NumericSolver()))
+                for (_, d) in delays
+        ]
+    ],
+    method = repeat(["formula", "quadrature"]; inner = length(delays)),
+)
+draw(
+    data(timings) *
+        mapping(
+        :delay => "", :time => "Time for one cdf (µs)",
+        color = :method => "", dodge = :method
+    ) *
+        visual(BarPlot);
+    figure = (size = (600, 350),)
 )
 
-solver_info = (
-    default = typeof(CensoredDistributions.solver_method(pc_default).solver),
-    custom = typeof(CensoredDistributions.solver_method(pc_custom).solver),
+md"""
+## Pairs with no formula
+
+Any other primary event works in the same way.
+Here infections cluster around the middle of the day.
+"""
+
+midday = truncated(Normal(0.5, 0.1), 0.0, 1.0)
+ts = collect(range(0.0, 4.0; length = 200))
+curves = (
+    t = repeat(ts, 2),
+    density = [
+        pdf.(primary_censored(Exponential(1.0), window), ts);
+        pdf.(primary_censored(Exponential(1.0), midday), ts)
+    ],
+    primary = repeat(["any time of day", "around midday"]; inner = length(ts)),
+)
+draw(
+    data(curves) *
+        mapping(
+        :t => "Recorded delay (days)", :density => "Density",
+        color = :primary => "Infected"
+    ) *
+        visual(Lines, linewidth = 2);
+    figure = (size = (600, 350),)
 )
 
 md"""
-## Adding analytical solutions
-
-New closed forms for a delay and a `Uniform` primary event belong in
-ConvolvedDistributions, which `PrimaryCensored` uses automatically.
-Derive the formula following the
-[primarycensored R package vignette](https://primarycensored.epinowcast.org/articles/analytic-solutions.html),
-then add it there as a `ConvolvedDistributions.convolved_cdf` method with
-tests against numerical integration.
+The default quadrature works with automatic differentiation.
+To use another rule, pass it in a solver, here one from Integrals.jl.
 """
 
-md"""
-## References
+primary_censored(
+    Exponential(1.0), midday; method = AnalyticalSolver(HCubatureJL())
+);
 
-- [Analytical solutions vignette](https://primarycensored.epinowcast.org/articles/analytic-solutions.html): the derivations.
-- [park2024estimating](@cite): background on truncation and double interval censoring.
+md"""
+## Add a formula
+
+The formulas are in [ConvolvedDistributions.jl](https://convolveddistributions.epiaware.org/stable/), and a new one belongs there as a `convolved_cdf` method.
+CensoredDistributions then uses it without any change.
+
+The Gamma, LogNormal and Weibull formulas for a uniform primary event follow the [analytical solutions vignette](https://primarycensored.epinowcast.org/articles/analytic-solutions.html) of the primarycensored R package.
+[park2024estimating](@cite) gives the background.
 """
