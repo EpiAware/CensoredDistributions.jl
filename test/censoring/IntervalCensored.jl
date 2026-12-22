@@ -934,7 +934,7 @@ end
         primary_censored(Frechet(3.0, 2.0), Uniform(0.0, 1.0)),
     )
     xs = collect(0.5:1.0:60.5)
-    for pc in pcs, dist in (pc, truncated(pc; upper = 30.0))
+    for dist in pcs
         @test isequal(
             CensoredDistributions._batched_cdf(dist, xs),
             [CensoredDistributions._cdf_ad_safe(dist, x) for x in xs]
@@ -946,32 +946,16 @@ end
     end
 end
 
-@testitem "Batched boundary CDFs at the edges of the support" begin
+@testitem "Interval-censored cdf at the edges of a truncated support" begin
     using Distributions
 
     pc = primary_censored(Gamma(2.0, 1.5), Uniform(0.0, 1.0))
-    # Points below, at and above the truncation bounds reach the guards.
-    xs = [0.5, 1.0, 1.5, 2.0, 2.5, 10.0, 12.0, 12.5]
-    for dist in (truncated(pc; lower = 2.0), truncated(pc, 2.0, 12.0))
-        @test isequal(
-            CensoredDistributions._batched_cdf(dist, xs),
-            [CensoredDistributions._cdf_ad_safe(dist, x) for x in xs]
-        )
-        @test isequal(
-            CensoredDistributions._batched_ccdf(dist, xs),
-            [CensoredDistributions._ccdf_ad_safe(dist, x) for x in xs]
-        )
-    end
-
-    # No boundary inside the support: every value is a guard.
-    d = interval_censored(truncated(pc; upper = 5.0), 1.0)
-    for bs in ([-2.0, -1.0, 0.0], [5.0, 6.0, 7.0], [-1.0, 0.0, 5.0, 6.0])
-        lo = minimum(get_dist(d))
-        @test isequal(
-            CensoredDistributions._compute_boundary_cdfs(d, bs),
-            [b <= lo ? 0.0 : 1.0 for b in bs]
-        )
-    end
+    d = interval_censored(truncated(pc, 2.0, 5.0), 1.0)
+    # Every interval end here is at or past an edge.
+    @test cdf(d, [-3.0, 0.0, 1.0]) == zeros(3)
+    @test cdf(d, [4.0, 5.0, 9.0]) == ones(3)
+    @test pdf(d, [0.0, 1.0, 5.0, 9.0]) == zeros(4)
+    @test sum(pdf(d, [2.0, 3.0, 4.0])) ≈ 1
 end
 
 @testitem "Batched interval-censored cdf matches the scalar cdf" begin
@@ -996,19 +980,69 @@ end
     end
 end
 
-@testitem "Censoring refuses a law with point masses it cannot place" begin
+@testitem "Interval censoring groups a discrete law exactly" begin
     using Distributions
 
-    # Differencing the CDF would count a mass on an interval's end in the
-    # wrong interval, and quadrature would miss one altogether.
-    for d in (Poisson(3.0), Dirac(4.5), interval_censored(Gamma(2.0, 1.5), 1))
-        @test_throws ArgumentError interval_censored(d, 1.0)
-        @test_throws ArgumentError interval_censored(d, [0.0, 2.0, 5.0])
-    end
-    # A duck-typed law that draws integers is discrete too.
+    # A count law with only the duck-typed methods.
     struct DuckCount end
     Base.eltype(::Type{DuckCount}) = Int
-    @test_throws ArgumentError interval_censored(DuckCount(), 1.0)
+    Base.minimum(::DuckCount) = 0
+    Base.maximum(::DuckCount) = Inf
+    for f in (:pdf, :logpdf, :cdf, :logcdf, :ccdf, :logccdf)
+        @eval Distributions.$f(::DuckCount, x::Real) = $f(Poisson(9.0), x)
+    end
+
+    daily = double_interval_censored(
+        Gamma(2.0, 4.0), Uniform(0, 1); interval = 1
+    )
+    # Every point of these laws is an integer, so an interval's mass is a sum.
+    laws = (
+        Poisson(9.0), NegativeBinomial(3.0, 0.2), Binomial(30, 0.3),
+        Dirac(7), Skellam(3.0, 4.0), DuckCount(), daily,
+    )
+    mass(d, a, b) = sum(pdf(d, k) for k in a:(b - 1); init = 0.0)
+    for d in laws, w in (1, 3, 7)
+        ic = interval_censored(d, w)
+        starts = (-3w):w:(8w)
+        masses = [mass(d, a, a + w) for a in starts]
+        @test pdf.(ic, starts) ≈ masses atol = 1.0e-12
+        @test pdf(ic, collect(starts)) ≈ masses atol = 1.0e-12
+        @test logpdf(ic, collect(starts)) ≈ log.(masses) atol = 1.0e-9
+        @test cdf.(ic, starts) ≈ [cdf(d, a + w - 1) for a in starts]
+        @test cdf(ic, collect(starts)) ≈ cdf.(ic, starts)
+        @test ccdf.(ic, starts) ≈ [ccdf(d, a + w - 1) for a in starts]
+    end
+    # Arbitrary boundaries keep the mass outside them at the ends.
+    d = Poisson(9.0)
+    ic = interval_censored(d, [5, 9, 12])
+    @test pdf(ic, [5, 9, 12]) ≈ [mass(d, 0, 9), mass(d, 9, 12), ccdf(d, 11)]
+end
+
+@testitem "Interval censoring a discrete law agrees with its draws" begin
+    using Distributions, Random
+
+    ic = interval_censored(Poisson(9.0), 7)
+    draws = rand(Xoshiro(1), ic, 100_000)
+    for a in (0, 7, 14)
+        @test count(==(a), draws) / 1.0e5 ≈ pdf(ic, a) atol = 5.0e-3
+    end
+    @test quantile(ic, cdf(Poisson(9.0), 6) - 1.0e-6) == 0
+    @test quantile(ic, cdf(Poisson(9.0), 6) + 1.0e-6) == 7
+end
+
+@testitem "Censoring refuses a law with mass it cannot place" begin
+    using Distributions
+
+    # Right censoring puts mass on the bound, so it goes last.
+    d = Gamma(2.0, 1.5)
+    @test_throws ArgumentError interval_censored(censored(d; upper = 10), 1)
+    @test_throws ArgumentError interval_censored(
+        censored(d; upper = 10), [0, 5, 10]
+    )
+    late = censored(interval_censored(d, 1); upper = 10)
+    @test pdf(late, 10) ≈ ccdf(d, 10)
+
+    # Quadrature would miss a point mass altogether.
     for d in (Dirac(4.5), Poisson(3.0) + 0.5)
         @test_throws ArgumentError primary_censored(d, Uniform(0, 1))
     end
@@ -1035,4 +1069,62 @@ end
     # from the log survival. Exact value by quadrature in `BigFloat`.
     d = interval_censored(truncated(Gamma(2.5, 2.0); upper = 152), 1)
     @test logccdf(d, 149) ≈ -69.2587833637717 rtol = 1.0e-10
+end
+
+@testitem "Truncated interval masses are accurate far into the tail" begin
+    using Distributions
+
+    # Survival of `Gamma(2, 3 / 2)` plus a uniform day, for `x >= 1`.
+    part(a) = 1.5 * (2 + a / 1.5) * exp(-a / 1.5)
+    sf(x) = part(big(x) - 1) - part(big(x))
+    ys = [5, 14, 25, 45, 58]
+    exact = [Float64((sf(y) - sf(y + 1)) / (1 - sf(60))) for y in ys]
+    d = double_interval_censored(
+        Gamma(2.0, 1.5), Uniform(0, 1); upper = 60, interval = 1
+    )
+    @test all(isapprox.(pdf.(d, ys), exact; rtol = 1.0e-10))
+    @test all(isapprox.(pdf(d, ys), exact; rtol = 1.0e-10))
+    @test all(isapprox.(logpdf(d, ys), log.(exact); atol = 1.0e-10))
+end
+
+@testitem "Interval censoring groups a truncated count exactly" begin
+    using Distributions
+
+    # Bounds inside an interval, on its start, and just before its end.
+    for law in (Poisson(9.0), NegativeBinomial(3.0, 0.2), Binomial(30, 0.3)),
+            (lo, hi) in ((3, 17), (7, 14), (0, 13), (5, nothing), (nothing, 16))
+
+        d = interval_censored(truncated(law, lo, hi), 7)
+        a, b = something(lo, 0), something(hi, 400)
+        mass(l, u) = sum(pdf(law, k) for k in max(l, a):min(u, b); init = 0.0)
+        total = mass(0, 400)
+        starts = -7:7:28
+        exact = [mass(s, s + 6) / total for s in starts]
+        @test pdf.(d, starts) ≈ exact atol = 1.0e-13
+        @test pdf(d, collect(starts)) ≈ exact atol = 1.0e-13
+        @test cdf.(d, starts) ≈ cumsum(exact) atol = 1.0e-13
+        @test cdf(d, collect(starts)) ≈ cumsum(exact) atol = 1.0e-13
+        @test sum(pdf.(d, 0:7:399)) ≈ 1
+    end
+end
+
+@testitem "Interval censoring a count is accurate in both tails" begin
+    using Distributions
+
+    exact(law, r) = Float64(sum(big(pdf(law, k)) for k in r))
+    for (law, starts) in (
+            (Poisson(9.0), (0, 28, 70)), (Poisson(200.0), (49, 350)),
+            (NegativeBinomial(3.0, 0.2), (0, 140)),
+            (Binomial(300, 0.3), (14, 203)),
+        )
+        d = interval_censored(law, 7)
+        for s in starts
+            @test pdf(d, s) ≈ exact(law, s:(s + 6)) rtol = 1.0e-9
+            @test pdf(d, [s])[1] ≈ exact(law, s:(s + 6)) rtol = 1.0e-9
+        end
+    end
+    # Boundaries that do not start at zero, with a gap below.
+    d = interval_censored(Poisson(9.0), [4, 6, 11, 20])
+    @test pdf(d, 6) ≈ exact(Poisson(9.0), 6:10)
+    @test pdf(interval_censored(Poisson(3.0), 1), 0) ≈ exp(-3)
 end
