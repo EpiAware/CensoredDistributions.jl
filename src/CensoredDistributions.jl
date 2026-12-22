@@ -26,7 +26,7 @@ module CensoredDistributions
 # Non-submodule imports
 using DocStringExtensions: @template, DOCSTRING, EXPORTS, IMPORTS, TYPEDEF,
     TYPEDFIELDS, TYPEDSIGNATURES
-using Random: AbstractRNG, default_rng, Xoshiro
+using Random: AbstractRNG, default_rng, randexp, Xoshiro
 
 # Import functions that we extend (for method extension)
 import Distributions: params, insupport, pdf, logpdf, cdf, logcdf,

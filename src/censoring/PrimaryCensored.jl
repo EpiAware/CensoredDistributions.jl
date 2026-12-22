@@ -261,11 +261,36 @@ function Base.rand(rng::AbstractRNG, d::Truncated{<:PrimaryCensored})
     d0 = d.untruncated
     lower = d.lower
     upper = d.upper
+    # A defective law with no upper bound also keeps its `missing` draws, which
+    # have no time to solve for.
+    proper = upper !== nothing ||
+        ConvolvedDistributions.occurrence_probability(d0) >= 1
+    if proper && d.logtp < log(_REJECTION_MASS)
+        return _solve_truncated_draw(rng, d)
+    end
     r = rand(rng, d0)
     while !_accept_truncated_draw(r, lower, upper)
         r = rand(rng, d0)
     end
     return r
+end
+
+# Below this kept mass, solving for a draw takes less time than drawing from the
+# whole law until one lands inside the bounds.
+const _REJECTION_MASS = 1.0e-3
+
+# Invert the CDF, or above the median the survival function, at a uniform share
+# of the kept mass.
+function _solve_truncated_draw(rng::AbstractRNG, d::Truncated)
+    d0 = d.untruncated
+    log_share = d.logtp - randexp(rng)
+    x = if d.lcdf > 0.5
+        beyond = d.upper === nothing ? -Inf : logccdf(d0, d.upper)
+        cdf_bracket_quantile(d0, logaddexp(beyond, log_share); tail = :logccdf)
+    else
+        cdf_bracket_quantile(d0, d.lcdf + exp(log_share))
+    end
+    return clamp(x, minimum(d), maximum(d))
 end
 
 # A defective delay draws `missing` when the event never occurs: above any
