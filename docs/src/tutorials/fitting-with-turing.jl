@@ -3,30 +3,9 @@ md"""
 
 ## Introduction
 
-### What are we going to do in this exercise
-
-We'll demonstrate how to use `CensoredDistributions.jl` in conjunction with
-Turing.jl for Bayesian inference of epidemiological delay distributions.
-We'll cover the following key points:
-
-1. Defining a simple delay distribution model without observation processes.
-2. Exploring the prior distribution of this model.
-3. Defining a Bayesian model that incorporates double censoring and right
-   truncation
-4. Generating synthetic data from the model using fixed parameters
-5. Fitting a naive model that ignores censoring
-6. Fitting a model that accounts for secondary event censoring and
-   truncation but not primary event censoring.
-7. Fitting the full model that accounts for double censoring and right
-   truncation.
-8. Using improved weight conditioning with joint observations and
-   fix() patterns
-9. Demonstrating StatsBase.AbstractWeights integration patterns
-
-## What might I need to know before starting
-
-This tutorial builds on the concepts introduced in
-[Getting Started with CensoredDistributions.jl](@ref getting-started).
+This tutorial fits a delay distribution with Turing.jl.
+It simulates double interval censored, right-truncated data, then fits a naive model, a model without primary event censoring, and the full model in marginal and latent form.
+It builds on [Getting started](@ref getting-started).
 
 We sample with Mooncake forward-mode AD
 (`AutoMooncakeForward`); see
@@ -56,13 +35,10 @@ import Mooncake
 md"""
 ## Generate synthetic data using Turing model simulation
 
-We'll generate synthetic data by simulating from our Turing model with
-known true parameters. This approach ensures consistency between the
-data generation process and the model we'll use for inference,
-demonstrating how Turing models can be used for both simulation and
-fitting.
+We simulate from the Turing model with known parameters, so the same model
+is used to simulate and to fit.
 
-The proper Turing simulation approach:
+To simulate:
 1. Define a Turing model that incorporates double censoring and right
    truncation
 2. Create a model instance with missing observations for simulation
@@ -478,7 +454,7 @@ interval_only_fit = sample(
 summarystats(interval_only_fit)
 
 md"""
-Lets plot the posterior compared to the true values again. `to_submodel()`
+Let's plot the posterior compared to the true values again. `to_submodel()`
 automatically prefixes the LHS name to all variables in the inner model
 (so `mu` becomes `dist.mu`). Using FlexiChains' `Prefixed` wrapper in
 `plot_fit_with_truth` handles that transparently, so the same helper
@@ -494,8 +470,7 @@ md"""
 ## Fitting the double censored model
 
 Now we'll fit the full model that accounts for the censoring
-process. Since the CensoredDistributions_model was defined earlier
-and used for simulation, we'll reuse it for fitting. Here we fix
+process, reusing the model that simulated the data. Here we fix
 the censoring windows and observation time based on the observed
 data and then condition on the weighted observations.
 """
@@ -519,9 +494,7 @@ CensoredDistributions_mdl()
 
 md"""
 Now we fit the model to recover the true parameters from the
-synthetic data we generated earlier. This demonstrates the
-package's ability to perform accurate parameter recovery when
-the censoring process is properly modelled.
+synthetic data we generated earlier.
 """
 
 t_marginal = @elapsed CensoredDistributions_fit = sample(

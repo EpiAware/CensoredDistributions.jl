@@ -38,7 +38,7 @@ for more nodes or adaptive accuracy, as in
 - `method`: The solver method and its quadrature payload (see above). Defaults
   to `AnalyticalSolver(GaussLegendre(; n = 8))`.
 
-This is useful for modeling:
+This is useful for modelling:
 - Infection-to-symptom onset times when infection time is uncertain
 - Exposure-to-outcome delays with uncertain exposure timing
 - Any process where the initiating event time has uncertainty

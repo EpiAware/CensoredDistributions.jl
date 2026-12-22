@@ -2,7 +2,7 @@
 
 Documentation for `CensoredDistributions.jl`'s public interface.
 
-See the Internals section of the manual for internal package docs covering all submodules.
+See [Internal Documentation](internals.md) for the internal functions.
 
 ## Contents
 

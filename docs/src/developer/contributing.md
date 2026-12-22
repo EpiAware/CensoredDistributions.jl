@@ -1,7 +1,5 @@
 # [Contributing](@id contributing)
 
-This page details the guidelines that should be followed when contributing to CensoredDistributions.jl.
-
 ## Getting started
 
 Before contributing, please:
@@ -32,7 +30,7 @@ CensoredDistributions.jl/
 │   └── src/              # Documentation source files
 └── benchmark/
     ├── Project.toml       # Benchmark environment
-    └── runbenchmarks.jl   # Benchmark suite
+    └── benchmarks.jl      # Benchmark suite
 ```
 
 ## Development commands
@@ -58,7 +56,7 @@ task benchmark    # Run benchmarks
 
 ### Detailed commands
 
-For advanced usage or when tasks don't cover specific needs, use the underlying Julia commands:
+The underlying Julia commands are:
 
 ```bash
 # Full test suite (recommended for CI and final checks)
@@ -72,9 +70,6 @@ julia --project=test test/runtests.jl skip_quality
 
 # Build complete documentation (includes Literate tutorial processing)
 julia --project=docs docs/make.jl
-
-# Execute benchmark suite
-julia --project=benchmark benchmark/runbenchmarks.jl
 ```
 
 ## Testing strategy
@@ -95,11 +90,6 @@ The test environment (`test/Project.toml`) includes:
 - The main package in development mode
 - Quality assurance tools
 
-Use `skip_quality` argument during development to bypass slow quality checks:
-```bash
-julia --project=test test/runtests.jl skip_quality
-```
-
 ## Documentation
 
 ### Literate.jl tutorials
@@ -114,7 +104,7 @@ You can run them directly in the REPL or as scripts.
 
 1. **Adding new tutorials**:
    - Create a `.jl` file in `docs/src/tutorials/`
-   - Add a `Literate.markdown()` call in `docs/make.jl`
+   - List it in `LIGHT_TUTORIALS` or `HEAVY_TUTORIALS` in `docs/docs_config.jl`
    - Add the generated `.md` file to `docs/pages.jl`
 
 2. **Tutorial format**:
@@ -143,8 +133,8 @@ You can run them directly in the REPL or as scripts.
 ## Branches and workflow
 
 - **Feature branches**: Create feature branches for new development
-- **Main branch**: Features are merged into `main` when ready
-- **Releases**: Automatic releases are created when versions are tagged
+- **Development branch**: Open pull requests against `dev`
+- **Releases**: See the [release process](@ref developer-release-process)
 
 ## Style guide
 
@@ -159,49 +149,38 @@ Key points:
 
 ### Documentation standards
 
-All docstrings use the DocStringExtensions.jl template system defined in `src/docstrings.jl`:
+The templates in `src/docstrings.jl` add the signature to every function docstring, and the type definition and field table to every type docstring.
+Write only the prose, in a raw string so that LaTeX needs no escaping:
 
-**Functions**: Use `$(TYPEDSIGNATURES)` for automatic signature generation:
 ```julia
-@doc "
-$(TYPEDSIGNATURES)
+@doc raw"""
 
 Brief description of the function.
 
 # Arguments
-- `param1`: Description (no type annotations needed)
-- `param2`: Description
+- `param1`: What it is for, not its type
+- `param2`: What it is for
 
 # Keyword Arguments
-- `kwarg1`: Description
-"
-function my_function(param1, param2; kwarg1=default)
+- `kwarg1`: What it is for
+"""
+function my_function(param1, param2; kwarg1 = default)
     # implementation
 end
 ```
 
-**Structs**: Use `$(TYPEDEF)` and `$(TYPEDFIELDS)` with inline field documentation:
+Document each field of a type with a string above it:
+
 ```julia
-@doc "
-$(TYPEDEF)
+@doc raw"""
 
 Description of the struct.
-
-$(TYPEDFIELDS)
-"
+"""
 struct MyStruct
-    "Description of field1"
+    "Description of field1."
     field1::Type1
-    "Description of field2"
-    field2::Type2
 end
 ```
-
-**Key rules**:
-- **Never use `@doc raw"`** - it bypasses the template system
-- **Don't repeat type information** in argument descriptions since `$(TYPEDSIGNATURES)` shows them
-- **Use `@doc "` (not `@doc """`)** to allow macro expansion
-- **Document argument purpose**, not types
 
 ## Code quality
 
@@ -224,7 +203,7 @@ Before submitting a pull request:
 
 The project includes several quality assurance tools:
 - **Aqua.jl**: Checks for common package issues
-- **JET.jl**: Static analysis for type stability (available in developer environment)
+- **JET.jl**: Static analysis for type stability, run with `task test-jet`
 - **DocTest.jl**: Ensures documentation examples work
 
 ## Adding new features
@@ -233,7 +212,6 @@ The project includes several quality assurance tools:
 2. **Implement feature**: Add implementation in `src/`
 3. **Document feature**: Add docstrings and update documentation if needed
 4. **Test thoroughly**: Run full test suite
-5. **Update changelog**: Add entry describing the change
 
 ## Advanced development resources
 

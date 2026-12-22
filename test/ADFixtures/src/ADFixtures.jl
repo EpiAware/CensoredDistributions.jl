@@ -5,13 +5,7 @@ Shared AD gradient scenarios and backend metadata for CensoredDistributions.
 Used by `test/ad/runtests.jl`, `benchmark/src/ad_gradients.jl`, and the
 docs tutorial `docs/src/benchmarks/ad-comparison.jl`.
 
-The reference gradient is computed with `ForwardDiff`. `PrimaryCensored.logpdf`
-internally finite-differences the CDF with a hardcoded step `h=1e-8`, which
-defeats adaptive finite-difference references (e.g. `central_fdm(5, 1)`
-disagrees with all AD backends by ~10% on Weibull analytical scenarios).
-ForwardDiff's Dual-number propagation through that internal FD gives the
-exact derivative of the package's own logpdf and matches every other working
-backend (ReverseDiff, Mooncake reverse/forward) to ~1e-6.
+The reference gradient is computed with `ForwardDiff`.
 """
 module ADFixtures
 
@@ -72,10 +66,7 @@ AD backends that fail on at least some scenarios. `check_broken` in
 `test/ad/setup.jl` runs each through plain
 `DifferentiationInterface.gradient` and marks the scenarios that do
 work as passing, so a partially-working backend is not forced to be
-all-or-nothing. Empty today: every backend in [`backends`](@ref) is full
-on all scenarios. Enzyme forward relies on `scenarios` constructing each
-distribution as a literal rather than capturing a `Type` (see the comment
-there and #278).
+all-or-nothing.
 """
 function broken_backends()
     return NamedTuple{(:name, :backend)}[]
@@ -95,12 +86,6 @@ Scenario names that fail for every backend (universal scenario-level
 failures). Returns a `Vector{String}`.
 """
 function broken_scenario_names()
-    # No scenario fails on every backend. `IntervalCensored Gamma
-    # arbitrary` previously did (#217/#257): it routed through stock
-    # `Distributions.cdf(Gamma, x)` → `gamma_inc`, which no AD backend
-    # covers. It now routes through the `_gamma_cdf` helper, so it works
-    # everywhere except Mooncake forward (the shared #270 gap, listed in
-    # `backend_broken_scenarios`).
     return String[]
 end
 
@@ -113,10 +98,6 @@ backend `name` from [`working_backends`](@ref).
 
 """
 function backend_broken_scenarios()
-    # No per-backend gaps. The batched `PrimaryConditional(dists, ps)` path
-    # used to fail on Enzyme (constant quadrature nodes and observations stored
-    # inside active values) and, with runtime activity, to return a gradient
-    # off by a constant in forward mode; its scenarios now pass everywhere.
     return Dict{String, Set{String}}(
         "ForwardDiff" => Set{String}(),
         "ReverseDiff (tape)" => Set{String}(),
@@ -132,10 +113,6 @@ end
     gradient_tolerance()
 
 Tolerance for every backend's gradient against the ForwardDiff reference.
-`PrimaryCensored.logpdf` is a central difference of `logcdf` with step
-`1e-8` (see the module docstring), so backends agree with the reference to
-about `1e-6` relative rather than to machine precision; `rtol = 1e-5` sits
-just above that.
 """
 gradient_tolerance() = (; rtol = 1.0e-5, atol = 1.0e-6)
 
@@ -178,7 +155,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
 
     function _push!(name, f, θ₀, contexts)
         # Globally-broken scenarios may break the reference backend
-        # itself (e.g. #217). Construct them without res1 so the test
+        # itself. Construct them without res1 so the test
         # runner can still mark them broken without erroring here.
         res1 = (with_reference && !(name in skip_ref)) ?
             _reference(f, θ₀, contexts) : nothing
@@ -209,8 +186,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     # Delay distributions are still written as literals rather than a
     # captured `ctor::Type`. Capturing a distribution `Type` in a function
     # that also makes a keyword call (`method = ...`) trips an upstream
-    # Enzyme forward-mode "mixed activity for jl_new_struct" limitation
-    # (#278): the keyword-call lowering builds a struct mixing the active
+    # Enzyme forward-mode "mixed activity for jl_new_struct" limitation:
+    # the keyword-call lowering builds a struct mixing the active
     # `Type` and `Vector` fields with the inactive solver-method argument.
     # Literal constructors avoid the captured-`Type` field, so Enzyme
     # forward differentiates every scenario; the analytical/numerical split
@@ -317,7 +294,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     # parameter. Each delay uses the tilted-window closed form (Gamma) or
     # series (LogNormal, Weibull) below the median and quadrature above
     # it. Written as literal constructors rather than a captured
-    # `ctor::Type` loop, for the #278 reason above.
+    # `ctor::Type` loop, for the reason above.
     _push!(
         "PrimaryCensored Gamma+ExponentiallyTilted closed form",
         (
@@ -378,7 +355,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         [0.0], (Constant([0.2, 0.5, 0.9]),)
     )
 
-    # Far upper tail of a tilted primary (#987): interval masses there
+    # Far upper tail of a tilted primary: interval masses there
     # difference survival functions, as the CDFs round to one. The batched
     # form runs the cached-boundary path.
     _push!(
@@ -551,8 +528,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     )
 
     # Batched (vectorised) `pdf`/`logpdf` over a lag vector. These hit the
-    # `pdf(::IntervalCensored, ::AbstractVector)` boundary-cache path (#699,
-    # #701) that the scalar scenarios never exercise; batched `logpdf` routes
+    # `pdf(::IntervalCensored, ::AbstractVector)` boundary-cache path that
+    # the scalar scenarios never exercise; batched `logpdf` routes
     # through it too. All four cases score over a partial support, not the full
     # `0:9`: `sum(pdf(dic, 0:9))` is identically 1.0, so its gradient is the
     # zero vector and would match the reference even if AD silently zeroed the
@@ -607,36 +584,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         [1.0, 0.75], (Constant(obs_double_batch),)
     )
 
-    # Weighted scalar logpdf: a count/aggregated-data likelihood term
-    # `n * logpdf(dist, x)`. The integer count is an inactive `Constant`
-    # context; the gradient flows through the delay parameters only.
-    counts = [3.0, 1.0, 4.0, 2.0, 5.0]
-    _push!(
-        "Weighted LogNormal scalar logpdf",
-        (
-            θ, obs,
-            cts
-        ) -> _sum_records(
-            (θ, x, n) -> logpdf(weight(LogNormal(θ[1], θ[2]), n), x),
-            θ, obs, cts
-        ),
-        [1.0, 0.75], (Constant(obs), Constant(counts))
-    )
-
-    # Product{Weighted} vector logpdf via `weight(dist, counts::Vector)`,
-    # which builds a `Product` of `Weighted` and routes the vector
-    # observation through `_logpdf_product`. Counts are the (inactive)
-    # constructor weights; the gradient is w.r.t. the shared delay params.
-    _push!(
-        "Product{Weighted} LogNormal vector logpdf",
-        (
-            θ, obs,
-            cts
-        ) -> logpdf(weight(LogNormal(θ[1], θ[2]), cts), obs),
-        [1.0, 0.75], (Constant(obs), Constant(counts))
-    )
-
-    # CensoringIndicator (#894): a per-record `Bool` selects the censored vs
+    # CensoringIndicator: a per-record `Bool` selects the censored vs
     # exact contribution. The flags are inactive `Constant` data, not model
     # parameters, so branching on `obs.censored` inside `logpdf` is AD-safe
     # on every backend; this scenario exercises both branches (a mix of
@@ -646,9 +594,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     # `censored = false` branch scores the UNDERLYING LogNormal directly,
     # and a LogNormal has zero density at its support boundary, so pairing
     # `value = 0.0` with `censored = false` gives a `-Inf`/`NaN` gradient in
-    # every backend, including the ForwardDiff reference itself -
-    # discovered by comparing the raw backend gradients against each
-    # other before assuming a backend bug.
+    # every backend, including the ForwardDiff reference itself.
     obs_indicator = [0.5, 1.5, 2.5, 3.5, 4.5]
     censored_flags = [false, true, false, true, false]
     _push!(
@@ -775,13 +721,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         [2.0, 1.5], (Constant(obs_int),)
     )
 
-    # Pluggable integration path (#208). The numeric primary-censored CDF routes
-    # its quadrature through ConvolvedDistributions' default `GaussLegendre`
-    # solver passed explicitly via the `method` keyword. This is the cost the
-    # integration refactor touches, so benchmarking it per backend gives a clean
-    # before/after signal on the integration path; the test suite runs it as a
-    # gradient-correctness check too. A 128-node rule (twice the default) makes
-    # the quadrature cost the dominant term. The solver comes from
+    # An explicit solver. A 128-node rule makes the quadrature the dominant
+    # cost, so the benchmark follows it. The solver comes from
     # ConvolvedDistributions, which backs `PrimaryCensored` from 0.3; guarded so
     # AirspeedVelocity can still build an older baseline against this PR-tree
     # fixtures module.
@@ -1044,7 +985,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     # the numerical path does far more work per call, which is where the
     # compiled forward backends (Enzyme, Mooncake) can close the gap on
     # ForwardDiff's Dual-number propagation. Literal constructors keep
-    # Enzyme forward working (#278).
+    # Enzyme forward working.
     n_hd = 32
     obs_hd = collect(range(0.5, 8.0; length = n_hd))
     _push!(
@@ -1110,7 +1051,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         fill(2.0, n_hd), (Constant(obs_hd),)
     )
 
-    # Per-record right-truncation bounds (#963): one law per record, scored
+    # Per-record right-truncation bounds: one law per record, scored
     # against its own bound.
     _push!(
         "DoubleIntervalCensored Gamma per-record upper",

@@ -10,10 +10,6 @@ using Mooncake: Mooncake
 # bitcast it refuses). `@zero_derivative` (both modes) runs the primal
 # and returns a zero tangent; the parameter gradient flows through the CDF
 # evaluation in `_compute_boundary_cdfs`, not here.
-#
-# The gamma-CDF `@from_chainrules` lift formerly here now lives in
-# `EpiAwareADToolsMooncakeExt`; only
-# this censoring-specific boundary rule stays local.
 Mooncake.@zero_derivative Mooncake.DefaultCtx Tuple{
     typeof(_collect_unique_boundaries), IntervalCensored, AbstractVector,
 }
