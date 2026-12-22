@@ -332,43 +332,41 @@ function pdf(d::IntervalCensored, x::Real)
 
     # The AD-safe CDF keeps the boundary CDF of a `Gamma` differentiable, and an
     # edge is not evaluated, because its gradient can be `NaN`.
-    m = _mass_source(get_dist(d))
-    cdf_lower = lower <= m.lo ? m.cdf_lo : _cdf_ad_safe(m.law, lower)
+    dist = get_dist(d)
+    law = _mass_law(dist)
+    cdf_lower = lower <= minimum(dist) ? _bottom_cdf(dist) :
+        _cdf_ad_safe(law, lower)
 
     # In the upper tail the CDFs round to one, so difference the survival
     # functions instead (a defective law's non-occurrence mass cancels).
     if cdf_lower > 0.5
-        s_lower = _ccdf_ad_safe(m.law, lower)
-        s_upper = upper >= m.hi ? _top_survival(get_dist(d)) :
-            _ccdf_ad_safe(m.law, upper)
-        return max(s_lower - s_upper, zero(s_lower)) / m.total
+        s_lower = _ccdf_ad_safe(law, lower)
+        s_upper = upper >= maximum(dist) ? _top_survival(dist) :
+            _ccdf_ad_safe(law, upper)
+        return max(s_lower - s_upper, zero(s_lower)) / _kept_mass(dist)
     end
 
-    cdf_upper = upper >= m.hi ? m.cdf_hi : _cdf_ad_safe(m.law, upper)
-    return max(cdf_upper - cdf_lower, zero(cdf_upper)) / m.total
+    cdf_upper = upper >= maximum(dist) ? _top_cdf(dist) :
+        _cdf_ad_safe(law, upper)
+    return max(cdf_upper - cdf_lower, zero(cdf_upper)) / _kept_mass(dist)
 end
 
-# What an interval's mass is taken from: the law whose CDF is differenced, the
-# edges `lo` and `hi` outside which there is no mass, the CDF at each, and the
-# mass to divide by. A truncated law gives its untruncated one, because its own
-# CDF has already rounded to one in the upper tail.
-function _mass_source(dist)
-    z = zero(_partype(dist))
-    return (;
-        law = dist, lo = minimum(dist), hi = maximum(dist),
-        cdf_lo = z, cdf_hi = z + _total_mass(dist), total = one(z),
-    )
-end
-function _mass_source(dist::Truncated)
-    law = dist.untruncated
-    z = zero(dist.tp)
-    return (;
-        law, lo = minimum(dist), hi = maximum(dist),
-        cdf_lo = dist.lower === nothing ? z : dist.lcdf,
-        cdf_hi = dist.upper === nothing ? z + _total_mass(law) : dist.ucdf,
-        total = dist.tp,
-    )
-end
+# An interval's mass is a difference of the CDF of `_mass_law(dist)`, divided
+# by `_kept_mass(dist)`. For a truncated law that is the untruncated one,
+# because its own CDF has already rounded to one in the upper tail.
+_mass_law(dist) = dist
+_mass_law(dist::Truncated) = dist.untruncated
+_kept_mass(dist) = one(_partype(dist))
+_kept_mass(dist::Truncated) = dist.tp
+
+# The CDF of that law at the lower and upper edges of the support, outside
+# which there is no mass.
+_bottom_cdf(dist) = zero(_partype(dist))
+_bottom_cdf(dist::Truncated) =
+    dist.lower === nothing ? zero(dist.tp) : dist.lcdf
+_top_cdf(dist) = zero(_partype(dist)) + _total_mass(dist)
+_top_cdf(dist::Truncated) = dist.upper === nothing ?
+    zero(dist.tp) + _total_mass(dist.untruncated) : dist.ucdf
 
 # The survival function of the differenced law at the upper edge.
 _top_survival(dist) = zero(_partype(dist)) + (1 - _total_mass(dist))
@@ -399,13 +397,17 @@ _keeps_no_mass(dist) = false
 _keeps_no_mass(dist::Truncated) = dist.tp <= 0
 
 # The log mass of the interval containing `x` when the mass itself underflows
-# to zero: the difference of the log tail probabilities, taken in whichever
-# tail the interval lies. A mass that is still zero gives a constant `-Inf`,
-# because differentiating `log` at zero would give a `NaN` gradient.
+# to zero.
 function _log_underflowed_mass(d::IntervalCensored, x::Real)
     lower, upper = _get_interval_bounds(d, x)
-    dist = get_dist(d)
-    dist isa Truncated && dist.logtp <= -Inf && return oftype(dist.logtp, -Inf)
+    return _log_mass_between(get_dist(d), lower, upper)
+end
+
+# The log mass above `lower` and up to `upper`: the difference of the log tail
+# probabilities, taken in whichever tail the interval lies. A mass that is still
+# zero gives a constant `-Inf`, because differentiating `log` at zero would give
+# a `NaN` gradient.
+function _log_mass_between(dist, lower, upper)
     # A bound at or past the edge of the support is not evaluated, because the
     # log tail probability there is constant but can have a `NaN` gradient.
     at_min = lower <= minimum(dist)
@@ -420,6 +422,13 @@ function _log_underflowed_mass(d::IntervalCensored, x::Real)
     end
     outer <= inner && return oftype(outer, -Inf)
     return isinf(inner) ? outer : logsubexp(outer, inner)
+end
+function _log_mass_between(dist::Truncated, lower, upper)
+    law = dist.untruncated
+    a = dist.lower === nothing ? lower : max(lower, _below(law, dist.lower))
+    b = dist.upper === nothing ? upper : min(upper, dist.upper)
+    (dist.logtp <= -Inf || b <= a) && return oftype(dist.logtp, -Inf)
+    return _log_mass_between(law, a, b) - dist.logtp
 end
 
 #### Vectorised PDF optimization
@@ -479,7 +488,7 @@ following Jessica Cox's WrenOpt in
 JuliaBayes/Wren.jl.
 
 For a truncated law these are values of the untruncated CDF, which
-`_mass_source` says how to use.
+`_mass_law` names.
 
 `cdf_ad_safe` keeps the `Gamma` path differentiable. CDF values keep their
 natural type so the AD tangent is not stripped. Boundaries at or past an edge
@@ -489,32 +498,34 @@ scalar [`pdf`](@ref); evaluating `cdf_ad_safe` at a degenerate boundary (e.g.
 adjoint.
 """
 function _compute_boundary_cdfs(d::IntervalCensored, boundaries::AbstractVector)
-    m = _mass_source(get_dist(d))
+    dist = get_dist(d)
+    lo, hi = minimum(dist), maximum(dist)
+    bottom, top = _bottom_cdf(dist), _top_cdf(dist)
     # The boundaries inside the support, evaluated together so a closed form
     # can share work between adjacent windows (see `_batched_cdf`).
-    inner = _interior_boundaries(boundaries, m.lo, m.hi)
+    inner = _interior_boundaries(boundaries, lo, hi)
     # Plain loops here and below rather than `map` with a closure: a closure
     # holds constant data next to the active law, which strict Enzyme rejects.
     if isempty(inner)
-        out = Vector{typeof(m.cdf_hi)}(undef, length(boundaries))
+        out = Vector{typeof(top)}(undef, length(boundaries))
         for i in eachindex(boundaries)
-            out[i] = boundaries[i] <= m.lo ? m.cdf_lo : m.cdf_hi
+            out[i] = boundaries[i] <= lo ? bottom : top
         end
         return out
     end
-    vals = _batched_cdf(m.law, inner)
+    vals = _batched_cdf(_mass_law(dist), inner)
     # The vector holds both the edge values and the CDF values, so it is typed
     # by both.
-    out = Vector{promote_type(typeof(m.cdf_hi), eltype(vals))}(
+    out = Vector{promote_type(typeof(top), eltype(vals))}(
         undef, length(boundaries)
     )
     k = 1
     for i in eachindex(boundaries)
         b = boundaries[i]
-        if b <= m.lo
-            out[i] = m.cdf_lo
-        elseif b >= m.hi
-            out[i] = m.cdf_hi
+        if b <= lo
+            out[i] = bottom
+        elseif b >= hi
+            out[i] = top
         else
             out[i] = vals[k]
             k += 1
@@ -607,25 +618,26 @@ function _compute_boundary_ccdfs(
         d::IntervalCensored, boundaries::AbstractVector,
         cdf_values::AbstractVector
     )
-    m = _mass_source(get_dist(d))
+    dist = get_dist(d)
+    hi = maximum(dist)
     # The upper-tail boundaries inside the support, evaluated together.
     tail = similar(boundaries, 0)
     for i in eachindex(boundaries, cdf_values)
-        cdf_values[i] > 0.5 && boundaries[i] < m.hi &&
+        cdf_values[i] > 0.5 && boundaries[i] < hi &&
             push!(tail, boundaries[i])
     end
     out = similar(cdf_values)
     for i in eachindex(boundaries, cdf_values)
         c = cdf_values[i]
-        out[i] = c > 0.5 && boundaries[i] >= m.hi ?
-            _top_survival(get_dist(d)) + zero(c) : 1 - c
+        out[i] = c > 0.5 && boundaries[i] >= hi ?
+            _top_survival(dist) + zero(c) : 1 - c
     end
     # Strict Enzyme rejects an empty survival vector standing in for this.
     isempty(tail) && return out
-    survival = _batched_ccdf(m.law, tail)
+    survival = _batched_ccdf(_mass_law(dist), tail)
     k = 0
     for i in eachindex(boundaries, cdf_values)
-        if cdf_values[i] > 0.5 && boundaries[i] < m.hi
+        if cdf_values[i] > 0.5 && boundaries[i] < hi
             k += 1
             out[i] = survival[k]
         end
@@ -650,7 +662,7 @@ function _compute_pdfs_with_cache(
             d, boundaries, cdf_values
         )
     )
-    total = _mass_source(get_dist(d)).total
+    total = _kept_mass(get_dist(d))
     T = promote_type(
         eltype(x), eltype(d), eltype(cdf_values), typeof(total)
     )
@@ -775,13 +787,12 @@ function _interval_cdf(d::IntervalCensored, x::Real, f::Function)
     # The AD-safe helpers keep the `Gamma` path differentiable rather than
     # hitting `gamma_inc` directly.
     f === logcdf && return _logcdf_ad_safe(dist, u)
-    m = _mass_source(dist)
-    return _conditional_cdf(m, _cdf_ad_safe(m.law, u))
+    return _conditional_cdf(dist, _cdf_ad_safe(_mass_law(dist), u))
 end
 
 # The CDF of the censored law from that of the law its masses are taken from.
-function _conditional_cdf(m, c)
-    p = (c - m.cdf_lo) / m.total
+function _conditional_cdf(dist, c)
+    p = (c - _bottom_cdf(dist)) / _kept_mass(dist)
     return clamp(p, zero(p), one(p))
 end
 
@@ -827,17 +838,21 @@ function cdf(d::IntervalCensored, x::AbstractVector{<:Real})
     boundaries = sort(unique(boundaries))
     isempty(boundaries) && return zeros(float(T), length(x))
     cdf_values = _compute_boundary_cdfs(d, boundaries)
-    m = _mass_source(get_dist(d))
-    R = promote_type(float(T), eltype(cdf_values), typeof(m.total))
+    dist = get_dist(d)
+    R = promote_type(
+        float(T), eltype(cdf_values), typeof(_kept_mass(dist))
+    )
     out = Vector{R}(undef, length(x))
     for i in eachindex(x, ends)
         u = ends[i]
         out[i] = if isnan(u)
             zero(R)
-        elseif u >= m.hi
-            zero(R) + _total_mass(get_dist(d))
+        elseif u >= maximum(dist)
+            zero(R) + _total_mass(dist)
         else
-            _conditional_cdf(m, _lookup_boundary_cdf(boundaries, cdf_values, u))
+            _conditional_cdf(
+                dist, _lookup_boundary_cdf(boundaries, cdf_values, u)
+            )
         end
     end
     return out
