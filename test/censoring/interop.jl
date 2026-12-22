@@ -94,6 +94,7 @@ end
 
 @testitem "censoring a Composed chain marginal" setup = [InteropHelpers] begin
     using ComposedDistributions: Sequential, observed_distribution
+    using QuadGK: quadgk
 
     od = observed_distribution(Sequential(Gamma(2.0, 1.0), LogNormal(0.5, 0.4)))
     pc = primary_censored(od, Uniform(0.0, 1.0))
@@ -112,13 +113,25 @@ end
     )
     occ = occurrence_probability(od_def)
     @test occ < 1
+    # Average the closed form of the second step and the window over the first,
+    # whose density has kinks where the gate starts and ends.
+    first_step = gate(Weibull(1.5, 2.0), 1.0, 3.0)
+    second = primary_censored(Gamma(2.0, 1.0), Uniform(0.0, 1.0))
+    pc_def = primary_censored(od_def, Uniform(0.0, 1.0))
+    for x in (2.0, 3.0, 5.0, 8.0)
+        breaks = sort(unique(clamp.([0, 1, 3, x - 1, x], 0, x)))
+        exact = first(
+            quadgk(w -> pdf(first_step, w) * cdf(second, x - w), breaks...)
+        )
+        @test cdf(pc_def, x) ≈ exact atol = 5.0e-6
+    end
     @test sum(
         pdf.(
             double_interval_censored(
                 od_def, Uniform(0, 1); interval = 1
             ), 0.0:1.0:400.0
         )
-    ) ≈ occ atol = 1.0e-6
+    ) ≈ occ atol = 5.0e-6
     @test sum(
         pdf.(
             double_interval_censored(

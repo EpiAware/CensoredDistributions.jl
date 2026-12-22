@@ -754,7 +754,8 @@ end
     ys = [6.0, 7.0]
     ps = [0.2, 0.8]
     laws = (
-        (Normal(1000, 1), nothing), (Gamma(0.05, 1.0e-3), 5),
+        (Normal(1000, 1), nothing), (LogNormal(1000, 1), nothing),
+        (Gamma(0.05, 1.0e-3), 5),
     )
     for (delay, lower) in laws
         for interval in (nothing, 1)
@@ -792,4 +793,27 @@ end
     end
     d = double_interval_censored(delay, pe; upper = 10)
     @test_throws ArgumentError rand(Xoshiro(1), d)
+end
+
+@testitem "Daily masses of a delay with a very large mean" begin
+    using Distributions, QuadGK
+
+    # The mean is so large that a difference of partial means loses its digits.
+    laws = (
+        (LogNormal(1.5, σ) for σ in (5, 7, 8, 9, 10, 12, 40, 89))...,
+        (Weibull(k, 2.0) for k in (0.01, 0.03, 0.05, 0.08))...,
+    )
+    days = [1, 2, 5, 10, 20]
+    rtol = 1.0e-12
+    for law in laws
+        d = double_interval_censored(law, Uniform(0, 1); interval = 1)
+        # The density weighted by the overlap of a day with the uniform window.
+        exact = map(days) do y
+            up = quadgk(t -> pdf(law, t) * (t - y + 1), y - 1, y; rtol)
+            down = quadgk(t -> pdf(law, t) * (y + 1 - t), y, y + 1; rtol)
+            return first(up) + first(down)
+        end
+        @test all(isapprox.(pdf.(d, days), exact; rtol = 1.0e-8))
+        @test all(isapprox.(pdf(d, days), exact; rtol = 1.0e-8))
+    end
 end
