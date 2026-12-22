@@ -289,6 +289,26 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         ),
         [2.0, 1.5], (Constant(obs),)
     )
+    # An observation one window width past zero reads the delay CDF at zero.
+    edge = [1.0, 2.0]
+    for (label, delay, θ) in (
+            ("Gamma", Gamma, [2.0, 1.5]),
+            ("Gamma shape below one", Gamma, [0.5, 1.5]),
+            ("LogNormal", LogNormal, [1.5, 0.75]),
+            ("Weibull", Weibull, [2.0, 1.5]),
+            ("Weibull shape below one", Weibull, [0.5, 1.5]),
+        )
+        _push!(
+            "PrimaryCensored $(label)+Uniform at the window width",
+            (θ, obs) -> sum(
+                x -> logpdf(
+                    primary_censored(delay(θ[1], θ[2]), Uniform(0.0, 1.0)), x
+                ),
+                obs
+            ),
+            θ, (Constant(edge),)
+        )
+    end
 
     # ExponentiallyTilted primary event, with the scalar `r` parameter of
     # the prior included in θ (as θ[3]). Exercises gradient flow through
