@@ -418,6 +418,26 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         ),
         [3.0, 1.0], (Constant([4.0, 1.0e3]),)
     )
+    # A batch with every record below the median, so that no survival function
+    # is evaluated.
+    _push!(
+        "DoubleIntervalCensored Gamma+Uniform batch below the median",
+        (θ, obs) -> sum(
+            logpdf(
+                double_interval_censored(
+                    Gamma(θ[1], θ[2]), Uniform(0.0, 1.0); interval = 1.0
+                ), obs
+            )
+        ) + sum(
+            logpdf(
+                double_interval_censored(
+                    Gamma(θ[1], θ[2]), Uniform(0.0, 1.0);
+                    upper = 15.0, interval = 1.0
+                ), obs
+            )
+        ),
+        [3.0, 1.5], (Constant([0.0, 1.0, 2.0]),)
+    )
     # A truncation that keeps no mass, next to a possible record so the
     # reference gradient is not all zero.
     _push!(

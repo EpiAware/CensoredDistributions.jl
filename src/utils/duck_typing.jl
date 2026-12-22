@@ -73,7 +73,7 @@ function _logccdf_ad_safe(d::Truncated, x::Real)
     d.lower !== nothing && _all_above(d, x) && return zero(above)
     d.upper === nothing && return above - d.logtp
     beyond = _logccdf_ad_safe(d.untruncated, d.upper)
-    x < d.upper && above > beyond || return oftype(above, -Inf)
+    (x >= d.upper || above <= beyond) && return oftype(above, -Inf)
     isinf(beyond) && return above - d.logtp
     return logsubexp(above, beyond) - d.logtp
 end

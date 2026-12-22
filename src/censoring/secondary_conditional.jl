@@ -71,9 +71,10 @@ struct _SecondaryConditional{D, B, I, P <: Real, Z} <:
     logZ::Z
 end
 
-# Whether the truncation keeps any of the law's mass.
+# Whether the truncation keeps any of the law's mass. A `NaN` mass passes, so
+# that the score is `NaN` too.
 _has_mass(::Nothing) = true
-_has_mass(logZ) = logZ > -Inf
+_has_mass(logZ) = !(logZ <= -Inf)
 
 @inline _logZ_or_zero(logZ, ref) = isnothing(logZ) ? zero(ref) : logZ
 @inline function _continuous_lower(delay, lower, p)
@@ -175,7 +176,7 @@ function _secondary_logpdf(interval, d::_SecondaryConditional, y::Real)
     hi = min(hi_raw, c_hi) - d.p
     hi > lo && _has_mass(d.logZ) || return oftype(float(y) - float(d.p), -Inf)
     mass = _delay_cdf(d.delay, hi) - _delay_cdf(d.delay, lo)
-    mass > zero(mass) || return oftype(log(float(mass)), -Inf)
+    mass <= zero(mass) && return oftype(float(mass), -Inf)
     return log(mass) - _logZ_or_zero(d.logZ, mass)
 end
 
@@ -294,7 +295,7 @@ function _batched_pipeline_logpdf(
     mass = _delay_cdf.(Ref(delay), hi) .- _delay_cdf.(Ref(delay), lo)
     tiny = floatmin(float(promote_type(eltype(ys), typeof(width))))
     logterms = @. ifelse(
-        (hi > lo) & (mass > zero(mass)), log(max(mass, tiny)),
+        (hi > lo) & !(mass <= zero(mass)), log(max(mass, tiny)),
         oftype(mass, -Inf)
     )
     lz = _logZ_or_zero(logZ, zero(eltype(logterms)))

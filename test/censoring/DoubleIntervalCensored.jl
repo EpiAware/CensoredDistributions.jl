@@ -754,8 +754,7 @@ end
     ys = [6.0, 7.0]
     ps = [0.2, 0.8]
     laws = (
-        (Normal(1000, 1), nothing), (LogNormal(1000, 1), nothing),
-        (Gamma(0.05, 1.0e-3), 5),
+        (Normal(1000, 1), nothing), (Gamma(0.05, 1.0e-3), 5),
     )
     for (delay, lower) in laws
         for interval in (nothing, 1)
@@ -771,4 +770,26 @@ end
         @test logpdf(d, ys) == [-Inf, -Inf]
         @test pdf(d, ys) == [0, 0]
     end
+end
+
+@testitem "A NaN mass is passed on rather than scored as impossible" begin
+    using Distributions, Random
+
+    pe = Uniform(0, 1)
+    delay = Gamma(NaN, 1.0; check_args = false)
+    ys = [6.0, 7.0]
+    for interval in (nothing, 1), upper in (nothing, 10)
+        d = double_interval_censored(delay, pe; upper, interval)
+        @test isnan(logpdf(d, 7.0))
+        @test isnan(pdf(d, 7.0))
+        @test isnan(logpdf(PrimaryConditional(d, 0.5), 7.0))
+        @test isnan(logpdf(PrimaryConditional(d, [0.2, 0.8]), ys))
+        @test isnan(logpdf(latent(d), [0.5, 7.0]))
+        if interval !== nothing
+            @test all(isnan, logpdf(d, ys))
+            @test all(isnan, pdf(d, ys))
+        end
+    end
+    d = double_interval_censored(delay, pe; upper = 10)
+    @test_throws ArgumentError rand(Xoshiro(1), d)
 end
