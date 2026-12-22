@@ -99,7 +99,36 @@ end
     @test minimum(use_dist_trunc_rn) >= 3
 end
 
-@tesitem "Params calls" begin
+@testitem "Draws from a law truncated to very little mass" begin
+    using Distributions, Random
+
+    # The share of the kept mass above each draw is uniform. `1.63 / √n` is the
+    # 1% critical value of the Kolmogorov-Smirnov statistic.
+    n = 2000
+    function uniform_shares(shares)
+        gaps = sort(shares) .- (1:n) ./ n
+        return maximum(abs, gaps) < 1.63 / sqrt(n)
+    end
+    for delay in (LogNormal(1.5, 0.5), Gamma(2.0, 3.0), Weibull(1.0, 5.0)),
+            (lower, upper) in ((90, nothing), (90, 92), (300, nothing))
+
+        law = primary_censored(delay, Uniform(0, 1))
+        d = truncated(law; lower, upper)
+        draws = rand(Xoshiro(1), d, n)
+        @test all(x -> insupport(d, x), draws)
+        beyond = upper === nothing ? big(0) : exp(big(logccdf(law, upper)))
+        above = [exp(big(logccdf(law, x))) - beyond for x in draws]
+        @test uniform_shares(above ./ exp(big(d.logtp)))
+    end
+
+    law = primary_censored(LogNormal(1.5, 0.5), Uniform(0, 1))
+    d = truncated(law; upper = 0.3)
+    draws = rand(Xoshiro(1), d, n)
+    @test all(x -> insupport(d, x), draws)
+    @test uniform_shares(cdf.(d, draws))
+end
+
+@testitem "Params calls" begin
     using Distributions
     use_dist = primary_censored(LogNormal(3.5, 1.5), Uniform(1, 2))
     extracted_params = params(use_dist)
