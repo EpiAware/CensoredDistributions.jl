@@ -10,6 +10,8 @@
         "PrimaryConditional ",
         "IntervalCensored Poisson", "IntervalCensored NegativeBinomial",
         "IntervalCensored Binomial", "IntervalCensored truncated Poisson",
+        "IntervalCensored Gamma fitted",
+        "DoubleIntervalCensored Gamma+Uniform fitted",
         "PrimaryCensored LogNormal+Uniform every parameter",
         "DoubleIntervalCensored Gamma+Uniform every parameter",
     )
