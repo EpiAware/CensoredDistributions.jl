@@ -45,7 +45,7 @@ using Distributions: Distributions, Distribution, UnivariateDistribution,
 
 using PrecompileTools: @setup_workload, @compile_workload
 
-using LogExpFunctions: log1mexp, logsubexp
+using LogExpFunctions: logsubexp
 
 # Shared AD-safety machinery from EpiAwareADTools: the AD-safe cdf/logcdf hooks,
 # which route a `Gamma` through the gamma CDF whose per-backend rules the

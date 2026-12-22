@@ -345,6 +345,67 @@ end
     @test logpdf(ic_arb, 5.0) > -Inf    # At interval boundary (has mass)
 end
 
+@testitem "IntervalCensored logpdf where the mass underflows" begin
+    using Distributions
+
+    # `pdf` is zero at both points, but the log mass is not -Inf.
+    logdiff(a, b) = Float64(log(exp(big(a)) - exp(big(b))))
+    d = Normal(3.0, 1.0)
+    ic = interval_censored(d, 1.0)
+    upper = logdiff(logccdf(d, 60.0), logccdf(d, 61.0))
+    lower = logdiff(logcdf(d, -49.0), logcdf(d, -50.0))
+    @test pdf(ic, 60.0) == 0
+    @test pdf(ic, -50.0) == 0
+    @test logpdf(ic, 60.0) ≈ upper
+    @test logpdf(ic, -50.0) ≈ lower
+    @test logpdf(ic, [60.0, 4.0, -50.0]) ≈ [upper, logpdf(ic, 4.0), lower]
+
+    # The survival of a primary-censored law underflows as well.
+    dic = double_interval_censored(d, Uniform(0, 1); interval = 1)
+    @test logpdf(dic, 1.0e3) == -Inf
+    @test logpdf(dic, [1.0e3]) == [-Inf]
+end
+
+@testitem "IntervalCensored survival keeps its precision in the tail" begin
+    using Distributions
+
+    for inner in (
+            Gamma(2.0, 1.5),
+            primary_censored(Gamma(2.0, 1.5), Uniform(0, 1)),
+        )
+        ic = interval_censored(inner, 1.0)
+        for x in (3.0, 40.0, 60.0, 90.0)
+            @test logccdf(ic, x) ≈ logccdf(inner, x + 1)
+        end
+    end
+
+    # A record right-censored at 60 scores the survival to its bound.
+    pc = primary_censored(Gamma(2.0, 1.5), Uniform(0, 1))
+    late = censored(interval_censored(pc, 1.0); upper = 60.0)
+    @test logpdf(late, 60.0) ≈ logccdf(pc, 60.0)
+
+    # Truncation removes the survival beyond its bound.
+    survival(x) = exp(big(logccdf(pc, x)))
+    for (lower, upper) in ((nothing, 70.0), (2.0, 12.0), (2.0, nothing))
+        d = double_interval_censored(
+            Gamma(2.0, 1.5), Uniform(0, 1); lower, upper, interval = 1
+        )
+        s_lower = lower === nothing ? big(1.0) : survival(lower)
+        s_upper = upper === nothing ? big(0.0) : survival(upper)
+        for x in (3.0, 9.0)
+            s = (survival(x + 1) - s_upper) / (s_lower - s_upper)
+            @test logccdf(d, x) ≈ log(s)
+        end
+    end
+
+    # All the mass is above the first interval, or below the last.
+    ic = interval_censored(Uniform(1.0, 4.0), 1.0)
+    @test ccdf(ic, 0.0) == 1
+    @test logccdf(ic, 0.0) == 0
+    @test ccdf(ic, 3.0) == 0
+    @test logccdf(ic, 3.0) == -Inf
+end
+
 @testitem "Test IntervalCensored logpdf numerical stability" begin
     using Distributions
 
