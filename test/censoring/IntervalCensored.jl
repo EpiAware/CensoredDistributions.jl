@@ -996,19 +996,69 @@ end
     end
 end
 
-@testitem "Censoring refuses a law with point masses it cannot place" begin
+@testitem "Interval censoring groups a discrete law exactly" begin
     using Distributions
 
-    # Differencing the CDF would count a mass on an interval's end in the
-    # wrong interval, and quadrature would miss one altogether.
-    for d in (Poisson(3.0), Dirac(4.5), interval_censored(Gamma(2.0, 1.5), 1))
-        @test_throws ArgumentError interval_censored(d, 1.0)
-        @test_throws ArgumentError interval_censored(d, [0.0, 2.0, 5.0])
-    end
-    # A duck-typed law that draws integers is discrete too.
+    # A count law with only the duck-typed methods.
     struct DuckCount end
     Base.eltype(::Type{DuckCount}) = Int
-    @test_throws ArgumentError interval_censored(DuckCount(), 1.0)
+    Base.minimum(::DuckCount) = 0
+    Base.maximum(::DuckCount) = Inf
+    for f in (:pdf, :logpdf, :cdf, :logcdf, :ccdf, :logccdf)
+        @eval Distributions.$f(::DuckCount, x::Real) = $f(Poisson(9.0), x)
+    end
+
+    daily = double_interval_censored(
+        Gamma(2.0, 4.0), Uniform(0, 1); interval = 1
+    )
+    # Every point of these laws is an integer, so an interval's mass is a sum.
+    laws = (
+        Poisson(9.0), NegativeBinomial(3.0, 0.2), Binomial(30, 0.3),
+        Dirac(7), Skellam(3.0, 4.0), DuckCount(), daily,
+    )
+    mass(d, a, b) = sum(pdf(d, k) for k in a:(b - 1); init = 0.0)
+    for d in laws, w in (1, 3, 7)
+        ic = interval_censored(d, w)
+        starts = (-3w):w:(8w)
+        masses = [mass(d, a, a + w) for a in starts]
+        @test pdf.(ic, starts) ≈ masses atol = 1.0e-12
+        @test pdf(ic, collect(starts)) ≈ masses atol = 1.0e-12
+        @test logpdf(ic, collect(starts)) ≈ log.(masses) atol = 1.0e-9
+        @test cdf.(ic, starts) ≈ [cdf(d, a + w - 1) for a in starts]
+        @test cdf(ic, collect(starts)) ≈ cdf.(ic, starts)
+        @test ccdf.(ic, starts) ≈ [ccdf(d, a + w - 1) for a in starts]
+    end
+    # Arbitrary boundaries keep the mass outside them at the ends.
+    d = Poisson(9.0)
+    ic = interval_censored(d, [5, 9, 12])
+    @test pdf(ic, [5, 9, 12]) ≈ [mass(d, 0, 9), mass(d, 9, 12), ccdf(d, 11)]
+end
+
+@testitem "Interval censoring a discrete law agrees with its draws" begin
+    using Distributions, Random
+
+    ic = interval_censored(Poisson(9.0), 7)
+    draws = rand(Xoshiro(1), ic, 100_000)
+    for a in (0, 7, 14)
+        @test count(==(a), draws) / 1.0e5 ≈ pdf(ic, a) atol = 5.0e-3
+    end
+    @test quantile(ic, cdf(Poisson(9.0), 6) - 1.0e-6) == 0
+    @test quantile(ic, cdf(Poisson(9.0), 6) + 1.0e-6) == 7
+end
+
+@testitem "Censoring refuses a law with mass it cannot place" begin
+    using Distributions
+
+    # Right censoring puts mass on the bound, so it goes last.
+    d = Gamma(2.0, 1.5)
+    @test_throws ArgumentError interval_censored(censored(d; upper = 10), 1)
+    @test_throws ArgumentError interval_censored(
+        censored(d; upper = 10), [0, 5, 10]
+    )
+    late = censored(interval_censored(d, 1); upper = 10)
+    @test pdf(late, 10) ≈ ccdf(d, 10)
+
+    # Quadrature would miss a point mass altogether.
     for d in (Dirac(4.5), Poisson(3.0) + 0.5)
         @test_throws ArgumentError primary_censored(d, Uniform(0, 1))
     end

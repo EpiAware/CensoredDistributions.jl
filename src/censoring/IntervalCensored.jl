@@ -18,7 +18,7 @@ struct IntervalCensored{D, T} <:
 
     function IntervalCensored(dist::D, interval::Real) where {D}
         _check_dist(dist, "dist")
-        _check_not_discrete(dist)
+        _check_not_censored(dist)
         interval > 0 || throw(ArgumentError("Interval width must be positive"))
         return new{D, typeof(interval)}(dist, interval)
     end
@@ -27,7 +27,7 @@ struct IntervalCensored{D, T} <:
             dist::D, boundaries::AbstractVector{<:Real}
         ) where {D}
         _check_dist(dist, "dist")
-        _check_not_discrete(dist)
+        _check_not_censored(dist)
         length(boundaries) >= 2 ||
             throw(ArgumentError("Must provide at least 2 interval boundaries"))
         issorted(boundaries) ||
@@ -43,21 +43,18 @@ struct IntervalCensored{D, T} <:
     end
 end
 
-# Interval masses difference the inner CDF, which counts a point mass on an
-# interval's end in the wrong interval.
-function _check_not_discrete(dist)
-    _is_discrete(dist) && throw(
+# `Distributions.censored` puts mass on its bounds, which differencing the CDF
+# would place in the wrong interval.
+_check_not_censored(dist) = nothing
+function _check_not_censored(::Distributions.Censored)
+    throw(
         ArgumentError(
-            "interval_censored needs a continuous distribution, got the " *
-                "discrete $(nameof(typeof(dist)))"
+            "interval_censored does not take a censored distribution; " *
+                "censor after it, as in " *
+                "`censored(interval_censored(dist, interval); upper)`"
         )
     )
-    return nothing
 end
-_is_discrete(::DiscreteUnivariateDistribution) = true
-_is_discrete(::Distribution) = false
-# A duck-typed law says it is discrete by drawing integers.
-_is_discrete(dist) = eltype(typeof(dist)) <: Integer
 
 @doc "
 
@@ -68,7 +65,8 @@ width `interval`, starting from 0. For example, with `interval=1`, observations
 fall into [0,1), [1,2), [2,3), etc.
 
 # Arguments
-- `dist`: The underlying continuous distribution
+- `dist`: The underlying distribution. A discrete one, such as a `Poisson`, is
+  grouped into the intervals.
 - `interval`: Width of regular intervals (must be positive)
 
 # Examples
@@ -104,7 +102,8 @@ and 10 and sum to one (to the occurrence probability for a defective law), and
 `pdf`, `cdf`, `rand` and `quantile` all use this convention.
 
 # Arguments
-- `dist`: The underlying continuous distribution
+- `dist`: The underlying distribution. A discrete one, such as a `Poisson`, is
+  grouped into the intervals.
 - `boundaries`: Vector of interval boundaries (must be sorted and strictly
   increasing, minimum length 2)
 
@@ -244,8 +243,22 @@ end
 # the first, and the mass at or above the last boundary sits on the last,
 # matching where `rand` puts draws that fall outside the boundaries.
 function _get_interval_bounds(d::IntervalCensored, x::Real)
-    return _mass_bounds(d.boundaries, x)
+    lower, upper = _mass_bounds(d.boundaries, x)
+    return _below(d.dist, lower), _below(d.dist, upper)
 end
+
+# The point at which the inner CDF gives the mass strictly below `b`. That is
+# `b` for a continuous law. A discrete law can have mass on `b`, so it is the
+# next number down, with a floor on the step so it is not lost at zero.
+function _below(dist, b)
+    (_is_discrete(dist) && isfinite(b)) || return b
+    return b - eps(max(abs(float(b)), one(float(b))))
+end
+_is_discrete(::DiscreteUnivariateDistribution) = true
+_is_discrete(::Distribution) = false
+# A duck-typed law says it is discrete by drawing integers.
+_is_discrete(dist) = eltype(typeof(dist)) <: Integer
+
 _mass_bounds(width::Real, x::Real) = _interval_bounds(width, x)
 function _mass_bounds(boundaries::AbstractVector, x::Real)
     T = float(promote_type(typeof(x), eltype(boundaries)))
@@ -399,18 +412,10 @@ function _collect_unique_boundaries(
     T = float(promote_type(eltype(x), eltype(d.boundaries)))
 
     boundaries = T[]
-    if is_regular_intervals(d)
-        interval = interval_width(d)
-        for xi in x
-            lower = _floor_to_interval(xi, interval)
-            push!(boundaries, T(lower), T(lower + interval))
-        end
-    else
-        for xi in x
-            lower, upper = _get_interval_bounds(d, xi)
-            if !isnan(lower) && !isnan(upper)
-                push!(boundaries, T(lower), T(upper))
-            end
+    for xi in x
+        lower, upper = _get_interval_bounds(d, xi)
+        if !isnan(lower) && !isnan(upper)
+            push!(boundaries, T(lower), T(upper))
         end
     end
 
@@ -768,18 +773,20 @@ function logpdf(d::IntervalCensored, x::AbstractVector{<:Real})
     return out
 end
 
-# The end of the interval containing `x`, or `nothing` below the first boundary.
+# Where the inner CDF gives the mass up to the end of the interval containing
+# `x`, or `nothing` below the first boundary.
 # The interval-censored law puts each interval's mass on its start, so its CDF
 # at `x` is the inner CDF at the end of the interval containing `x`.
 function _interval_upper(d::IntervalCensored, x::Real)
     if is_regular_intervals(d)
         w = interval_width(d)
-        return _floor_to_interval(x, w) + w
+        return _below(d.dist, _floor_to_interval(x, w) + w)
     end
     b = d.boundaries
     idx = _find_interval_index(x, b)
     idx == 0 && return nothing
-    return idx >= length(b) ? oftype(float(b[end]), Inf) : b[idx + 1]
+    idx >= length(b) && return oftype(float(b[end]), Inf)
+    return _below(d.dist, b[idx + 1])
 end
 
 # The total mass of the underlying law: one, or a defective law's occurrence
