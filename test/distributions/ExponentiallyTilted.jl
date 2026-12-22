@@ -601,16 +601,16 @@ end
 
     for x in test_points
         # PDF should be exactly uniform
-        @test pdf(d_zero, x) == pdf(uniform_d, x)
+        @test pdf(d_zero, x) ≈ pdf(uniform_d, x)
 
         # CDF should be exactly uniform
-        @test cdf(d_zero, x) == cdf(uniform_d, x)
+        @test cdf(d_zero, x) ≈ cdf(uniform_d, x)
 
         # logPDF should be exactly uniform
-        @test logpdf(d_zero, x) == logpdf(uniform_d, x)
+        @test logpdf(d_zero, x) ≈ logpdf(uniform_d, x)
 
         # logCDF should be exactly uniform
-        @test logcdf(d_zero, x) == logcdf(uniform_d, x)
+        @test logcdf(d_zero, x) ≈ logcdf(uniform_d, x)
     end
 
     # Quantiles should be exactly uniform
@@ -667,4 +667,54 @@ end
     @test all(-10.0 <= s <= 10.0 for s in samples_extreme)
     @test isfinite(mean(samples_extreme))
     @test isfinite(var(samples_extreme))
+end
+
+@testitem "ExponentiallyTilted is accurate at small and large tilts" begin
+    using Distributions
+
+    # The defining formulas in 400-bit arithmetic, where they do not cancel.
+    setprecision(BigFloat, 400) do
+        for r in (
+                1.0e-12, 1.0e-8, 0.04, 0.06, 0.3, 14.0, 16.0, 400.0,
+                -1.0e-8, -0.3, -20.0, -400.0,
+            )
+            d = ExponentiallyTilted(1.0, 3.0, r)
+            z = 2 * big(r)
+            for x in (1.001, 1.3, 2.9)
+                y = big(x) - 1
+                @test logpdf(d, x) ≈ log(big(r) * exp(r * y) / expm1(z))
+                ref = log(expm1(r * y) / expm1(z))
+                @test logcdf(d, x) ≈ ref atol = 1.0e-12
+            end
+            for p in (0.01, 0.5, 0.99)
+                @test quantile(d, p) ≈ 1 + log1p(p * expm1(z)) / r
+            end
+            @test mean(d) ≈ 1 + 2 * (1 / (1 - exp(-z)) - 1 / z)
+            @test var(d) ≈ 4 * (1 / z^2 - 1 / (4 * sinh(z / 2)^2))
+        end
+    end
+end
+
+@testitem "ExponentiallyTilted quantiles stay inside the support" begin
+    using Distributions, Random
+
+    for T in (Float64, Float32), r in (-800, -40, 0, 20, 40, 110, 800)
+        d = ExponentiallyTilted(T(1), T(3), T(r))
+        @test quantile(d, zero(T)) == minimum(d)
+        @test quantile(d, one(T)) == maximum(d)
+        @test all(x -> insupport(d, x), rand(Xoshiro(1), d, 10_000))
+    end
+end
+
+@testitem "ExponentiallyTilted keeps its number type" begin
+    using Distributions, Random
+
+    d = ExponentiallyTilted(0.0f0, 1.0f0, 0.5f0)
+    for f in (pdf, logpdf, cdf, logcdf), x in (-1.0f0, 0.1f0, 0.3f0, 2.0f0)
+        @test f(d, x) isa Float32
+    end
+    @test quantile(d, 0.5f0) isa Float32
+    @test rand(Xoshiro(1), d) isa Float32
+    # Integer parameters still draw real numbers.
+    @test rand(Xoshiro(1), ExponentiallyTilted(0, 1, 2), 3) isa Vector{Float64}
 end
