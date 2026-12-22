@@ -14,7 +14,9 @@
     @test get_dist(primary_censored(trunc_delay, Uniform(0, 1))) === trunc_delay
 
     # The latent forms read through the whole pipeline to the delay.
-    dic = double_interval_censored(delay, Uniform(0, 1); upper = 10, interval = 1)
+    dic = double_interval_censored(
+        delay, Uniform(0, 1); upper = 10, interval = 1
+    )
     @test get_dist(latent(dic)) === delay
     @test get_dist(PrimaryConditional(dic, 0.5)) === delay
 end
