@@ -1027,3 +1027,12 @@ end
     @test logpdf(d, x) ≈ logpdf.(d, x)
     @test sum(pdf(d, [0, 2, 5])) ≈ 1
 end
+
+@testitem "Truncated survival near an upper bound far in the tail" begin
+    using Distributions
+
+    # The CDF is one at both 150 and 152, so the mass between them has to come
+    # from the log survival. Exact value by quadrature in `BigFloat`.
+    d = interval_censored(truncated(Gamma(2.5, 2.0); upper = 152), 1)
+    @test logccdf(d, 149) ≈ -69.2587833637717 rtol = 1.0e-10
+end

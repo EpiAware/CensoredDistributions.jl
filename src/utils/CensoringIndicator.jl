@@ -98,10 +98,22 @@ for f in (:pdf, :logpdf, :cdf, :logcdf, :ccdf, :logccdf)
     @eval function $f(
             d::CensoringIndicator, obs::NamedTuple{(:value, :censored)}
         )
-        return obs.censored ? $f(d.dist, obs.value) :
+        return obs.censored ? $f(d, obs.value) :
             $f(get_dist(d.dist), obs.value)
     end
 end
+
+# Right censoring at `x` leaves the mass at or above it. `Censored` takes that
+# from a survival that is wrong at the lower bound of a truncated count.
+const _CensoredCount =
+    CensoringIndicator{<:Distributions.Censored{<:_TruncatedCount}}
+
+function logpdf(d::_CensoredCount, x::Real)
+    (x == d.dist.upper && x != d.dist.lower) || return logpdf(d.dist, x)
+    law = d.dist.uncensored
+    return logaddexp(_logccdf_ad_safe(law, x), logpdf(law, x))
+end
+pdf(d::_CensoredCount, x::Real) = exp(logpdf(d, x))
 
 @doc "
 

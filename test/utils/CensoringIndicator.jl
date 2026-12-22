@@ -196,3 +196,27 @@ end
     @test pdf(d, (value = 0.5, censored = true)) isa Float64
     @test cdf(d, (value = 0.5, censored = true)) isa Float64
 end
+
+@testitem "CensoringIndicator right-censors a count truncated from below" begin
+    using Distributions
+
+    # One case is censored at the truncation's own lower bound, where every
+    # count is at or above the limit.
+    for law in (Poisson(3.0), NegativeBinomial(2, 0.4)), top in (Inf, 10)
+        lawt = truncated(law, 1, top)
+        mass = sum(k -> pdf(law, k), 1:min(top, 200))
+        for limit in 1:4
+            d = indicate_censoring(censored(lawt; upper = limit))
+            obs = (value = limit, censored = true)
+            exact = sum(k -> pdf(law, k), limit:min(top, 200)) / mass
+            @test pdf(d, obs) ≈ exact
+            @test logpdf(d, obs) ≈ log(exact) atol = 1.0e-12
+            @test logpdf(d, limit) == logpdf(d, obs)
+        end
+        d = indicate_censoring(censored(lawt; upper = 3))
+        @test logpdf(d, (value = 2, censored = true)) ≈ logpdf(lawt, 2)
+        @test logpdf(d, (value = 3, censored = false)) == logpdf(lawt, 3)
+        both = indicate_censoring(censored(lawt; lower = 2, upper = 2))
+        @test logpdf(both, (value = 2, censored = true)) == 0
+    end
+end
