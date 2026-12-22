@@ -695,6 +695,17 @@ end
     end
 end
 
+@testitem "ExponentiallyTilted quantiles stay inside the support" begin
+    using Distributions, Random
+
+    for T in (Float64, Float32), r in (-800, -40, 0, 20, 40, 110, 800)
+        d = ExponentiallyTilted(T(1), T(3), T(r))
+        @test quantile(d, zero(T)) == minimum(d)
+        @test quantile(d, one(T)) == maximum(d)
+        @test all(x -> insupport(d, x), rand(Xoshiro(1), d, 10_000))
+    end
+end
+
 @testitem "ExponentiallyTilted keeps its number type" begin
     using Distributions, Random
 

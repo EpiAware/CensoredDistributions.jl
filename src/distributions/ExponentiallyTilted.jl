@@ -178,10 +178,13 @@ function quantile(d::ExponentiallyTilted, p::Real)
     p == 1 && return d.max
     w = d.max - d.min
     z = d.r * w
-    # `exp(z)` overflows for a large `z`, so factor it out.
-    z > 30 && return d.max + log(p + (1 - p) * exp(-z)) / d.r
-    y = w * p * exp(_log_exprel(z)) * _log1p_ratio(p * expm1(z))
-    return clamp(d.min + y, d.min, d.max)
+    x = if z > 30
+        # `exp(z)` overflows for a large `z`, so factor it out.
+        d.max + log(p + (1 - p) * exp(-z)) / d.r
+    else
+        d.min + w * p * exp(_log_exprel(z)) * _log1p_ratio(p * expm1(z))
+    end
+    return clamp(x, d.min, d.max)
 end
 
 function Base.rand(rng::AbstractRNG, d::ExponentiallyTilted{T}) where {T}
