@@ -385,7 +385,14 @@ _top_cdf(dist) = zero(_partype(dist)) + _total_mass(dist)
 _top_cdf(dist::Truncated) = dist.upper === nothing ?
     zero(dist.tp) + _total_mass(dist.untruncated) : dist.ucdf
 
-# The survival function of the differenced law at the upper edge.
+# The survival function of that law at the lower edge, then at the upper.
+_bottom_survival(dist) = one(_partype(dist))
+function _bottom_survival(dist::Truncated)
+    law = dist.untruncated
+    (dist.lower === nothing || dist.lower <= minimum(law)) &&
+        return one(dist.tp)
+    return _ccdf_ad_safe(law, _below(law, dist.lower))
+end
 _top_survival(dist) = zero(_partype(dist)) + (1 - _total_mass(dist))
 function _top_survival(dist::Truncated)
     law = dist.untruncated
@@ -812,8 +819,8 @@ end
 # The CDF of the censored law from the CDF `c` and survival `s` of the law its
 # masses are taken from. Above the median only `s` keeps its accuracy.
 function _conditional_cdf(dist, c, s)
-    p = c > 0.5 ? 1 - (s - _top_survival(dist)) / _kept_mass(dist) :
-        (c - _bottom_cdf(dist)) / _kept_mass(dist)
+    mass = c > 0.5 ? _bottom_survival(dist) - s : c - _bottom_cdf(dist)
+    p = mass / _kept_mass(dist)
     return clamp(p, zero(p), one(p))
 end
 

@@ -369,3 +369,19 @@ end
         @test any(ismissing, scalar)
     end
 end
+
+@testitem "censored cdf of a defective law sums its masses" setup = [
+    InteropHelpers,
+] begin
+    # More than half the mass occurs, so the CDF is read from both tails.
+    law = gate(Weibull(1.5, 2.0), 1.0, 6.0)
+    days = 0:60
+    for lower in (nothing, 1), upper in (nothing, 20)
+        d = double_interval_censored(
+            law, Uniform(0, 1); lower, upper, interval = 1
+        )
+        summed = cumsum(pdf.(d, days))
+        @test cdf.(d, days) ≈ summed atol = 1.0e-9
+        @test cdf(d, collect(days)) ≈ summed atol = 1.0e-9
+    end
+end
