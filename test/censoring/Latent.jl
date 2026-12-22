@@ -1056,3 +1056,17 @@ end
     @test_throws ArgumentError PrimaryConditional(d, 0.5)
     @test get_primary_event(d) == Uniform(0, 1)
 end
+
+@testitem "Conditional survival of a count delay truncated from below" begin
+    using Distributions
+
+    law = Poisson(3.0)
+    delay = truncated(law; lower = 1)
+    d = PrimaryConditional(primary_censored(delay, Uniform(0, 1)), 0.25)
+    for k in 0:4
+        exact = min(ccdf(law, k) / ccdf(law, 0), 1)
+        @test ccdf(d, k + 0.25) ≈ exact
+        @test logccdf(d, k + 0.25) ≈ log(exact) atol = 1.0e-12
+        @test cdf(d, k + 0.25) + ccdf(d, k + 0.25) ≈ 1
+    end
+end
