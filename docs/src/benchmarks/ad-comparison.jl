@@ -124,6 +124,8 @@ The figures are the prepared per-call cost.
 Each is the fastest of the recorded samples, whether this build measured it or read it from the benchmark run.
 DifferentiationInterface prepares each backend once, recording a tape for ReverseDiff and compiling a rule for Enzyme and Mooncake.
 We time the reused operator, so that one-off preparation is excluded.
+Where this build measures them, garbage collection is paused inside each timed sample, so timings exclude it.
+Bytes allocated are still reported.
 This matches repeated use such as an MCMC run, where preparation is amortised over many gradient calls.
 Each backend's time and allocations are then divided by the baseline backend's value on the same scenario.
 The baseline (ForwardDiff wherever the registry has it) sits at 1.0 by construction.
@@ -173,45 +175,122 @@ excluded = EpiAwarePackageTools.ad_excluded_scenarios(ADFixtures, name)
 scens = filter(
     s -> s.name in keep && !(s.name in excluded), ADFixtures.scenarios()
 )
-part = DataFrame(
-    DIT.benchmark_differentiation(
-        [entry.backend], scens;
-        logging = false, benchmark_test = false, benchmark_seconds = 0.5
-    )
-)
+## Each scenario is written as it goes, with the one about to run named first,
+## so a worker that crashes leaves behind which scenario it was on.
+##
+## Collection is paused inside each timed sample: Enzyme forward can segfault
+## when the garbage collector starts mid-call. Bytes are still counted.
+Chairmarks.DEFAULTS.gc = false
 open(out_file, "w") do io
-    for row in eachrow(part)
-        row.operator == :gradient || continue
-        println(io, join((row.scenario.name, row.time, row.bytes), '\t'))
+    mark(scenario) = (println(io, "running\t", scenario); flush(io))
+    ## Warm-up: one gradient per scenario before anything is timed. The first
+    ## call compiles the objective, which should not count as benchmark time. It
+    ## also keeps Julia 1.13 from inferring the objective inside the benchmark
+    ## closure, which can run away in the compiler (`append_edges!`) on a large
+    ## objective. `DIT.DI` is DifferentiationInterface, which the docs
+    ## environment reaches through DifferentiationInterfaceTest.
+    for s in scens
+        s isa DIT.Scenario{:gradient} || continue
+        mark(s.name)
+        DIT.DI.gradient(s.f, entry.backend, s.x, s.contexts...)
+    end
+    for s in scens
+        mark(s.name)
+        part = DataFrame(
+            DIT.benchmark_differentiation(
+                [entry.backend], [s];
+                logging = false, benchmark_test = false,
+                benchmark_seconds = 0.5
+            )
+        )
+        for row in eachrow(part)
+            row.operator == :gradient || continue
+            println(
+                io,
+                join(("row", row.scenario.name, row.time, row.bytes), '\t')
+            )
+        end
+        flush(io)
     end
 end
 """
 
-## The backends that did not produce numbers, as `name => reason`. Every backend
-## is tried and its reason printed, then the build fails: a quiet gap would hide
-## a real crash.
+## crash-report:start
+## A worker that dies on a signal (Enzyme forward can segfault when the garbage
+## collector starts mid-call) is a crash. The build goes on without that
+## backend: the page says it crashed and CI gets a warning annotation. It is not
+## retried. A worker that exits with a Julia error is a bug, and fails the build.
 live_failures = Pair{String, String}[]
+crashes = NamedTuple{
+    (:backend, :reason, :scenario), Tuple{String, String, String},
+}[]
+
+## The signal that ended a worker, or `nothing` when it did not crash. An exit
+## code of 128 or more is the shell's way of reporting a signal.
+function crash_reason(proc)
+    proc.termsignal != 0 && return "signal $(proc.termsignal)"
+    proc.exitcode >= 128 && return "signal $(proc.exitcode - 128)"
+    return nothing
+end
+
+## The rows a worker wrote, and the scenario it was on when it stopped.
+function read_worker(out_file)
+    rows = Tuple{String, Float64, Float64}[]
+    current = "the first scenario"
+    isfile(out_file) || return rows, current
+    for line in eachline(out_file)
+        fields = split(line, '\t')
+        if fields[1] == "running" && length(fields) == 2
+            current = String(fields[2])
+        elseif fields[1] == "row" && length(fields) == 4
+            push!(
+                rows,
+                (
+                    String(fields[2]), parse(Float64, fields[3]),
+                    parse(Float64, fields[4]),
+                )
+            )
+        end
+    end
+    return rows, current
+end
+
+## Record a crash and raise a GitHub warning annotation for it. The page runs in
+## a process whose output is captured into the page, so the annotation goes to
+## the file the runner prints once the page is done, when it names one.
+function report_crash(backend, reason, scenario)
+    push!(crashes, (; backend, reason, scenario))
+    annotation = "::warning title=AD backend crashed::$backend crashed " *
+        "($reason) while measuring $scenario"
+    file = get(ENV, "EPIAWARE_ANNOTATIONS", "")
+    if isempty(file)
+        println(annotation)
+    else
+        open(io -> println(io, annotation), file, "a")
+    end
+    return nothing
+end
 
 ## One backend's rows as `(scenario, time in seconds, bytes)`, or `nothing`
-## with the reason recorded in `live_failures` when its process failed.
+## when its process crashed or failed.
 function measure_backend(entry, names_file)
     out_file = tempname()
     log_file = tempname()
     cmd = `$(Base.julia_cmd()) --project=$(Base.active_project()) -e $BACKEND_WORKER $(entry.name) $names_file $out_file`
     proc = run(pipeline(ignorestatus(cmd); stdout = log_file, stderr = log_file))
-    if !success(proc)
-        reason = proc.termsignal != 0 ? "killed by signal $(proc.termsignal)" :
-            "exit code $(proc.exitcode)"
-        tail = join(last(readlines(log_file), 20), "\n")
+    rows, scenario = read_worker(out_file)
+    success(proc) && return rows
+    reason = crash_reason(proc)
+    tail = join(last(readlines(log_file), 20), "\n")
+    if reason === nothing
+        reason = "exit code $(proc.exitcode)"
         @warn "AD backend $(entry.name) failed while measuring ($reason)" tail
         push!(live_failures, entry.name => reason)
-        return nothing
+    else
+        @warn "AD backend $(entry.name) crashed ($reason) on $scenario" tail
+        report_crash(entry.name, reason, scenario)
     end
-    rows = map(readlines(out_file)) do line
-        scenario, time, bytes = split(line, '\t')
-        (scenario, parse(Float64, time), parse(Float64, bytes))
-    end
-    return rows
+    return nothing
 end
 
 function measure_backends()
@@ -239,6 +318,19 @@ function measure_backends()
     )
     return DataFrame(rows)
 end
+
+## The crashed backends in words, for the top of the results. Empty with none.
+function crash_note()
+    isempty(crashes) && return ""
+    lines = [
+        "- `$(c.backend)` crashed ($(c.reason)) while measuring " *
+            "`$(c.scenario)`."
+            for c in crashes
+    ]
+    return "**A backend crashed while being measured, so its numbers are " *
+        "missing.**\n\n" * join(lines, "\n")
+end
+## crash-report:end
 
 ## Both paths land on the same four columns, so everything below is the same
 ## whichever one ran. The published rows are already keyed by scenario and
@@ -314,7 +406,7 @@ end
 
 ## What this build is missing, as prose: empty when it has every backend the
 ## registry declares, or when it measured them here rather than reading them.
-status_note = published === nothing ? "" :
+status_note = published === nothing ? crash_note() :
     EpiAwarePackageTools.ad_benchmark_note(published)
 ## Trailing `;` because this is the last statement of the chunk: without it
 ## Literate emits the string itself into the page as a stray output block.
@@ -335,7 +427,18 @@ Geometric mean of the relative cost across the scenarios each backend can handle
 `Scenarios` reports coverage, since a partial backend averages only over the scenarios it differentiates.
 """
 
-have_data ? markdown_table(summarise(rel, n_total)) :
+## A crashed backend keeps a row, so the table shows it rather than leaving it
+## out.
+function with_crashes(summary)
+    isempty(crashes) && return summary
+    table = DataFrame([n => string.(summary[!, n]) for n in names(summary)])
+    for c in crashes
+        push!(table, (c.backend, "crashed ($(c.reason))", "", "0/$(n_total)"))
+    end
+    return table
+end
+
+have_data ? markdown_table(with_crashes(summarise(rel, n_total))) :
     MarkdownOutput(no_data_text)
 
 md"""

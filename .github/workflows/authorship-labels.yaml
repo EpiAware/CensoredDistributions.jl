@@ -95,6 +95,17 @@ jobs:
               // 422: the label already exists.
               if (e.status !== 422) throw e;
             }
+            // The `agreed` label is a maintainer's, not an authorship label: the
+            // AI policy workflow looks for it. It is created and never removed
+            // here.
+            try {
+              await github.rest.issues.createLabel({
+                owner, repo, name: 'agreed', color: '0e8a16',
+                description: 'A maintainer agreed this change can go ahead',
+              });
+            } catch (e) {
+              if (e.status !== 422) throw e;
+            }
             const have = (item.labels || []).map((l) => l.name);
             for (const name of Object.keys(LABELS)) {
               if (name === want || !have.includes(name)) continue;

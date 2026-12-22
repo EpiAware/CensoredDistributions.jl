@@ -15,6 +15,11 @@ using Literate
 input = ARGS[1]
 outdir = ARGS[2]
 
+# A page's own output is captured into the page, so a warning annotation for
+# CI is written to this file by the page and printed here afterwards.
+annotations = tempname()
+ENV["EPIAWARE_ANNOTATIONS"] = annotations
+
 Literate.markdown(
     input,
     outdir;
@@ -23,3 +28,5 @@ Literate.markdown(
     mdstrings = true,
     credit = false
 )
+
+isfile(annotations) && print(read(annotations, String))

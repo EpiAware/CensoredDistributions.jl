@@ -1,0 +1,216 @@
+# MANAGED by EpiAwarePackageTools.scaffold — do not edit by hand.
+#
+# Rebuilds the README's "Contributors" section every week: who wrote merged
+# commits, who opened issues and who reviewed pull requests, each with an
+# avatar and a link. The section sits between `contributors:start` and
+# `contributors:end` markers, which the workflow adds when the README has no
+# such section yet. When the section changes it opens a pull request.
+#
+# Left out: accounts of type Bot, logins ending in `[bot]` or `-bot`, the
+# org's own accounts, and any login listed under `exclude` in an optional
+# `.github/contributors.toml` (a package's own exclusions and personal
+# opt-outs). Co-authors named in a commit trailer are not counted.
+#
+# The pull request is opened with the workflow token, so the repository needs
+# "Allow GitHub Actions to create and approve pull requests" switched on.
+
+name: Contributors
+
+on:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  contributors:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Rebuild the contributors section
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const BRANCH = 'contributors/update';
+            const PATH = 'README.md';
+
+            // contributors:start
+            // Pure rules, so the kit's tests run them against sample data.
+            // The org's own accounts. Logins ending in `[bot]` or `-bot` are
+            // left out by suffix, so a name here only repeats that rule.
+            const ORG_EXCLUDED = [
+              'epiaware-agent[bot]', 'dependabot[bot]', 'github-actions[bot]',
+            ];
+            const START = '<!-- contributors:start -->';
+            const END = '<!-- contributors:end -->';
+            const GROUPS = [
+              ['code', 'Code'], ['issues', 'Issues'], ['reviews', 'Reviews'],
+            ];
+
+            // The logins under `exclude` in contributors.toml, lower case.
+            function parseExcludes(toml) {
+              const text = (toml || '').replace(/#.*$/gm, '');
+              const m = text.match(/exclude\s*=\s*\[([\s\S]*?)\]/);
+              if (!m) return [];
+              return [...m[1].matchAll(/["']([^"']+)["']/g)]
+                .map((x) => x[1].toLowerCase());
+            }
+            // Whether an account is left out of the list.
+            function excluded({ login, type }, extra) {
+              const l = (login || '').toLowerCase();
+              return !l || type === 'Bot' || /(\[bot\]|-bot)$/.test(l) ||
+                ORG_EXCLUDED.includes(l) || extra.includes(l);
+            }
+            // `{ code, issues, reviews }`, each a list of `{ login, type }`
+            // with one entry per contribution, becomes the groups to show:
+            // `[{ key, title, people: [{ login, count }] }]`, most active
+            // first, empty groups dropped.
+            function tally(contributions, extra) {
+              const out = [];
+              for (const [key, title] of GROUPS) {
+                const counts = new Map();
+                for (const who of contributions[key] || []) {
+                  if (excluded(who, extra)) continue;
+                  counts.set(who.login, (counts.get(who.login) || 0) + 1);
+                }
+                const people = [...counts]
+                  .map(([login, count]) => ({ login, count }))
+                  .sort((a, b) => b.count - a.count ||
+                    a.login.localeCompare(b.login, 'en', { sensitivity: 'base' }));
+                if (people.length) out.push({ key, title, people });
+              }
+              return out;
+            }
+            // The marked README section for the groups.
+            function render(groups) {
+              const lines = [
+                START,
+                '## Contributors',
+                '',
+                'Thanks to everyone who has contributed.',
+                'The list is rebuilt every week from commits, issues and reviews.',
+                '',
+              ];
+              for (const g of groups) {
+                lines.push('**' + g.title + '**', '');
+                lines.push(g.people.map((p) =>
+                  '<a href="https://github.com/' + p.login + '">' +
+                  '<img src="https://github.com/' + p.login + '.png?size=64" ' +
+                  'width="64" height="64" alt="' + p.login + '" ' +
+                  'title="' + p.login + ' (' + p.count + ')"></a>'
+                ).join(' '), '');
+              }
+              lines.push(END);
+              return lines.join('\n');
+            }
+            // Put `block` in `readme`: between the markers when they are
+            // there, else before the managed standard sections, else at the
+            // end. Null when the README has its own Contributors heading
+            // outside any markers, which is left alone.
+            function splice(readme, block) {
+              const s = readme.indexOf(START);
+              const e = readme.indexOf(END);
+              if (s >= 0 && e > s) {
+                return readme.slice(0, s) + block + readme.slice(e + END.length);
+              }
+              if (/^#{2,6}\s+contributors\b/im.test(readme)) return null;
+              const std = readme.indexOf('<!-- standard-sections:start -->');
+              if (std >= 0) {
+                return readme.slice(0, std) + block + '\n\n' + readme.slice(std);
+              }
+              return readme.replace(/\n*$/, '\n') + '\n' + block + '\n';
+            }
+            // contributors:end
+
+            const { owner, repo } = context.repo;
+            const base = context.payload.repository.default_branch;
+            const login = (u) => ({ login: u && u.login, type: u && u.type });
+
+            let extra = [];
+            try {
+              const { data } = await github.rest.repos.getContent({
+                owner, repo, path: '.github/contributors.toml', ref: base,
+              });
+              extra = parseExcludes(
+                Buffer.from(data.content, 'base64').toString('utf8')
+              );
+            } catch (e) {
+              if (e.status !== 404) throw e;
+            }
+
+            const commits = await github.paginate(
+              github.rest.repos.listCommits,
+              { owner, repo, sha: base, per_page: 100 }
+            );
+            const issues = (await github.paginate(
+              github.rest.issues.listForRepo,
+              { owner, repo, state: 'all', per_page: 100 }
+            )).filter((i) => !i.pull_request);
+            const pulls = await github.paginate(
+              github.rest.pulls.list,
+              { owner, repo, state: 'all', per_page: 100 }
+            );
+            const reviews = [];
+            for (const pull of pulls) {
+              for (const r of await github.paginate(
+                github.rest.pulls.listReviews,
+                { owner, repo, pull_number: pull.number, per_page: 100 }
+              )) {
+                // A review of one's own pull request is not a review.
+                if (r.user && pull.user && r.user.login === pull.user.login) continue;
+                reviews.push(login(r.user));
+              }
+            }
+            const groups = tally({
+              code: commits.map((c) => login(c.author)),
+              issues: issues.map((i) => login(i.user)),
+              reviews,
+            }, extra);
+
+            const head = (await github.rest.repos.getContent({
+              owner, repo, path: PATH, ref: base,
+            })).data;
+            const readme = Buffer.from(head.content, 'base64').toString('utf8');
+            const next = splice(readme, render(groups));
+            if (next === null) {
+              core.warning('README has a Contributors section of its own; left alone.');
+              return;
+            }
+            if (next === readme) {
+              core.info('The contributors section is up to date.');
+              return;
+            }
+
+            // The update goes on a branch of its own, reset to the base.
+            const sha = (await github.rest.repos.getBranch({
+              owner, repo, branch: base,
+            })).data.commit.sha;
+            try {
+              await github.rest.git.createRef({
+                owner, repo, ref: 'refs/heads/' + BRANCH, sha,
+              });
+            } catch (e) {
+              if (e.status !== 422) throw e;
+              await github.rest.git.updateRef({
+                owner, repo, ref: 'heads/' + BRANCH, sha, force: true,
+              });
+            }
+            await github.rest.repos.createOrUpdateFileContents({
+              owner, repo, path: PATH, branch: BRANCH,
+              message: 'Update the contributors list',
+              content: Buffer.from(next, 'utf8').toString('base64'),
+              sha: head.sha,
+            });
+            const open = await github.rest.pulls.list({
+              owner, repo, state: 'open', head: owner + ':' + BRANCH,
+            });
+            if (open.data.length === 0) {
+              await github.rest.pulls.create({
+                owner, repo, head: BRANCH, base,
+                title: 'Update the contributors list',
+                body: 'Rebuilt from commits, issues and reviews by the ' +
+                  'contributors workflow.\n',
+              });
+            }
