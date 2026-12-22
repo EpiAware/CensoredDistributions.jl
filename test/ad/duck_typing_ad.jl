@@ -201,15 +201,8 @@ end
     )
     for f in targets
         ref = gradient(f, AutoForwardDiff(), [0.4])
-        @test gradient(
-            f,
-            AutoEnzyme(; mode = Enzyme.set_runtime_activity(Enzyme.Reverse)),
-            [0.4]
-        ) ≈ ref rtol = 1.0e-8
-        @test gradient(
-            f,
-            AutoEnzyme(; mode = Enzyme.set_runtime_activity(Enzyme.Forward)),
-            [0.4]
-        ) ≈ ref rtol = 1.0e-8
+        for mode in (Enzyme.Reverse, Enzyme.Forward)
+            @test gradient(f, AutoEnzyme(; mode), [0.4]) ≈ ref rtol = 1.0e-8
+        end
     end
 end

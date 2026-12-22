@@ -1,11 +1,14 @@
 # TEMPORARY: local central finite-difference check of the ForwardDiff
-# reference for the interop scenarios. Remove once the EpiAwarePackageTools
+# reference for the scenarios below. Remove once the EpiAwarePackageTools
 # AD harness gains its optional FD cross-check of the reference, and enable
 # that option instead.
-@testitem "ForwardDiff reference matches central differences (interop)" tags = [
+@testitem "ForwardDiff reference matches central differences" tags = [
     :ad, :forwarddiff,
 ] setup = [ADHelpers] begin
-    prefixes = ("Modified ", "Convolved ", "censored_logmass ")
+    prefixes = (
+        "Modified ", "Convolved ", "censored_logmass ", "Latent ",
+        "PrimaryConditional ",
+    )
     scens = filter(
         s -> any(p -> startswith(s.name, p), prefixes),
         ADFixtures.scenarios(; with_reference = true)

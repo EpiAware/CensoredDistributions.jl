@@ -14,7 +14,7 @@ __precompile__(false)
 using CensoredDistributions
 using ModifiedDistributions: weight, thin, affine, modify, gate
 using Distributions: Distributions, Gamma, LogNormal, Weibull, Uniform, Normal,
-    truncated, pdf, logpdf, logccdf, cdf, logcdf
+    truncated, pdf, logpdf, ccdf, logccdf, cdf, logcdf
 using ADTypes: ADTypes, AutoForwardDiff, AutoReverseDiff, AutoMooncake,
     AutoMooncakeForward, AutoEnzyme
 using DifferentiationInterface: DifferentiationInterface, Constant
@@ -969,6 +969,19 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                 θ
             ),
             [0.4, 1.7], ()
+        )
+
+        # The weights stop the `cdf` and `ccdf` gradients from cancelling.
+        _push!(
+            "PrimaryConditional Gamma cdf and survival",
+            (θ, y) -> begin
+                d = PrimaryConditional(
+                    primary_censored(Gamma(θ[1], θ[2]), Uniform(0.0, 1.0)), 0.3
+                )
+                return 2 * cdf(d, y) + logcdf(d, y) + ccdf(d, y) +
+                    logccdf(d, y)
+            end,
+            [2.0, 1.5], (Constant(3.0),)
         )
 
         # Gamma delay through batched latent double_interval_censored (exercises
