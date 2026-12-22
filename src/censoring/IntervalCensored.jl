@@ -486,16 +486,16 @@ function _collect_unique_boundaries(
         d::IntervalCensored, x::AbstractVector{<:Real}
     )
     T = float(promote_type(eltype(x), eltype(d.boundaries)))
-
-    boundaries = T[]
+    boundaries = Vector{T}(undef, 2 * length(x))
+    n = 0
     for xi in x
         lower, upper = _get_interval_bounds(d, xi)
-        if !isnan(lower) && !isnan(upper)
-            push!(boundaries, T(lower), T(upper))
-        end
+        (isnan(lower) || isnan(upper)) && continue
+        boundaries[n + 1], boundaries[n + 2] = lower, upper
+        n += 2
     end
-
-    return sort(unique(boundaries))
+    resize!(boundaries, n)
+    return unique!(sort!(boundaries))
 end
 
 @doc """
@@ -596,10 +596,6 @@ const _UniformWindowPrimaryCensored = PrimaryCensored{
     <:_UniformWindowDelay, <:Uniform, <:Convolved{<:Any, <:AnalyticalSolver},
 }
 
-const _GammaUniformPrimaryCensored = PrimaryCensored{
-    <:Gamma, <:Uniform, <:Convolved{<:Any, <:AnalyticalSolver},
-}
-
 @doc """
     _batched_cdf(dist, xs)
 
@@ -639,7 +635,7 @@ function _batched_ccdf(dist, xs::AbstractVector)
     return out
 end
 
-function _batched_ccdf(dist::_GammaUniformPrimaryCensored, xs::AbstractVector)
+function _batched_ccdf(dist::_UniformWindowPrimaryCensored, xs::AbstractVector)
     return ConvolvedDistributions.uniform_window_ccdf(
         dist.dist, dist.primary_event, xs
     )
