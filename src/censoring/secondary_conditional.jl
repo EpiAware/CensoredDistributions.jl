@@ -71,6 +71,10 @@ struct _SecondaryConditional{D, B, I, P <: Real, Z} <:
     logZ::Z
 end
 
+# Whether the truncation keeps any of the law's mass.
+_has_mass(::Nothing) = true
+_has_mass(logZ) = logZ > -Inf
+
 @inline _logZ_or_zero(logZ, ref) = isnothing(logZ) ? zero(ref) : logZ
 @inline function _continuous_lower(delay, lower, p)
     return isfinite(minimum(delay)) ? max(lower, p + minimum(delay)) : lower
@@ -169,7 +173,7 @@ function _secondary_logpdf(interval, d::_SecondaryConditional, y::Real)
     c_hi = _continuous_upper(d.delay, d.upper, d.p)
     lo = max(lo_raw, c_lo) - d.p
     hi = min(hi_raw, c_hi) - d.p
-    hi > lo || return oftype(float(y) - float(d.p), -Inf)
+    hi > lo && _has_mass(d.logZ) || return oftype(float(y) - float(d.p), -Inf)
     mass = _delay_cdf(d.delay, hi) - _delay_cdf(d.delay, lo)
     mass > zero(mass) || return oftype(log(float(mass)), -Inf)
     return log(mass) - _logZ_or_zero(d.logZ, mass)
@@ -194,6 +198,7 @@ function _secondary_logpdf(::Nothing, d::_SecondaryConditional, y::Real)
     (d.lower <= y <= d.upper && _insupport(d.delay, y - d.p)) ||
         return oftype(float(y) - float(d.p), -Inf)
     lp = logpdf(d.delay, y - d.p)
+    _has_mass(d.logZ) || return oftype(lp, -Inf)
     return lp - _logZ_or_zero(d.logZ, lp)
 end
 
@@ -293,7 +298,9 @@ function _batched_pipeline_logpdf(
         oftype(mass, -Inf)
     )
     lz = _logZ_or_zero(logZ, zero(eltype(logterms)))
-    return sum(logterms) - length(ys) * lz
+    total = sum(logterms)
+    _has_mass(logZ) || return oftype(total, -Inf)
+    return total - length(ys) * lz
 end
 
 # Arbitrary boundaries or a continuous (no-interval) window: score each record

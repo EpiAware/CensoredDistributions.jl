@@ -313,7 +313,7 @@ See also: [`logpdf`](@ref), [`cdf`](@ref)
 "
 function pdf(d::IntervalCensored, x::Real)
     lower, upper = _get_interval_bounds(d, x)
-    if isnan(lower) || isnan(upper)
+    if isnan(lower) || isnan(upper) || _keeps_no_mass(get_dist(d))
         return zero(float(_partype(d)))
     end
 
@@ -358,6 +358,13 @@ function logpdf(d::IntervalCensored, x::Real)
     return mass > 0 ? log(mass) : _log_underflowed_mass(d, x)
 end
 
+# Whether a law is truncated to a range that holds none of its mass, so that
+# every value is impossible. Its values divide by that mass, so callers check
+# this first: reverse mode gives a `NaN` gradient even for an unused division.
+# A mass of `NaN`, as from parameters that overflow, counts as none.
+_keeps_no_mass(dist) = false
+_keeps_no_mass(dist::Truncated) = !(dist.tp > 0)
+
 # The log mass of the interval containing `x` when the mass itself underflows
 # to zero: the difference of the log tail probabilities, taken in whichever
 # tail the interval lies. A mass that is still zero gives a constant `-Inf`,
@@ -365,6 +372,9 @@ end
 function _log_underflowed_mass(d::IntervalCensored, x::Real)
     lower, upper = _get_interval_bounds(d, x)
     dist = get_dist(d)
+    if dist isa Truncated && !(dist.logtp > -Inf)
+        return oftype(dist.logtp, -Inf)
+    end
     # A bound at or past the edge of the support is not evaluated, because the
     # log tail probability there is constant but can have a `NaN` gradient.
     at_min = lower <= minimum(dist)
@@ -640,7 +650,7 @@ function _compute_boundary_ccdfs(
     k = 1
     for i in eachindex(boundaries, cdf_values)
         c = cdf_values[i]
-        out[i] = if c <= 0.5
+        out[i] = if !(c > 0.5)
             1 - c
         elseif boundaries[i] >= dist_max
             1 - _total_mass(dist) + zero(c)
@@ -733,6 +743,9 @@ function pdf(d::IntervalCensored, x::AbstractVector{<:Real})
     T = float(promote_type(eltype(x), eltype(d.boundaries)))
     if isempty(boundaries)
         return fill(zero(T), length(x))
+    end
+    if _keeps_no_mass(get_dist(d))
+        return fill(zero(promote_type(T, _partype(d))), length(x))
     end
 
     # CDF once per unique boundary, stored parallel to `boundaries` for a
