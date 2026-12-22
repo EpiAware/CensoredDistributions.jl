@@ -455,8 +455,8 @@ function _log_mass_between(dist::Truncated, lower, upper)
     return _log_mass_between(law, a, b) - dist.logtp
 end
 
-# The log CDF and log survival at a point inside the support. For a truncated law
-# they come from the untruncated one, as its masses do.
+# The log CDF and log survival at a point inside the support. For a truncated
+# law they come from the untruncated one, as its masses do.
 _log_mass_below(dist, u) = _logcdf_ad_safe(dist, u)
 function _log_mass_below(dist::Truncated, u)
     law = dist.untruncated

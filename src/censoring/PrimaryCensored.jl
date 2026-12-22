@@ -192,7 +192,10 @@ solver_method(d::PrimaryCensored) = d.convolved.method
 function Base.eltype(::Type{<:PrimaryCensored{D1, D2}}) where {D1, D2}
     return promote_type(_dist_eltype(D1), _dist_eltype(D2))
 end
-Distributions.partype(d::PrimaryCensored) = Distributions.partype(d.convolved)
+# Read from the fields, since a law that wraps another may not report the number
+# type of the parameters inside it.
+Distributions.partype(d::PrimaryCensored) =
+    promote_type(_struct_partype(typeof(d.dist)), _partype(d.primary_event))
 
 # Support, moments and evaluation delegate to the wrapped convolution.
 minimum(d::PrimaryCensored) = minimum(d.convolved)

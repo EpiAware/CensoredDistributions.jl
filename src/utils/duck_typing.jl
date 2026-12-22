@@ -90,11 +90,21 @@ end
     Ts = map(_numeric_partype, fieldtypes(T))
     return isempty(Ts) ? Union{} : promote_type(Ts...)
 end
-@inline _numeric_partype(::Type) = Union{}
+# An integer field, such as an Erlang shape, does not set the precision.
+@inline _numeric_partype(::Type{<:Integer}) = Union{}
+@inline _numeric_partype(::Type{<:Function}) = Union{}
+# A law or operation held in a field, whose own fields may carry the parameters.
+@inline function _numeric_partype(::Type{D}) where {D}
+    isconcretetype(D) && isstructtype(D) || return Union{}
+    return _field_partype(D)
+end
 
-@inline function _struct_partype(::Type{D}) where {D}
+@inline function _field_partype(::Type{D}) where {D}
     Ts = ntuple(i -> _numeric_partype(fieldtype(D, i)), Val(fieldcount(D)))
-    T = isempty(Ts) ? Union{} : promote_type(Ts...)
+    return isempty(Ts) ? Union{} : promote_type(Ts...)
+end
+@inline function _struct_partype(::Type{D}) where {D}
+    T = _field_partype(D)
     return T === Union{} ? Float64 : T
 end
 

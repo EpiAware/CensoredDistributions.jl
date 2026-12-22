@@ -385,3 +385,22 @@ end
         @test cdf(d, collect(days)) ≈ summed atol = 1.0e-9
     end
 end
+
+@testitem "a primary-censored law reports its parameters' number type" setup = [
+    InteropHelpers,
+] begin
+    # Wrapped laws hold their parameters a level down.
+    x = big(1.0)
+    laws = (
+        LogNormal(x, 0.5), gate(LogNormal(x, 0.5), 1.0, 3.0),
+        affine(LogNormal(1.0, 0.5); shift = x),
+        thin(LogNormal(1.0, 0.5), x / 2),
+    )
+    for law in laws
+        pc = primary_censored(law, Uniform(0.0, 1.0))
+        @test Distributions.partype(pc) == BigFloat
+        @test Distributions.partype(truncated(pc; upper = 5.0)) == BigFloat
+    end
+    single = primary_censored(Erlang(2, 1.5f0), Uniform(0.0f0, 1.0f0))
+    @test Distributions.partype(single) == Float32
+end
