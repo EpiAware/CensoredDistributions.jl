@@ -400,6 +400,65 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         [2.0, 1.5, 0.5], (Constant(obs_tail),)
     )
 
+    # Interval masses that underflow in either tail, scored from the log tail
+    # probabilities, one at a time and batched.
+    obs_underflow = [-50.0, 4.0, 60.0]
+    _push!(
+        "IntervalCensored Normal underflow",
+        (θ, obs) -> sum(
+            x -> logpdf(interval_censored(Normal(θ[1], θ[2]), 1.0), x), obs
+        ),
+        [3.0, 1.0], (Constant(obs_underflow),)
+    )
+    _push!(
+        "IntervalCensored Normal underflow batched",
+        (θ, obs) ->
+        sum(logpdf(interval_censored(Normal(θ[1], θ[2]), 1.0), obs)),
+        [3.0, 1.0], (Constant(obs_underflow),)
+    )
+    # A record with no mass at all adds nothing to the gradient, rather than
+    # making it NaN.
+    _push!(
+        "DoubleIntervalCensored Normal+Uniform zero mass",
+        (θ, obs) -> sum(
+            x -> logpdf(
+                double_interval_censored(
+                    Normal(θ[1], θ[2]), Uniform(0.0, 1.0); interval = 1.0
+                ), x
+            ),
+            obs
+        ),
+        [3.0, 1.0], (Constant([4.0, 1.0e3]),)
+    )
+    # Survival of an interval-censored law far in the upper tail, as a record
+    # right-censored late in follow-up scores it.
+    _push!(
+        "DoubleIntervalCensored Gamma+Uniform logccdf tail",
+        (θ, obs) -> sum(
+            x -> logccdf(
+                double_interval_censored(
+                    Gamma(θ[1], θ[2]), Uniform(0.0, 1.0); interval = 1.0
+                ), x
+            ),
+            obs
+        ),
+        [2.0, 1.5], (Constant(obs_tail),)
+    )
+    # The same with a truncation bound so far out that the CDF there is one.
+    _push!(
+        "DoubleIntervalCensored Gamma+Uniform logccdf loose truncation",
+        (θ, obs) -> sum(
+            x -> logccdf(
+                double_interval_censored(
+                    Gamma(θ[1], θ[2]), Uniform(0.0, 1.0);
+                    interval = 1.0, upper = 90.0
+                ), x
+            ),
+            obs
+        ),
+        [2.0, 1.5], (Constant(obs_tail),)
+    )
+
     # Batched masses on a daily grid with a uniform primary event: the
     # boundary CDFs and survival functions are evaluated together, sharing the
     # delay CDF between adjacent windows. The zero observation puts the first

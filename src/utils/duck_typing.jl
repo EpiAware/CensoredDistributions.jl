@@ -46,6 +46,29 @@ end
 @inline _logcdf_ad_safe(d, x::Real) = logcdf(d, x)
 
 @doc """
+    _logccdf_ad_safe(d, x::Real)
+
+Route `UnivariateDistribution` values through `EpiAwareADTools.logccdf_ad_safe`
+and fall back to `Distributions.logccdf` for duck-typed distributions.
+"""
+@inline function _logccdf_ad_safe(d::UnivariateDistribution, x::Real)
+    return logccdf_ad_safe(d, x)
+end
+@inline _logccdf_ad_safe(d, x::Real) = logccdf(d, x)
+
+# Distributions takes `log1p(-ucdf)` for the mass above the upper bound, whose
+# gradient is `NaN` once that CDF rounds to one, so use the log survival there.
+function _logccdf_ad_safe(d::Truncated, x::Real)
+    above = _logccdf_ad_safe(d.untruncated, x)
+    d.lower !== nothing && x <= d.lower && return zero(above)
+    d.upper === nothing && return above - d.logtp
+    beyond = _logccdf_ad_safe(d.untruncated, d.upper)
+    x < d.upper && above > beyond || return oftype(above, -Inf)
+    isinf(beyond) && return above - d.logtp
+    return logsubexp(above, beyond) - d.logtp
+end
+
+@doc """
     _insupport(d, x::Real)
 
 Check whether `x` is in the support of `d`, falling back to
