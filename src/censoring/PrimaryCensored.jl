@@ -192,7 +192,10 @@ solver_method(d::PrimaryCensored) = d.convolved.method
 function Base.eltype(::Type{<:PrimaryCensored{D1, D2}}) where {D1, D2}
     return promote_type(_dist_eltype(D1), _dist_eltype(D2))
 end
-Distributions.partype(d::PrimaryCensored) = Distributions.partype(d.convolved)
+# Read from the fields, since a law that wraps another may not report the number
+# type of the parameters inside it.
+Distributions.partype(d::PrimaryCensored) =
+    promote_type(_struct_partype(typeof(d.dist)), _partype(d.primary_event))
 
 # Support, moments and evaluation delegate to the wrapped convolution.
 minimum(d::PrimaryCensored) = minimum(d.convolved)
@@ -215,6 +218,28 @@ function quantile(d::PrimaryCensored, p::Real)
 end
 
 Base.rand(rng::AbstractRNG, d::PrimaryCensored) = rand(rng, d.convolved)
+
+# Distributions takes the mass above a lower bound as one minus the CDF there,
+# which rounds to zero for a bound far in the upper tail. Above the median take
+# it from the survival function instead.
+truncated(d::PrimaryCensored, l::Real, u::Nothing) = _truncate_above(d, l, u)
+function truncated(d::PrimaryCensored, l::T, u::T) where {T <: Real}
+    return _truncate_above(d, l, u)
+end
+function _truncate_above(d, l, u)
+    below = _cdf_ad_safe(d, l)
+    below > 0.5 || return invoke(
+        truncated, Tuple{UnivariateDistribution, typeof(l), typeof(u)}, d, l, u
+    )
+    top = u === nothing ? one(below) : _cdf_ad_safe(d, u)
+    beyond = u === nothing ? zero(below) : _ccdf_ad_safe(d, u)
+    kept = _ccdf_ad_safe(d, l) - beyond
+    log_kept = kept > 0 ? log(kept) : oftype(kept, -Inf)
+    fields = (log(below), below, top, kept, log_kept)
+    u === nothing || return Truncated(d, promote(l, u, fields...)...)
+    bound, rest... = promote(l, fields...)
+    return Truncated(d, bound, nothing, rest...)
+end
 
 # A truncation that keeps none of the law's mass makes every value impossible.
 # Dividing by that mass would give an infinite or `NaN` density. A mass that is

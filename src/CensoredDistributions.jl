@@ -31,7 +31,7 @@ using Random: AbstractRNG, default_rng, Xoshiro
 # Import functions that we extend (for method extension)
 import Distributions: params, insupport, pdf, logpdf, cdf, logcdf,
     ccdf, logccdf, quantile, mean, var, std, median, sampler,
-    loglikelihood
+    loglikelihood, truncated
 # Import from Base for functions we extend that are re-exported by Distributions
 import Base: minimum, maximum
 # Use explicit using for types, constructors, and utility functions (no method
@@ -39,7 +39,7 @@ import Base: minimum, maximum
 using Distributions: Distributions, Distribution, UnivariateDistribution,
     Continuous, Multivariate,
     ValueSupport, Discrete, DiscreteUnivariateDistribution, Truncated,
-    truncated, Product,
+    Product,
     product_distribution, Exponential, Gamma, LogNormal, Uniform, Normal,
     Erlang, Chisq, LogLogistic, Beta,
     Weibull, _in_closed_interval

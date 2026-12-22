@@ -385,7 +385,14 @@ _top_cdf(dist) = zero(_partype(dist)) + _total_mass(dist)
 _top_cdf(dist::Truncated) = dist.upper === nothing ?
     zero(dist.tp) + _total_mass(dist.untruncated) : dist.ucdf
 
-# The survival function of the differenced law at the upper edge.
+# The survival function of that law at the lower edge, then at the upper.
+_bottom_survival(dist) = one(_partype(dist))
+function _bottom_survival(dist::Truncated)
+    law = dist.untruncated
+    (dist.lower === nothing || dist.lower <= minimum(law)) &&
+        return one(dist.tp)
+    return _ccdf_ad_safe(law, _below(law, dist.lower))
+end
 _top_survival(dist) = zero(_partype(dist)) + (1 - _total_mass(dist))
 function _top_survival(dist::Truncated)
     law = dist.untruncated
@@ -446,6 +453,21 @@ function _log_mass_between(dist::Truncated, lower, upper)
     b = dist.upper === nothing ? upper : min(upper, dist.upper)
     (dist.logtp <= -Inf || b <= a) && return oftype(dist.logtp, -Inf)
     return _log_mass_between(law, a, b) - dist.logtp
+end
+
+# The log CDF and log survival at a point inside the support. For a truncated
+# law they come from the untruncated one, as its masses do.
+_log_mass_below(dist, u) = _logcdf_ad_safe(dist, u)
+function _log_mass_below(dist::Truncated, u)
+    law = dist.untruncated
+    dist.lower === nothing && return _logcdf_ad_safe(law, u) - dist.logtp
+    return _log_mass_between(law, _below(law, dist.lower), u) - dist.logtp
+end
+_log_mass_above(dist, u) = _logccdf_ad_safe(dist, u)
+function _log_mass_above(dist::Truncated, u)
+    law = dist.untruncated
+    dist.upper === nothing && return _logccdf_ad_safe(law, u) - dist.logtp
+    return _log_mass_between(law, u, dist.upper) - dist.logtp
 end
 
 #### Vectorised PDF optimization
@@ -803,13 +825,17 @@ function _interval_cdf(d::IntervalCensored, x::Real, f::Function)
     end
     # The AD-safe helpers keep the `Gamma` path differentiable rather than
     # hitting `gamma_inc` directly.
-    f === logcdf && return _logcdf_ad_safe(dist, u)
-    return _conditional_cdf(dist, _cdf_ad_safe(_mass_law(dist), u))
+    f === logcdf && return _log_mass_below(dist, u)
+    law = _mass_law(dist)
+    c = _cdf_ad_safe(law, u)
+    return _conditional_cdf(dist, c, c > 0.5 ? _ccdf_ad_safe(law, u) : 1 - c)
 end
 
-# The CDF of the censored law from that of the law its masses are taken from.
-function _conditional_cdf(dist, c)
-    p = (c - _bottom_cdf(dist)) / _kept_mass(dist)
+# The CDF of the censored law from the CDF `c` and survival `s` of the law its
+# masses are taken from. Above the median only `s` keeps its accuracy.
+function _conditional_cdf(dist, c, s)
+    mass = c > 0.5 ? _bottom_survival(dist) - s : c - _bottom_cdf(dist)
+    p = mass / _kept_mass(dist)
     return clamp(p, zero(p), one(p))
 end
 
@@ -855,6 +881,7 @@ function cdf(d::IntervalCensored, x::AbstractVector{<:Real})
     boundaries = sort(unique(boundaries))
     isempty(boundaries) && return zeros(float(T), length(x))
     cdf_values = _compute_boundary_cdfs(d, boundaries)
+    ccdf_values = _compute_boundary_ccdfs(d, boundaries, cdf_values)
     dist = get_dist(d)
     R = promote_type(
         float(T), eltype(cdf_values), typeof(_kept_mass(dist))
@@ -868,7 +895,8 @@ function cdf(d::IntervalCensored, x::AbstractVector{<:Real})
             zero(R) + _total_mass(dist)
         else
             _conditional_cdf(
-                dist, _lookup_boundary_cdf(boundaries, cdf_values, u)
+                dist, _lookup_boundary_cdf(boundaries, cdf_values, u),
+                _lookup_boundary_cdf(boundaries, ccdf_values, u)
             )
         end
     end
@@ -896,7 +924,7 @@ function logccdf(d::IntervalCensored, x::Real)
     z = zero(_partype(dist))
     (u === nothing || u <= minimum(dist)) && return z
     u >= maximum(dist) && return z + log1p(-_total_mass(dist))
-    return _logccdf_ad_safe(dist, u)
+    return _log_mass_above(dist, u)
 end
 
 #### Sampling

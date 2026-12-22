@@ -795,6 +795,33 @@ end
     @test_throws ArgumentError rand(Xoshiro(1), d)
 end
 
+@testitem "Truncation from below is accurate far into the tail" begin
+    using Distributions
+
+    # Survival and density of `Gamma(2, 3 / 2)` plus a uniform day, `x >= 1`.
+    θ = big(3) / 2
+    part(a) = θ * (2 + a / θ) * exp(-a / θ)
+    sf(x) = part(big(x) - 1) - part(big(x))
+    delay_sf(x) = (1 + x / θ) * exp(-x / θ)
+    density(x) = delay_sf(big(x) - 1) - delay_sf(big(x))
+    build(; kwargs...) = double_interval_censored(
+        Gamma(2.0, 1.5), Uniform(0, 1); kwargs...
+    )
+    for lower in (2, 40, 60, 100, 900), upper in (nothing, lower + 7)
+        kept = sf(lower) - (upper === nothing ? 0 : sf(upper))
+        y = lower + 2
+        d = build(; lower, upper)
+        @test logpdf(d, y) ≈ log(density(y) / kept) rtol = 1.0e-9
+        daily = build(; lower, upper, interval = 1)
+        mass = log((sf(y) - sf(y + 1)) / kept)
+        @test logpdf(daily, y) ≈ mass rtol = 1.0e-9
+        @test logpdf(daily, [y])[1] ≈ mass rtol = 1.0e-9
+        below = 1 - (sf(y + 1) - (upper === nothing ? 0 : sf(upper))) / kept
+        @test cdf(daily, y) ≈ below rtol = 1.0e-9
+        @test cdf(daily, [y])[1] ≈ below rtol = 1.0e-9
+    end
+end
+
 @testitem "Daily masses of a delay with a very large mean" begin
     using Distributions, QuadGK
 
@@ -815,5 +842,28 @@ end
         end
         @test all(isapprox.(pdf.(d, days), exact; rtol = 1.0e-8))
         @test all(isapprox.(pdf(d, days), exact; rtol = 1.0e-8))
+    end
+end
+
+@testitem "Truncated survival and log CDF near bounds far in the tail" begin
+    using Distributions
+
+    θ = big(3) / 2
+    part(a) = θ * (2 + a / θ) * exp(-a / θ)
+    sf(x) = part(big(x) - 1) - part(big(x))
+    bounds = ((nothing, 40), (nothing, 60), (2, 60), (40, 60), (60, 100))
+    for (lower, upper) in bounds
+        d = double_interval_censored(
+            Gamma(2.0, 1.5), Uniform(0, 1); lower, upper, interval = 1
+        )
+        top = sf(upper)
+        bottom = lower === nothing ? big(1) : sf(lower)
+        for x in (upper - 2, upper - 5, upper - 15)
+            # The day before `x` ends at `x`.
+            above = log((sf(x) - top) / (bottom - top))
+            below = log((bottom - sf(x)) / (bottom - top))
+            @test logccdf(d, x - 1) ≈ above rtol = 1.0e-10
+            @test logcdf(d, x - 1) ≈ below atol = 1.0e-10
+        end
     end
 end

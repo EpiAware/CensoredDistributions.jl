@@ -369,3 +369,38 @@ end
         @test any(ismissing, scalar)
     end
 end
+
+@testitem "censored cdf of a defective law sums its masses" setup = [
+    InteropHelpers,
+] begin
+    # More than half the mass occurs, so the CDF is read from both tails.
+    law = gate(Weibull(1.5, 2.0), 1.0, 6.0)
+    days = 0:60
+    for lower in (nothing, 1), upper in (nothing, 20)
+        d = double_interval_censored(
+            law, Uniform(0, 1); lower, upper, interval = 1
+        )
+        summed = cumsum(pdf.(d, days))
+        @test cdf.(d, days) ≈ summed atol = 1.0e-9
+        @test cdf(d, collect(days)) ≈ summed atol = 1.0e-9
+    end
+end
+
+@testitem "a primary-censored law reports its parameters' number type" setup = [
+    InteropHelpers,
+] begin
+    # Wrapped laws hold their parameters a level down.
+    x = big(1.0)
+    laws = (
+        LogNormal(x, 0.5), gate(LogNormal(x, 0.5), 1.0, 3.0),
+        affine(LogNormal(1.0, 0.5); shift = x),
+        thin(LogNormal(1.0, 0.5), x / 2),
+    )
+    for law in laws
+        pc = primary_censored(law, Uniform(0.0, 1.0))
+        @test Distributions.partype(pc) == BigFloat
+        @test Distributions.partype(truncated(pc; upper = 5.0)) == BigFloat
+    end
+    single = primary_censored(Erlang(2, 1.5f0), Uniform(0.0f0, 1.0f0))
+    @test Distributions.partype(single) == Float32
+end
