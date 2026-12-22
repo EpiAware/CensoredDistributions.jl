@@ -420,6 +420,25 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         ),
         [3.0, 1.0], (Constant([4.0, 1.0e3]),)
     )
+    # Truncated from below where the CDF has rounded to one.
+    for (suffix, interval, upper) in (
+            ("continuous", nothing, nothing), ("daily", 1.0, nothing),
+            ("daily with an upper bound", 1.0, 107.0),
+        )
+        _push!(
+            "DoubleIntervalCensored Gamma+Uniform far lower bound " * suffix,
+            (θ, obs) -> _sum_records(
+                (θ, x, l) -> logpdf(
+                    double_interval_censored(
+                        Gamma(θ[1], θ[2]), Uniform(0.0, 1.0);
+                        lower = l, upper = upper, interval = interval
+                    ), x
+                ),
+                θ, obs, [60.0, 100.0]
+            ),
+            [2.0, 1.5], (Constant([62.0, 102.0]),)
+        )
+    end
     # Count laws grouped into weeks. The last week lies in the upper tail.
     weeks = [0.0, 7.0, 21.0]
     _push!(

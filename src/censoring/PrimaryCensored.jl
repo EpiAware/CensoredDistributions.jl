@@ -216,6 +216,14 @@ end
 
 Base.rand(rng::AbstractRNG, d::PrimaryCensored) = rand(rng, d.convolved)
 
+# Distributions takes the mass above a lower bound as one minus the CDF there,
+# which has rounded to zero for a bound far in the upper tail.
+truncated(d::PrimaryCensored, l::Real, u::Nothing) = truncated_ad_safe(d, l, u)
+truncated(d::PrimaryCensored, l::Nothing, u::Real) = truncated_ad_safe(d, l, u)
+function truncated(d::PrimaryCensored, l::T, u::T) where {T <: Real}
+    return truncated_ad_safe(d, l, u)
+end
+
 # A truncation that keeps none of the law's mass makes every value impossible.
 # Dividing by that mass would give an infinite or `NaN` density. A mass that is
 # itself `NaN` is passed on.

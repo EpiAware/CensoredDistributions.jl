@@ -1,0 +1,40 @@
+@testitem "A compiled ReverseDiff tape is right at new parameters" tags = [
+    :ad, :reversediff_compiled,
+] begin
+    using CensoredDistributions, Distributions
+    using ForwardDiff: ForwardDiff
+    using ReverseDiff: ReverseDiff
+
+    # The scenarios pass their data as `Constant`, and DifferentiationInterface
+    # does not reuse a tape then. A sampler does, so record at one point and
+    # replay at the others. No probability underflows at these points: a tape
+    # keeps the branch it was recorded in, so it is wrong across that change.
+    daily(law; kwargs...) = double_interval_censored(
+        law, Uniform(0.0, 1.0); interval = 1, kwargs...
+    )
+    weekly(law) = interval_censored(law, 7)
+    positive = [[2.0, 1.5], [1.2, 0.6], [3.0, 1.0], [0.8, 2.5]]
+    cases = (
+        (θ -> daily(Gamma(θ[1], θ[2])), positive),
+        (θ -> daily(Gamma(θ[1], θ[2]); upper = 60), positive),
+        (θ -> daily(LogNormal(θ[1], θ[2])), positive),
+        (θ -> daily(Weibull(θ[1], θ[2])), positive),
+        (θ -> weekly(Poisson(θ[1])), [[9.0], [4.0], [20.0]]),
+        (
+            θ -> weekly(NegativeBinomial(θ[1], θ[2])),
+            [[3.0, 0.2], [6.0, 0.5], [2.0, 0.1]],
+        ),
+        (θ -> weekly(Binomial(30, θ[1])), [[0.3], [0.1], [0.6]]),
+    )
+    for (build, points) in cases, y in (0, 3, 7)
+        one(θ) = logpdf(build(θ), y)
+        batch(θ) = sum(logpdf(build(θ), [y, 1]))
+        for f in (one, batch), recorded in points
+            tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, recorded))
+            for θ in points
+                @test ReverseDiff.gradient!(tape, θ) ≈
+                    ForwardDiff.gradient(f, θ) rtol = 1.0e-6
+            end
+        end
+    end
+end

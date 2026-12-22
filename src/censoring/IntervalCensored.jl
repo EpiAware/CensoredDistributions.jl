@@ -804,12 +804,16 @@ function _interval_cdf(d::IntervalCensored, x::Real, f::Function)
     # The AD-safe helpers keep the `Gamma` path differentiable rather than
     # hitting `gamma_inc` directly.
     f === logcdf && return _logcdf_ad_safe(dist, u)
-    return _conditional_cdf(dist, _cdf_ad_safe(_mass_law(dist), u))
+    law = _mass_law(dist)
+    c = _cdf_ad_safe(law, u)
+    return _conditional_cdf(dist, c, c > 0.5 ? _ccdf_ad_safe(law, u) : 1 - c)
 end
 
-# The CDF of the censored law from that of the law its masses are taken from.
-function _conditional_cdf(dist, c)
-    p = (c - _bottom_cdf(dist)) / _kept_mass(dist)
+# The CDF of the censored law from the CDF `c` and survival `s` of the law its
+# masses are taken from. Above the median only `s` keeps its accuracy.
+function _conditional_cdf(dist, c, s)
+    p = c > 0.5 ? 1 - (s - _top_survival(dist)) / _kept_mass(dist) :
+        (c - _bottom_cdf(dist)) / _kept_mass(dist)
     return clamp(p, zero(p), one(p))
 end
 
@@ -855,6 +859,7 @@ function cdf(d::IntervalCensored, x::AbstractVector{<:Real})
     boundaries = sort(unique(boundaries))
     isempty(boundaries) && return zeros(float(T), length(x))
     cdf_values = _compute_boundary_cdfs(d, boundaries)
+    ccdf_values = _compute_boundary_ccdfs(d, boundaries, cdf_values)
     dist = get_dist(d)
     R = promote_type(
         float(T), eltype(cdf_values), typeof(_kept_mass(dist))
@@ -868,7 +873,8 @@ function cdf(d::IntervalCensored, x::AbstractVector{<:Real})
             zero(R) + _total_mass(dist)
         else
             _conditional_cdf(
-                dist, _lookup_boundary_cdf(boundaries, cdf_values, u)
+                dist, _lookup_boundary_cdf(boundaries, cdf_values, u),
+                _lookup_boundary_cdf(boundaries, ccdf_values, u)
             )
         end
     end
