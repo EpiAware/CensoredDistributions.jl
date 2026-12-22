@@ -220,11 +220,25 @@ end
 Base.rand(rng::AbstractRNG, d::PrimaryCensored) = rand(rng, d.convolved)
 
 # Distributions takes the mass above a lower bound as one minus the CDF there,
-# which has rounded to zero for a bound far in the upper tail.
-truncated(d::PrimaryCensored, l::Real, u::Nothing) = truncated_ad_safe(d, l, u)
-truncated(d::PrimaryCensored, l::Nothing, u::Real) = truncated_ad_safe(d, l, u)
+# which rounds to zero for a bound far in the upper tail. Above the median take
+# it from the survival function instead.
+truncated(d::PrimaryCensored, l::Real, u::Nothing) = _truncate_above(d, l, u)
 function truncated(d::PrimaryCensored, l::T, u::T) where {T <: Real}
-    return truncated_ad_safe(d, l, u)
+    return _truncate_above(d, l, u)
+end
+function _truncate_above(d, l, u)
+    below = _cdf_ad_safe(d, l)
+    below > 0.5 || return invoke(
+        truncated, Tuple{UnivariateDistribution, typeof(l), typeof(u)}, d, l, u
+    )
+    top = u === nothing ? one(below) : _cdf_ad_safe(d, u)
+    beyond = u === nothing ? zero(below) : _ccdf_ad_safe(d, u)
+    kept = _ccdf_ad_safe(d, l) - beyond
+    log_kept = kept > 0 ? log(kept) : oftype(kept, -Inf)
+    fields = (log(below), below, top, kept, log_kept)
+    u === nothing || return Truncated(d, promote(l, u, fields...)...)
+    bound, rest... = promote(l, fields...)
+    return Truncated(d, bound, nothing, rest...)
 end
 
 # A truncation that keeps none of the law's mass makes every value impossible.
