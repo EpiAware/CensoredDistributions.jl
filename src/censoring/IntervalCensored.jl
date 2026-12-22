@@ -827,14 +827,16 @@ function _interval_cdf(d::IntervalCensored, x::Real, f::Function)
     # hitting `gamma_inc` directly.
     f === logcdf && return _log_mass_below(dist, u)
     law = _mass_law(dist)
-    c = _cdf_ad_safe(law, u)
-    return _conditional_cdf(dist, c, c > 0.5 ? _ccdf_ad_safe(law, u) : 1 - c)
+    below = _bottom_cdf(dist)
+    mass = below > 0.5 ? _bottom_survival(dist) - _ccdf_ad_safe(law, u) :
+        _cdf_ad_safe(law, u) - below
+    return _share_of_kept(dist, mass)
 end
 
-# The CDF of the censored law from the CDF `c` and survival `s` of the law its
-# masses are taken from. Above the median only `s` keeps its accuracy.
-function _conditional_cdf(dist, c, s)
-    mass = c > 0.5 ? _bottom_survival(dist) - s : c - _bottom_cdf(dist)
+# The mass between the lower edge and a point as a share of the mass kept. The
+# caller takes it from survival functions when the lower bound is in the upper
+# tail, where the CDF may have rounded to one.
+function _share_of_kept(dist, mass)
     p = mass / _kept_mass(dist)
     return clamp(p, zero(p), one(p))
 end
@@ -881,8 +883,12 @@ function cdf(d::IntervalCensored, x::AbstractVector{<:Real})
     boundaries = sort(unique(boundaries))
     isempty(boundaries) && return zeros(float(T), length(x))
     cdf_values = _compute_boundary_cdfs(d, boundaries)
-    ccdf_values = _compute_boundary_ccdfs(d, boundaries, cdf_values)
     dist = get_dist(d)
+    below = _bottom_cdf(dist)
+    in_tail = below > 0.5
+    edge = in_tail ? _bottom_survival(dist) : below
+    values = in_tail ? _compute_boundary_ccdfs(d, boundaries, cdf_values) :
+        cdf_values
     R = promote_type(
         float(T), eltype(cdf_values), typeof(_kept_mass(dist))
     )
@@ -894,10 +900,8 @@ function cdf(d::IntervalCensored, x::AbstractVector{<:Real})
         elseif u >= maximum(dist)
             zero(R) + _total_mass(dist)
         else
-            _conditional_cdf(
-                dist, _lookup_boundary_cdf(boundaries, cdf_values, u),
-                _lookup_boundary_cdf(boundaries, ccdf_values, u)
-            )
+            v = _lookup_boundary_cdf(boundaries, values, u)
+            _share_of_kept(dist, in_tail ? edge - v : v - edge)
         end
     end
     return out
