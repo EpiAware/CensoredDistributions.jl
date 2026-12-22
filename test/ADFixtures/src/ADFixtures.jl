@@ -441,6 +441,24 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         ),
         [3.0, 1.0], (Constant([4.0, 1.0e3]),)
     )
+    # A truncation that keeps no mass, next to a possible record so the
+    # reference gradient is not all zero.
+    _push!(
+        "DoubleIntervalCensored Normal zero truncated mass",
+        (θ, obs) -> logpdf(Normal(θ[1], θ[2]), 999.0) + sum(
+            logpdf(
+                double_interval_censored(
+                    Normal(θ[1], θ[2]), Uniform(0.0, 1.0);
+                    upper = 10.0, interval = 1.0
+                ), obs
+            )
+        ) + logpdf(
+            double_interval_censored(
+                Normal(θ[1], θ[2]), Uniform(0.0, 1.0); upper = 10.0
+            ), 7.0
+        ),
+        [1000.0, 1.0], (Constant([6.0, 7.0]),)
+    )
     # Survival of an interval-censored law far in the upper tail, as a record
     # right-censored late in follow-up scores it.
     _push!(

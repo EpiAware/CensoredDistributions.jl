@@ -216,7 +216,21 @@ end
 
 Base.rand(rng::AbstractRNG, d::PrimaryCensored) = rand(rng, d.convolved)
 
+# A truncation that keeps none of the law's mass makes every value impossible.
+# Dividing by that mass would give an infinite or `NaN` density.
+function logpdf(d::Truncated{<:PrimaryCensored}, x::Real)
+    lp = logpdf(d.untruncated, x) - d.logtp
+    possible = d.logtp > -Inf && _accept_truncated_draw(x, d.lower, d.upper)
+    return possible ? lp : oftype(lp, -Inf)
+end
+pdf(d::Truncated{<:PrimaryCensored}, x::Real) = exp(logpdf(d, x))
+
 function Base.rand(rng::AbstractRNG, d::Truncated{<:PrimaryCensored})
+    d.logtp > -Inf || throw(
+        ArgumentError(
+            "cannot draw from a law truncated to a range with no mass"
+        )
+    )
     d0 = d.untruncated
     lower = d.lower
     upper = d.upper

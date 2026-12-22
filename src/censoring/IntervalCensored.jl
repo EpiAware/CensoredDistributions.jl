@@ -337,13 +337,13 @@ function pdf(d::IntervalCensored, x::Real)
         s_upper = upper >= dist_max ?
             z + (1 - _total_mass(get_dist(d))) :
             _ccdf_ad_safe(get_dist(d), upper)
-        return max(s_lower - s_upper, zero(s_lower))
+        return _mass_or_zero(s_lower - s_upper)
     end
 
     cdf_upper = upper >= dist_max ? z + _total_mass(get_dist(d)) :
         _cdf_ad_safe(get_dist(d), upper)
 
-    return max(cdf_upper - cdf_lower, zero(cdf_upper))
+    return _mass_or_zero(cdf_upper - cdf_lower)
 end
 
 @doc "
@@ -357,6 +357,10 @@ function logpdf(d::IntervalCensored, x::Real)
     insupport(d, x) || return oftype(log(mass), -Inf)
     return mass > 0 ? log(mass) : _log_underflowed_mass(d, x)
 end
+
+# A mass can come out negative by rounding, or `NaN` when the law is truncated
+# to a range that holds none of its mass.
+_mass_or_zero(mass) = mass > 0 ? mass : zero(mass)
 
 # The log mass of the interval containing `x` when the mass itself underflows
 # to zero: the difference of the log tail probabilities, taken in whichever
@@ -640,7 +644,7 @@ function _compute_boundary_ccdfs(
     k = 1
     for i in eachindex(boundaries, cdf_values)
         c = cdf_values[i]
-        out[i] = if c <= 0.5
+        out[i] = if !(c > 0.5)
             1 - c
         elseif boundaries[i] >= dist_max
             1 - _total_mass(dist) + zero(c)
@@ -702,14 +706,14 @@ function _cached_mass(
         s_upper = upper >= dist_max ?
             one(T) * (1 - _total_mass(get_dist(d))) :
             _lookup_boundary_cdf(boundaries, ccdf_values, upper)
-        return max(s_lower - s_upper, zero(s_lower))
+        return _mass_or_zero(s_lower - s_upper)
     end
 
     # At or above the top of the support the CDF is the total mass
     cdf_upper = upper >= dist_max ? one(T) * _total_mass(get_dist(d)) :
         _lookup_boundary_cdf(boundaries, cdf_values, upper)
 
-    return max(cdf_upper - cdf_lower, zero(cdf_upper))
+    return _mass_or_zero(cdf_upper - cdf_lower)
 end
 
 @doc "
