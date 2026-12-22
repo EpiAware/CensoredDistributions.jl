@@ -1005,6 +1005,10 @@ end
         @test_throws ArgumentError interval_censored(d, 1.0)
         @test_throws ArgumentError interval_censored(d, [0.0, 2.0, 5.0])
     end
+    # A duck-typed law that draws integers is discrete too.
+    struct DuckCount end
+    Base.eltype(::Type{DuckCount}) = Int
+    @test_throws ArgumentError interval_censored(DuckCount(), 1.0)
     for d in (Dirac(4.5), Poisson(3.0) + 0.5)
         @test_throws ArgumentError primary_censored(d, Uniform(0, 1))
     end

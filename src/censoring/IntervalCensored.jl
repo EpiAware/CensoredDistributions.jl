@@ -45,15 +45,19 @@ end
 
 # Interval masses difference the inner CDF, which counts a point mass on an
 # interval's end in the wrong interval.
-_check_not_discrete(dist) = nothing
-function _check_not_discrete(dist::DiscreteUnivariateDistribution)
-    throw(
+function _check_not_discrete(dist)
+    _is_discrete(dist) && throw(
         ArgumentError(
             "interval_censored needs a continuous distribution, got the " *
                 "discrete $(nameof(typeof(dist)))"
         )
     )
+    return nothing
 end
+_is_discrete(::DiscreteUnivariateDistribution) = true
+_is_discrete(::Distribution) = false
+# A duck-typed law says it is discrete by drawing integers.
+_is_discrete(dist) = eltype(typeof(dist)) <: Integer
 
 @doc "
 
