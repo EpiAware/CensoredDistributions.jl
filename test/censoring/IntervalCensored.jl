@@ -703,7 +703,7 @@ end
     @test 8.0 in boundaries_arbitrary  # For value 6.0 in [5,8)
 
     # Test _compute_pdfs_with_cache with the parallel sorted-boundary /
-    # cdf-value arrays (replaces the old `Dict` cache, #699).
+    # cdf-value arrays.
     cdf_values_regular = CensoredDistributions._compute_boundary_cdfs(
         ic_regular, boundaries_regular
     )

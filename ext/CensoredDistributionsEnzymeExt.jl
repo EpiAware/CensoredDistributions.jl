@@ -9,10 +9,6 @@ using Enzyme.EnzymeRules: EnzymeRules
 # the `unique`/sort `Union`-typed temporaries (`IllegalTypeAnalysisException`).
 # `inactive` runs the primal unchanged; the parameter gradient flows
 # through the CDF evaluation in `_compute_boundary_cdfs`, not here.
-#
-# The `_gamma_cdf` and `SpecialFunctions.gamma` Enzyme rules formerly defined
-# here now live in `EpiAwareADToolsEnzymeExt`; only this censoring-specific
-# boundary rule stays local.
 EnzymeRules.inactive(::typeof(_collect_unique_boundaries), args...) = nothing
 
 end

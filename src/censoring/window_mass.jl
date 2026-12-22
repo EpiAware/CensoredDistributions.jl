@@ -76,7 +76,7 @@ Use it when each record carries its own primary window: build the
 primary-censored law with `primary_event_on(pe, lower, upper)` in place of
 `pe`. A `Uniform` becomes `Uniform(lower, upper)`, and an
 [`ExponentiallyTilted`](@ref) keeps its growth rate on the new window. Other
-primary event laws throw an `ArgumentError` until they have a rule.
+primary event laws throw an `ArgumentError`.
 
 # Arguments
 - `pe`: the primary event law.

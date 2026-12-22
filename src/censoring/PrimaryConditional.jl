@@ -20,11 +20,9 @@ fixed `p`, `sum_y pdf(PrimaryConditional(d, p), y) = Z_p / Z_{\\text{marg}}`
 rather than `1`, while `rand` draws from the conditional total restricted to
 the truncation window.
 
-This is the single source of the conditional that [`Latent`](@ref) scores and
-samples: `logpdf(PrimaryConditional(d, p), y)` scores an observed `y` and
-`rand(PrimaryConditional(d, p))` draws one, with `p` the realised primary event
-time. It depends only on Distributions, so it plugs into a probabilistic program
-without pulling in Turing.
+[`Latent`](@ref) scores and samples this conditional:
+`logpdf(PrimaryConditional(d, p), y)` scores an observed `y` and
+`rand(PrimaryConditional(d, p))` draws one.
 
 The `dist` field holds the primary-censored distribution (or the
 interval/truncation pipeline over it); the `p` field holds the realised primary
@@ -46,27 +44,12 @@ struct PrimaryConditional{D, P <: Real} <: AbstractPrimaryCensored
     end
 end
 
-# The conditional secondary distribution scored against the observed time `y`
-# given the realised primary `p`. The wrapped distribution selects the form:
-#   - a `PrimaryCensored` (or a `Latent` over one) gives the bare continuous
-#     delay shifted by `p`, so `logpdf` is `logpdf(delay, y - p)`;
-#   - an `IntervalCensored` / `Truncated` pipeline over a `PrimaryCensored`
-#     keeps the secondary interval and truncation on the total `p + delay`
-#     (built in `secondary_conditional.jl`, included after the pipeline types).
-# Dispatch on the wrapped distribution type picks the form. The `Latent`-unwrap
-# method lives in `secondary_conditional.jl`, included after `Latent` is
-# defined.
+# The law of the observed time given the primary `p`, chosen by the wrapped
+# distribution: the delay shifted by `p` for a bare `PrimaryCensored`, and a
+# `_SecondaryConditional` for an interval or truncation pipeline over one.
 _conditional(d::PrimaryConditional) = _conditional(d.dist, d.p)
-
-# Bare primary-censored distribution: the secondary is the continuous delay
-# shifted by `p` (the sampled-origin rule the joint already uses).
 _conditional(d::PrimaryCensored, p) = _ShiftedDelayCore(d.dist, p)
-
-# Fail loud on an unknown inner distribution: a wrapper that changes the delay
-# density (e.g. weighting, reparameterisation) has no defined
-# primary-conditional, and silently unwrapping it would score a wrong density.
-# The `Latent`, `IntervalCensored`/`Truncated` and `PrimaryCensored` methods are
-# more specific, so only genuinely-unsupported distributions reach this.
+# Unwrapping an unknown wrapper, such as a weight, would score a wrong density.
 _conditional(d, p) = _throw_unsupported_conditional(d)
 
 function _throw_unsupported_conditional(d)

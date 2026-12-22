@@ -55,12 +55,9 @@ using EpiAwareADTools: cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe,
 
 # Shared vocabulary owned by ConvolvedDistributions: the cdf-bracketing
 # quantile for duck-typed inputs, and `get_dist`/`get_dist_recursive`, which
-# this package extends for its own wrappers and re-exports so
-# `using CensoredDistributions` still provides them.
-#
-# Primary censoring is also a convolution of the primary event and the delay,
-# so its evaluation, solver methods and quantile inversion come from
-# ConvolvedDistributions.
+# this package extends for its own wrappers. Primary censoring is a convolution
+# of the primary event and the delay, so its evaluation, solver methods and
+# quantile inversion come from ConvolvedDistributions too.
 using ConvolvedDistributions: ConvolvedDistributions, Convolved,
     AbstractSolverMethod, AnalyticalSolver, NumericSolver, GaussLegendre,
     quantile_by_optimisation, cdf_bracket_quantile, tilted_window_cdf,

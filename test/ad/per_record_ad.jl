@@ -1,4 +1,4 @@
-@testitem "Strict Enzyme on per-record bounds (issue #972)" tags = [
+@testitem "Strict Enzyme on per-record bounds" tags = [
     :ad, :enzyme, :enzyme_reverse, :enzyme_forward,
 ] begin
     # Pins the per-record product logpdf: with a vector `upper`, scoring the
