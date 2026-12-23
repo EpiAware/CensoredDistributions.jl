@@ -159,8 +159,11 @@ struct PrimaryCensored{D1, D2, M <: AbstractSolverMethod} <:
         ) where {D1, D2, M <: AbstractSolverMethod}
         _check_dist(dist, "dist")
         _check_dist(primary_event, "primary_event")
-        # `convolved` refuses a law with point masses it would integrate past.
-        convolved((primary_event, dist); method = method)
+        # `convolved` refuses a discrete law it would integrate past. Checking
+        # the types first keeps that check out of the gradient of other laws.
+        if _is_discrete(dist) || _is_discrete(primary_event)
+            convolved((primary_event, dist); method = method)
+        end
         return new{D1, D2, M}(dist, primary_event, method)
     end
 end

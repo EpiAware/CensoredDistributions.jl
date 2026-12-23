@@ -328,6 +328,28 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             [2.0, 1.5], (Constant([(2.0, 12.0), (30.0, 33.0)]),)
         )
     end
+    # A law of its own for each record: a group effect on the delay, and a
+    # truncation point set by the date of the primary event.
+    _push!(
+        "DoubleIntervalCensored LogNormal one law per record",
+        (θ, ys, uppers, groups) -> begin
+            total = zero(eltype(θ))
+            for i in eachindex(ys, uppers, groups)
+                law = double_interval_censored(
+                    LogNormal(θ[groups[i]], θ[4]), Uniform(0.0, 1.0);
+                    upper = uppers[i], interval = 1
+                )
+                total += logpdf(law, ys[i])
+            end
+            return total
+        end,
+        [1.1, 1.3, 1.6, 0.55],
+        (
+            Constant(repeat([0, 1, 2, 3, 4, 6, 9, 14], 12)),
+            Constant(repeat([60, 40, 25, 18], 24)),
+            Constant(repeat([1, 2, 3], 32)),
+        )
+    )
     # Boundaries and widths that are themselves fitted.
     _push!(
         "IntervalCensored Gamma fitted boundaries batched",
