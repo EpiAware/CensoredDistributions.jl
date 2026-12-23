@@ -41,7 +41,9 @@ end
         # The end boundaries hold the mass outside them.
         (interval_censored(primary, bounds), bounds),
         (
-            interval_censored(truncated(primary; lower = 1, upper = 20), bounds),
+            interval_censored(
+                truncated(primary; lower = 1, upper = 20), bounds
+            ),
             bounds,
         ),
         (double_interval_censored(delay, pe; interval = 1), (0, 3, 60, 400)),
