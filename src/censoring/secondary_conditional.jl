@@ -270,7 +270,7 @@ function _latent_batched_logpdf(
     hi = min.(his, upper) .- ps
     isfinite(first_x) && (lo = max.(lo, first_x))
     isfinite(last_x) && (hi = min.(hi, last_x))
-    in_tail = lo .> ConvolvedDistributions._window_quantile(delay, 0.9)
+    in_tail = lo .> _tail_start(delay)
     mass = _rising.(Ref(delay), hi, in_tail) .-
         _rising.(Ref(delay), lo, in_tail)
     # A record with no mass, or a mass that underflows, needs the log route.
@@ -281,6 +281,13 @@ function _latent_batched_logpdf(
 end
 _recorded_from(interval, y) = first(_mass_bounds(interval, y))
 _recorded_to(interval, y) = last(_mass_bounds(interval, y))
+
+# A constant for every backend. A law with a `NaN` parameter has no quantile, and
+# scores `NaN` from its CDF.
+function _tail_start(delay)
+    any(p -> p isa Real && isnan(p), _params(delay)) && return Inf
+    return ConvolvedDistributions._window_quantile(delay, 0.9)
+end
 
 # The CDF, or minus the survival function in the upper tail. Both rise with `x`
 # by the mass in between. An edge of the support is not evaluated, because its
