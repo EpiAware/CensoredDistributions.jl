@@ -234,20 +234,18 @@ end
 for f in (:logcdf, :logccdf, :logpdf)
     @eval function $f(d::_MixturePrimaryCensored, x::Real)
         p = probs(d.dist)
-        total = log(p[1]) + $f(_component(d, 1), x)
-        for k in 2:length(p)
-            total = _add_possible(
-                total, log(p[k]) + $f(_component(d, k), x)
-            )
+        total = float(_partype(d))(-Inf)
+        for k in eachindex(p)
+            part = _component(d, k)
+            # The density of a component that cannot give `x` has a `NaN`
+            # gradient in reverse mode, so it is not evaluated.
+            $f === logpdf && !insupport(part, x) && continue
+            term = log(p[k]) + $f(part, x)
+            term <= -Inf && continue
+            total = total <= -Inf ? term : logaddexp(total, term)
         end
-        return total <= -Inf ? oftype(total, -Inf) : total
+        return total
     end
-end
-
-# `logaddexp` that leaves out an impossible term, whose gradient can be `NaN`.
-function _add_possible(a, b)
-    b <= -Inf && return a
-    return a <= -Inf ? b : logaddexp(a, b)
 end
 
 # Invert the delegated cdf with the shared solve, seeded at the delay
