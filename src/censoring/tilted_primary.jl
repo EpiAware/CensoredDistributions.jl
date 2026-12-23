@@ -21,37 +21,37 @@ function _tilted_closed_cdf(d::_TiltedPrimaryCensored, x::Real)
     )
 end
 
-function cdf(d::_TiltedPrimaryCensored, x::Real)
+function _direct_cdf(d::_TiltedPrimaryCensored, x)
     c = _tilted_closed_cdf(d, x)
     c <= 0.5 && return c
     return cdf(_convolved(d), x)
 end
 
-function logcdf(d::_TiltedPrimaryCensored, x::Real)
+function _direct_logcdf(d::_TiltedPrimaryCensored, x)
     c = _tilted_closed_cdf(d, x)
     c <= 0.5 && return log(c)
     return logcdf(_convolved(d), x)
 end
 
-function ccdf(d::_TiltedPrimaryCensored, x::Real)
+function _direct_ccdf(d::_TiltedPrimaryCensored, x)
     c = _tilted_closed_cdf(d, x)
     c <= 0.5 && return 1 - c
     return ccdf(_convolved(d), x)
 end
 
-function logccdf(d::_TiltedPrimaryCensored, x::Real)
+function _direct_logccdf(d::_TiltedPrimaryCensored, x)
     c = _tilted_closed_cdf(d, x)
     c <= 0.5 && return log1p(-c)
     return logccdf(_convolved(d), x)
 end
 
-function pdf(d::_TiltedPrimaryCensored, x::Real)
+function _direct_pdf(d::_TiltedPrimaryCensored, x)
     c = _tilted_closed_cdf(d, x)
     c <= 0.5 && return _tilted_closed_pdf(d, x)
     return pdf(_convolved(d), x)
 end
 
-function logpdf(d::_TiltedPrimaryCensored, x::Real)
+function _direct_logpdf(d::_TiltedPrimaryCensored, x)
     c = _tilted_closed_cdf(d, x)
     c <= 0.5 && return log(_tilted_closed_pdf(d, x))
     return logpdf(_convolved(d), x)

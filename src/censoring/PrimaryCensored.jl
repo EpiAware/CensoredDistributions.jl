@@ -210,7 +210,9 @@ mean(d::PrimaryCensored) = mean(_convolved(d))
 var(d::PrimaryCensored) = var(_convolved(d))
 
 for f in (:cdf, :logcdf, :ccdf, :logccdf, :pdf, :logpdf)
-    @eval $f(d::PrimaryCensored, x::Real) = $f(_convolved(d), x)
+    direct = Symbol(:_direct_, f)
+    @eval $direct(d, x) = $f(_convolved(d), x)
+    @eval $f(d::PrimaryCensored, x::Real) = _score($direct, d, x)
 end
 
 # A mixture delay is the same mixture of its censored components. Evaluated one
@@ -243,8 +245,8 @@ for f in (:logcdf, :logccdf, :logpdf)
             # gradient in reverse mode, so it is not evaluated.
             $f === logpdf && !insupport(part, x) && continue
             term = log(p[k]) + $f(part, x)
-            term <= -Inf && continue
-            total = total <= -Inf ? term : logaddexp(total, term)
+            primal(term) == -Inf && continue
+            total = primal(total) == -Inf ? term : logaddexp(total, term)
         end
         return total
     end
