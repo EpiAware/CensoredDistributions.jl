@@ -101,3 +101,33 @@
         end
     end
 end
+
+@testitem "A compiled ReverseDiff tape of every scenario can be replayed" tags = [
+    :ad, :reversediff_compiled,
+] begin
+    using ADFixtures: scenarios
+    using Random: Xoshiro
+    using ReverseDiff: ReverseDiff
+
+    rng = Xoshiro(1)
+    for s in scenarios()
+        data = map(c -> c.data, s.contexts)
+        f(θ) = s.f(θ, data...)
+        tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, s.x))
+        wrong = 0
+        for _ in 1:4
+            θ = s.x .* exp.(0.5 .* randn(rng, length(s.x)))
+            # Some points are outside what the law allows.
+            fresh = try
+                ReverseDiff.gradient(f, θ)
+            catch err
+                err isa Union{ArgumentError, DomainError} || rethrow()
+                continue
+            end
+            isfinite(f(θ)) && all(isfinite, fresh) || continue
+            replayed = ReverseDiff.gradient!(tape, θ)
+            wrong += !isapprox(replayed, fresh; rtol = 1.0e-4, atol = 1.0e-6)
+        end
+        @test (s.name, wrong) == (s.name, 0)
+    end
+end
