@@ -143,6 +143,12 @@ function reference_function_overrides()
     )
 end
 
+# The score of a delay of type `D` plus a uniform day. A closure over `D` in a
+# loop would lose its type, and then Enzyme forward can be silently wrong.
+_day_score(::Type{D}) where {D} = (θ, obs) -> sum(
+    x -> logpdf(primary_censored(D(θ[1], θ[2]), Uniform(0.0, 1.0)), x), obs
+)
+
 @doc """
     _sum_records(f, θ, xs, ns)
 
@@ -549,13 +555,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         )
         _push!(
             "PrimaryCensored $(label)+Uniform at the window width",
-            (θ, obs) -> sum(
-                x -> logpdf(
-                    primary_censored(delay(θ[1], θ[2]), Uniform(0.0, 1.0)), x
-                ),
-                obs
-            ),
-            θ, (Constant([1.0, 2.0]),)
+            _day_score(delay), θ, (Constant([1.0, 2.0]),)
         )
     end
     # An observation before the window ends.

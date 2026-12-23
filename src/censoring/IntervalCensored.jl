@@ -543,8 +543,7 @@ function _compute_boundary_cdfs(d::IntervalCensored, boundaries::AbstractVector)
     # can share work between adjacent windows (see `_batched_cdf`). Indexing by
     # a range is several times cheaper for Enzyme than collecting them one by
     # one.
-    first_in = searchsortedlast(boundaries, lo; by = primal) + 1
-    last_in = searchsortedfirst(boundaries, hi; by = primal) - 1
+    first_in, last_in = _positions_inside(boundaries, lo, hi)
     # Plain loops here and below rather than `map` with a closure: a closure
     # holds constant data next to the active law, which strict Enzyme rejects.
     if first_in > last_in
@@ -565,6 +564,20 @@ function _compute_boundary_cdfs(d::IntervalCensored, boundaries::AbstractVector)
             i > last_in ? top : vals[i - first_in + 1]
     end
     return out
+end
+
+# The first and last positions of the sorted `values` strictly inside
+# `(lo, hi)`. Enzyme rejects `searchsorted` here, which compares floats by their
+# bits.
+function _positions_inside(values, lo, hi)
+    first_in, last_in = 1, length(values)
+    while first_in <= last_in && primal(values[first_in]) <= primal(lo)
+        first_in += 1
+    end
+    while last_in >= first_in && primal(values[last_in]) >= primal(hi)
+        last_in -= 1
+    end
+    return first_in, last_in
 end
 
 # Uniform-window primary censoring of a delay with a closed form, under the
