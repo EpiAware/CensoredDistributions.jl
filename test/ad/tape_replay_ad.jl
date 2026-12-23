@@ -106,6 +106,7 @@ end
     :ad, :reversediff_compiled,
 ] begin
     using ADFixtures: scenarios
+    using ForwardDiff: ForwardDiff
     using Random: Xoshiro
     using ReverseDiff: ReverseDiff
 
@@ -117,16 +118,16 @@ end
         wrong = 0
         for _ in 1:4
             θ = s.x .* exp.(0.5 .* randn(rng, length(s.x)))
-            # Some points are outside what the law allows.
-            fresh = try
-                ReverseDiff.gradient(f, θ)
+            # Some points are outside what the law allows, or impossible.
+            exact = try
+                ForwardDiff.gradient(f, θ)
             catch err
                 err isa Union{ArgumentError, DomainError} || rethrow()
                 continue
             end
-            isfinite(f(θ)) && all(isfinite, fresh) || continue
+            isfinite(f(θ)) && all(isfinite, exact) || continue
             replayed = ReverseDiff.gradient!(tape, θ)
-            wrong += !isapprox(replayed, fresh; rtol = 1.0e-4, atol = 1.0e-6)
+            wrong += !isapprox(replayed, exact; rtol = 1.0e-4, atol = 1.0e-6)
         end
         @test (s.name, wrong) == (s.name, 0)
     end
