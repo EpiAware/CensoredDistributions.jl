@@ -118,9 +118,9 @@ Tolerance for every backend's gradient against the ForwardDiff reference.
 """
 gradient_tolerance() = (; rtol = 1.0e-5, atol = 1.0e-6)
 
-# The functions that finite differences check these scenarios against. Each
-# scenario holds an impossible record, so its value is `-Inf` and a difference
-# is `NaN`. The gradient should be that of the other records alone.
+# The functions that finite differences check these scenarios against. The first
+# two hold an impossible record, so their value is `-Inf` and a difference is
+# `NaN`. Their gradient should be that of the other records alone.
 function reference_function_overrides()
     return Dict{String, Function}(
         "DoubleIntervalCensored Normal+Uniform zero mass" =>
@@ -131,6 +131,15 @@ function reference_function_overrides()
         ),
         "DoubleIntervalCensored Normal zero truncated mass" =>
             (θ, obs) -> logpdf(Normal(θ[1], θ[2]), 999.0),
+        # Moving a boundary past a value on it moves the value to another
+        # interval, so the masses are written out with each value where it is.
+        "IntervalCensored Gamma values on fitted boundaries" =>
+            (θ, obs) -> begin
+            delay = Gamma(θ[1], θ[2])
+            middle = cdf(delay, θ[5]) - cdf(delay, θ[4])
+            return logcdf(delay, θ[4]) + 2 * log(middle) +
+                logccdf(delay, θ[5])
+        end,
     )
 end
 
