@@ -282,8 +282,8 @@ end
 _recorded_from(interval, y) = first(_mass_bounds(interval, y))
 _recorded_to(interval, y) = last(_mass_bounds(interval, y))
 
-# A constant for every backend. A law with a `NaN` parameter has no quantile, and
-# scores `NaN` from its CDF.
+# A constant for every backend. A law with a `NaN` parameter has no quantile,
+# and scores `NaN` from its CDF.
 function _tail_start(delay)
     any(p -> p isa Real && isnan(p), _params(delay)) && return Inf
     return ConvolvedDistributions._window_quantile(delay, 0.9)
