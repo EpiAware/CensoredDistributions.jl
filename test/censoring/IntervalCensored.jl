@@ -206,10 +206,6 @@ end
             CensoredDistributions._batched_cdf(dist, xs),
             [CensoredDistributions._cdf_ad_safe(dist, x) for x in xs]
         )
-        @test isequal(
-            CensoredDistributions._batched_ccdf(dist, xs),
-            [CensoredDistributions._ccdf_ad_safe(dist, x) for x in xs]
-        )
     end
 end
 
@@ -356,9 +352,13 @@ end
     d = double_interval_censored(
         Gamma(2.0, 1.5), Uniform(0, 1); upper = 60, interval = 1
     )
-    @test all(isapprox.(pdf.(d, ys), exact; rtol = 1.0e-10))
-    @test all(isapprox.(pdf(d, ys), exact; rtol = 1.0e-10))
-    @test all(isapprox.(logpdf(d, ys), log.(exact); atol = 1.0e-10))
+    # A mass is right to about 1e-12, and its log to nine digits.
+    for (f, atol, exact) in (
+            (pdf, 1.0e-12, exact), (logpdf, 1.0e-10, log.(exact)),
+        )
+        @test f.(d, ys) ≈ exact atol = atol
+        @test f(d, ys) ≈ exact atol = atol
+    end
 end
 
 @testitem "Interval censoring groups a truncated count exactly" begin
@@ -393,8 +393,10 @@ end
         )
         d = interval_censored(law, 7)
         for s in starts
-            @test pdf(d, s) ≈ exact(law, s:(s + 6)) rtol = 1.0e-9
-            @test pdf(d, [s])[1] ≈ exact(law, s:(s + 6)) rtol = 1.0e-9
+            mass = exact(law, s:(s + 6))
+            @test pdf(d, s) ≈ mass atol = 1.0e-12
+            @test logpdf(d, s) ≈ log(mass) rtol = 1.0e-9
+            @test only(logpdf(d, [s])) ≈ log(mass) rtol = 1.0e-9
         end
     end
     # Boundaries that do not start at zero, with a gap below.

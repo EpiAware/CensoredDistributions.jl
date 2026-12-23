@@ -256,7 +256,7 @@ end
     d = double_interval_censored(law, Uniform(0, 1); interval = 1)
     @test all(isapprox.(logpdf.(d, days), daily; rtol = 1.0e-11))
     @test all(isapprox.(logpdf(d, days), daily; rtol = 1.0e-11))
-    @test all(isapprox.(pdf(d, days), exp.(daily); rtol = 1.0e-9))
+    @test pdf(d, days) ≈ exp.(daily) atol = 1.0e-12
 end
 
 @testitem "Daily masses of a delay with a very large mean" begin

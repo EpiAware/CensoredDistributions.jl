@@ -350,51 +350,60 @@ end
 
 Compute the probability mass for the interval containing `x`.
 
+A mass far in a tail is right to about 1e-12 rather than to a number of digits.
+[`logpdf`](@ref) keeps its digits there, so use it for a likelihood.
+
 See also: [`logpdf`](@ref), [`cdf`](@ref)
 "
 function pdf(d::IntervalCensored, x::Real)
-    if !insupport(d, x) || _keeps_no_mass(get_dist(d))
-        return zero(float(_partype(d)))
-    end
+    insupport(d, x) || return zero(float(_partype(d)))
     lower, upper = _get_interval_bounds(d, x)
-
-    dist = get_dist(d)
-    return _mass_between(dist, lower, upper) / _kept_mass(dist)
+    return _share_between(get_dist(d), lower, upper)
 end
 
-# The mass of `_mass_law(dist)` above `lower` and up to `upper`.
-function _mass_between(dist, lower, upper)
-    # The AD-safe CDF keeps the boundary CDF of a `Gamma` differentiable, and an
-    # edge is not evaluated, because its gradient can be `NaN`.
-    law = _mass_law(dist)
-    cdf_lower = lower <= minimum(dist) ? _bottom_cdf(dist) :
-        _cdf_ad_safe(law, lower)
+# A difference of CDFs is right to about 1e-12. One smaller than this may have
+# fewer than eight digits, so its log, or its share of as little mass, is taken
+# from log tail probabilities instead.
+const _SMALL_MASS = 1.0e-4
 
-    # In the upper tail the CDFs round to one, so difference the survival
-    # functions instead (a defective law's non-occurrence mass cancels).
-    if cdf_lower > 0.5
-        s_lower = _ccdf_ad_safe(law, lower)
-        s_upper = upper >= maximum(dist) ? _top_survival(dist) :
-            _ccdf_ad_safe(law, upper)
-        return max(s_lower - s_upper, zero(s_lower))
-    end
-
-    cdf_upper = upper >= maximum(dist) ? _top_cdf(dist) :
-        _cdf_ad_safe(law, upper)
-    return max(cdf_upper - cdf_lower, zero(cdf_upper))
+# The mass above `lower` and up to `upper` as a share of what the law keeps,
+# then the log of that share.
+function _share_between(dist, lower, upper)
+    below, above = _cdf_ends(dist, lower, upper)
+    return _share_from_cdfs(dist, lower, upper, below, above)
 end
-
-# The log of that mass as a share of what the law keeps. A mass that underflows
-# is taken in log space.
 function _log_share_between(dist, lower, upper)
-    _keeps_no_mass(dist) && return oftype(float(_kept_mass(dist)), -Inf)
-    mass = _mass_between(dist, lower, upper) / _kept_mass(dist)
-    return mass <= 0 ? _log_mass_between(dist, lower, upper) : log(mass)
+    below, above = _cdf_ends(dist, lower, upper)
+    return _log_share_from_cdfs(dist, lower, upper, below, above)
+end
+
+# The CDF of `_mass_law(dist)` at both ends. The AD-safe CDF keeps that of a
+# `Gamma` differentiable, and an edge is not evaluated, because its gradient can
+# be `NaN`.
+function _cdf_ends(dist, lower, upper)
+    law = _mass_law(dist)
+    below = lower <= minimum(dist) ? _bottom_cdf(dist) :
+        _cdf_ad_safe(law, lower)
+    above = upper >= maximum(dist) ? _top_cdf(dist) : _cdf_ad_safe(law, upper)
+    return below, above
+end
+
+function _share_from_cdfs(dist, lower, upper, below, above)
+    kept = _kept_mass(dist)
+    kept < _SMALL_MASS &&
+        return exp(_log_mass_between(dist, lower, upper, below > 0.5))
+    share = (above - below) / kept
+    return clamp(share, zero(share), one(share))
+end
+function _log_share_from_cdfs(dist, lower, upper, below, above)
+    mass = above - below
+    mass < _SMALL_MASS &&
+        return _log_mass_between(dist, lower, upper, below > 0.5)
+    return log(mass / _kept_mass(dist))
 end
 
 # An interval's mass is a difference of the CDF of `_mass_law(dist)`, divided
-# by `_kept_mass(dist)`. For a truncated law that is the untruncated one,
-# because its own CDF has already rounded to one in the upper tail.
+# by `_kept_mass(dist)`. For a truncated law that is the untruncated one.
 _mass_law(dist) = dist
 _mass_law(dist::Truncated) = dist.untruncated
 _kept_mass(dist) = one(_partype(dist))
@@ -409,22 +418,6 @@ _top_cdf(dist) = zero(_partype(dist)) + _total_mass(dist)
 _top_cdf(dist::Truncated) = dist.upper === nothing ?
     zero(dist.tp) + _total_mass(dist.untruncated) : dist.ucdf
 
-# The survival function of that law at the lower edge, then at the upper.
-_bottom_survival(dist) = one(_partype(dist))
-function _bottom_survival(dist::Truncated)
-    law = dist.untruncated
-    (dist.lower === nothing || dist.lower <= minimum(law)) &&
-        return one(dist.tp)
-    return _ccdf_ad_safe(law, _below(law, dist.lower))
-end
-_top_survival(dist) = zero(_partype(dist)) + (1 - _total_mass(dist))
-function _top_survival(dist::Truncated)
-    law = dist.untruncated
-    (dist.upper === nothing || dist.upper >= maximum(law)) &&
-        return zero(dist.tp) + (1 - _total_mass(law))
-    return _ccdf_ad_safe(law, dist.upper)
-end
-
 @doc "
 
 Compute the log probability mass for the interval containing `x`.
@@ -432,34 +425,21 @@ Compute the log probability mass for the interval containing `x`.
 See also: [`pdf`](@ref), [`logcdf`](@ref)
 "
 function logpdf(d::IntervalCensored, x::Real)
-    mass = pdf(d, x)
-    insupport(d, x) || return oftype(log(mass), -Inf)
-    return mass <= 0 ? _log_underflowed_mass(d, x) : log(mass)
-end
-
-# Whether a law is truncated to a range that holds none of its mass, so that
-# every value is impossible. Its values divide by that mass, so callers check
-# this first: reverse mode gives a `NaN` gradient even for an unused division.
-# A mass of `NaN` is not none: it is passed on, so a failed calculation shows.
-_keeps_no_mass(dist) = false
-_keeps_no_mass(dist::Truncated) = dist.tp <= 0
-
-# The log mass of the interval containing `x` when the mass itself underflows
-# to zero.
-function _log_underflowed_mass(d::IntervalCensored, x::Real)
+    insupport(d, x) || return float(_partype(d))(-Inf)
     lower, upper = _get_interval_bounds(d, x)
-    return _log_mass_between(get_dist(d), lower, upper)
+    return _log_share_between(get_dist(d), lower, upper)
 end
 
 # The log mass above `lower` and up to `upper`: the difference of the log tail
 # probabilities, taken in whichever tail the interval lies. A mass that is still
 # zero gives a constant `-Inf`, because differentiating `log` at zero would give
-# a `NaN` gradient.
-function _log_mass_between(dist, lower, upper)
+# a `NaN` gradient. `in_tail` says whether `lower` is above the median, for a
+# caller that knows.
+function _log_mass_between(dist, lower, upper, in_tail = nothing)
     # A bound at or past the edge of the support is not evaluated, because the
     # log tail probability there is constant but can have a `NaN` gradient.
     at_min = lower <= minimum(dist)
-    if at_min || _logcdf_ad_safe(dist, lower) < -log(2)
+    if at_min || !_above_median(dist, lower, in_tail)
         outer = _logcdf_ad_safe(dist, upper)
         inner = at_min ? oftype(outer, -Inf) : _logcdf_ad_safe(dist, lower)
     else
@@ -471,13 +451,15 @@ function _log_mass_between(dist, lower, upper)
     outer <= inner && return oftype(outer, -Inf)
     return isinf(inner) ? outer : logsubexp(outer, inner)
 end
-function _log_mass_between(dist::Truncated, lower, upper)
+function _log_mass_between(dist::Truncated, lower, upper, in_tail = nothing)
     law = dist.untruncated
     a = dist.lower === nothing ? lower : max(lower, _below(law, dist.lower))
     b = dist.upper === nothing ? upper : min(upper, dist.upper)
     (dist.logtp <= -Inf || b <= a) && return oftype(dist.logtp, -Inf)
-    return _log_mass_between(law, a, b) - dist.logtp
+    return _log_mass_between(law, a, b, in_tail) - dist.logtp
 end
+_above_median(dist, x, in_tail::Bool) = in_tail
+_above_median(dist, x, ::Nothing) = _logcdf_ad_safe(dist, x) >= -log(2)
 
 # The log CDF and log survival at a point inside the support. For a truncated
 # law they come from the untruncated one, as its masses do.
@@ -661,111 +643,37 @@ function _batched_cdf(dist::_UniformWindowPrimaryCensored, xs::AbstractVector)
 end
 
 @doc """
-    _batched_ccdf(dist, xs)
+    _each_share(share, outside, d, x)
 
-The survival function of `dist` at each of the sorted, non-empty boundaries
-`xs`, equal to `_ccdf_ad_safe(dist, x)` at each point. A uniform-window
-primary-censored law shares work between adjacent windows.
+The mass of the interval containing each `x` as `share` of the mass kept, which
+is `_share_from_cdfs` or `_log_share_from_cdfs`, and `outside` where there is no
+such interval. The CDF is evaluated once per unique interval end.
 """
-function _batched_ccdf(dist, xs::AbstractVector)
-    v1 = _ccdf_ad_safe(dist, xs[1])
-    out = Vector{typeof(v1)}(undef, length(xs))
-    out[1] = v1
-    for i in 2:length(xs)
-        out[i] = _ccdf_ad_safe(dist, xs[i])
-    end
-    return out
-end
-
-function _batched_ccdf(dist::_UniformWindowPrimaryCensored, xs::AbstractVector)
-    return ConvolvedDistributions.uniform_window_ccdf(
-        dist.dist, dist.primary_event, xs
-    )
-end
-
-@doc """
-    _compute_boundary_ccdfs(d::IntervalCensored, boundaries, cdf_values)
-
-Evaluate the survival function at each boundary whose cached CDF is above one
-half, returning a vector parallel to `boundaries`. Masses in the upper tail
-difference these, since the CDFs there round to one. Other boundaries hold
-`1 - cdf`, which is never used for a mass.
-"""
-function _compute_boundary_ccdfs(
-        d::IntervalCensored, boundaries::AbstractVector,
-        cdf_values::AbstractVector
-    )
+function _each_share(
+        share::F, outside, d::IntervalCensored, x::AbstractVector{<:Real}
+    ) where {F}
     dist = get_dist(d)
-    hi = maximum(dist)
-    # The upper-tail boundaries inside the support, evaluated together.
-    tail = similar(boundaries, 0)
-    for i in eachindex(boundaries, cdf_values)
-        cdf_values[i] > 0.5 && boundaries[i] < hi &&
-            push!(tail, boundaries[i])
-    end
-    out = similar(cdf_values)
-    for i in eachindex(boundaries, cdf_values)
-        c = cdf_values[i]
-        out[i] = c > 0.5 && boundaries[i] >= hi ?
-            _top_survival(dist) + zero(c) : 1 - c
-    end
-    # Strict Enzyme rejects an empty survival vector standing in for this.
-    isempty(tail) && return out
-    survival = _batched_ccdf(_mass_law(dist), tail)
-    k = 0
-    for i in eachindex(boundaries, cdf_values)
-        if cdf_values[i] > 0.5 && boundaries[i] < hi
-            k += 1
-            out[i] = survival[k]
-        end
-    end
-    return out
-end
-
-@doc """
-    _compute_pdfs_with_cache(d, x, boundaries, cdf_values[, ccdf_values])
-
-Compute PDFs efficiently using the cached boundary CDFs held in the
-parallel arrays `boundaries` (sorted, unique) and `cdf_values`.
-Masses in the upper tail use `ccdf_values`, from
-[`_compute_boundary_ccdfs`](@ref) by default.
-
-Uses the same boundary case handling as the scalar method.
-"""
-function _compute_pdfs_with_cache(
-        d::IntervalCensored, x::AbstractVector{<:Real},
-        boundaries::AbstractVector, cdf_values::AbstractVector,
-        ccdf_values::AbstractVector = _compute_boundary_ccdfs(
-            d, boundaries, cdf_values
-        )
+    boundaries = _collect_unique_boundaries(d, x)
+    isempty(boundaries) && return fill(
+        convert(float(promote_type(eltype(x), eltype(d.boundaries))), outside),
+        length(x)
     )
-    total = _kept_mass(get_dist(d))
+    cdf_values = _compute_boundary_cdfs(d, boundaries)
     T = promote_type(
-        eltype(x), eltype(d), eltype(cdf_values), typeof(total)
+        eltype(x), eltype(d), eltype(cdf_values), typeof(_kept_mass(dist))
     )
     out = Vector{T}(undef, length(x))
     for i in eachindex(x)
-        out[i] = _cached_mass(
-            d, x[i], boundaries, cdf_values, ccdf_values, T
-        ) / total
+        lower, upper = _get_interval_bounds(d, x[i])
+        out[i] = if isnan(lower) || isnan(upper) || !insupport(d, x[i])
+            outside
+        else
+            below = _lookup_boundary_cdf(boundaries, cdf_values, lower)
+            above = _lookup_boundary_cdf(boundaries, cdf_values, upper)
+            share(dist, lower, upper, below, above)
+        end
     end
     return out
-end
-
-function _cached_mass(
-        d, xi, boundaries, cdf_values, ccdf_values, ::Type{T}
-    ) where {T}
-    lower, upper = _get_interval_bounds(d, xi)
-    (isnan(lower) || isnan(upper)) && return zero(T)
-
-    cdf_lower = _lookup_boundary_cdf(boundaries, cdf_values, lower)
-    # In the upper tail difference the cached survival functions, as in the
-    # scalar method.
-    values = cdf_lower > 0.5 ? ccdf_values : cdf_values
-    a = _lookup_boundary_cdf(boundaries, values, lower)
-    b = _lookup_boundary_cdf(boundaries, values, upper)
-    mass = cdf_lower > 0.5 ? a - b : b - a
-    return convert(T, max(mass, zero(mass)))
 end
 
 @doc "
@@ -782,50 +690,19 @@ See also: [`pdf`](@ref), [`logpdf`](@ref)
 "
 function pdf(d::IntervalCensored, x::AbstractVector{<:Real})
     isconcretetype(eltype(x)) || isempty(x) || return pdf(d, _one_type(x))
-    # Collect all unique boundaries needed
-    boundaries = _collect_unique_boundaries(d, x)
-
-    # Handle empty boundaries case (all x values outside intervals)
-    T = float(promote_type(eltype(x), eltype(d.boundaries)))
-    if isempty(boundaries)
-        return fill(zero(T), length(x))
-    end
-    if _keeps_no_mass(get_dist(d))
-        return fill(zero(promote_type(T, _partype(d))), length(x))
-    end
-
-    # CDF once per unique boundary, stored parallel to `boundaries` for a
-    # `searchsortedfirst` lookup (concretely typed for AD).
-    cdf_values = _compute_boundary_cdfs(d, boundaries)
-
-    # Use cached values to compute PDFs efficiently
-    return _compute_pdfs_with_cache(d, x, boundaries, cdf_values)
+    return _each_share(_share_from_cdfs, 0, d, x)
 end
 
 @doc "
 
-Compute log probability masses for an array of values using optimised PDF
-computation.
+Compute log probability masses for an array of values, as [`pdf`](@ref) does
+for the masses.
 
 See also: [`pdf`](@ref), [`logpdf`](@ref)
 "
 function logpdf(d::IntervalCensored, x::AbstractVector{<:Real})
-    # Use vectorised PDF computation then handle logs with proper error handling
-    pdf_vals = pdf(d, x)
-
-    # Derive the log-pdf type from the pdf values, not `eltype(d)`: under AD
-    # `pdf_val` is a tracked number and the value type would strip it.
-    out = similar(pdf_vals, typeof(log(zero(eltype(pdf_vals)))))
-    for i in eachindex(x, pdf_vals)
-        out[i] = if !insupport(d, x[i])
-            -Inf
-        elseif pdf_vals[i] <= 0
-            _log_underflowed_mass(d, x[i])
-        else
-            log(pdf_vals[i])
-        end
-    end
-    return out
+    isconcretetype(eltype(x)) || isempty(x) || return logpdf(d, _one_type(x))
+    return _each_share(_log_share_from_cdfs, -Inf, d, x)
 end
 
 # Where the inner CDF gives the mass up to the end of the interval containing
@@ -865,19 +742,7 @@ function _interval_cdf(d::IntervalCensored, x::Real, f::Function)
     # The AD-safe helpers keep the `Gamma` path differentiable rather than
     # hitting `gamma_inc` directly.
     f === logcdf && return _log_mass_below(dist, u)
-    law = _mass_law(dist)
-    below = _bottom_cdf(dist)
-    mass = below > 0.5 ? _bottom_survival(dist) - _ccdf_ad_safe(law, u) :
-        _cdf_ad_safe(law, u) - below
-    return _share_of_kept(dist, mass)
-end
-
-# The mass between the lower edge and a point as a share of the mass kept. The
-# caller takes it from survival functions when the lower bound is in the upper
-# tail, where the CDF may have rounded to one.
-function _share_of_kept(dist, mass)
-    p = mass / _kept_mass(dist)
-    return clamp(p, zero(p), one(p))
+    return _share_between(dist, oftype(float(u), -Inf), u)
 end
 
 @doc "
@@ -925,10 +790,6 @@ function cdf(d::IntervalCensored, x::AbstractVector{<:Real})
     cdf_values = _compute_boundary_cdfs(d, boundaries)
     dist = get_dist(d)
     below = _bottom_cdf(dist)
-    in_tail = below > 0.5
-    edge = in_tail ? _bottom_survival(dist) : below
-    values = in_tail ? _compute_boundary_ccdfs(d, boundaries, cdf_values) :
-        cdf_values
     R = promote_type(
         float(T), eltype(cdf_values), typeof(_kept_mass(dist))
     )
@@ -940,8 +801,8 @@ function cdf(d::IntervalCensored, x::AbstractVector{<:Real})
         elseif u >= maximum(dist)
             zero(R) + _total_mass(dist)
         else
-            v = _lookup_boundary_cdf(boundaries, values, u)
-            _share_of_kept(dist, in_tail ? edge - v : v - edge)
+            above = _lookup_boundary_cdf(boundaries, cdf_values, u)
+            _share_from_cdfs(dist, oftype(u, -Inf), u, below, above)
         end
     end
     return out

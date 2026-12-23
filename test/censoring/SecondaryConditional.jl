@@ -51,7 +51,7 @@ end
         averaged = average_over(DAY; breaks = (0.5,)) do p
             return pdf(PrimaryConditional(d, p), y)
         end
-        @test averaged ≈ pdf(d, y) rtol = 1.0e-7
+        @test averaged ≈ pdf(d, y) rtol = 1.0e-7 atol = 1.0e-12
         ps = [0.1, 0.6]
         @test logpdf(PrimaryConditional(d, ps), [y, y]) ≈
             sum(logpdf(PrimaryConditional(d, p), y) for p in ps)
@@ -88,11 +88,13 @@ end
     @test logpdf(PrimaryConditional(d, [0.1, 7.0]), ys) == -Inf
     bounded = daily(Gamma(2.0, 1.0); lower = 2, upper = 9)
     @test logpdf(PrimaryConditional(bounded, ps), [3, 9]) == -Inf
-    # A delay that keeps none of its mass gives every record none.
-    nowhere = truncated(Normal(1000, 1); upper = 10)
-    d = interval_censored(primary_censored(nowhere, DAY), 1)
-    @test logpdf(PrimaryConditional(d, 0.5), 6) == -Inf
-    @test logpdf(PrimaryConditional(d, ps), [6, 7]) == -Inf
+    # A delay whose kept mass underflows still has its log.
+    law = Normal(1000, 1)
+    kept = truncated(law; upper = 10)
+    d = interval_censored(primary_censored(kept, DAY), 1)
+    share(y, p) = logcdf(law, y + 1 - p) - logcdf(law, 10)
+    @test logpdf(PrimaryConditional(d, 0.5), 6) ≈ share(6, 0.5)
+    @test logpdf(PrimaryConditional(d, ps), [6, 7]) ≈ sum(share.([6, 7], ps))
 end
 
 @testitem "PrimaryConditional support on arbitrary interval boundaries" begin

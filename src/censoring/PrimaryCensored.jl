@@ -298,17 +298,13 @@ function logpdf(d::Truncated{<:PrimaryCensored}, x::Real)
 end
 pdf(d::Truncated{<:PrimaryCensored}, x::Real) = exp(logpdf(d, x))
 
-# Shares of the kept mass, taken from whichever tail keeps their digits.
-# Distributions differences the CDF, which has rounded to one far in the tail.
+# Shares of the kept mass. Distributions differences the CDF, which has rounded
+# to one far in the tail.
 function cdf(d::Truncated{<:PrimaryCensored}, x::Real)
     side = _side_of_bounds(d, x)
     side < 0 && return zero(d.tp)
     side > 0 && return one(d.tp)
-    law = d.untruncated
-    below = _bottom_cdf(d)
-    mass = below > 0.5 ? _bottom_survival(d) - _ccdf_ad_safe(law, x) :
-        _cdf_ad_safe(law, x) - below
-    return _share_of_kept(d, mass)
+    return _share_between(d, oftype(float(x), -Inf), x)
 end
 function logcdf(d::Truncated{<:PrimaryCensored}, x::Real)
     side = _side_of_bounds(d, x)
