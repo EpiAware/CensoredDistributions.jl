@@ -50,6 +50,25 @@ rand(Xoshiro(1), recorded, 5)
 logpdf(recorded, [3.0, 5.0, 2.0])
 ```
 
+## Daily probabilities that sum to one
+
+Models that convolve a delay with a time series need its probability on each day.
+With `upper` set, these already sum to one, so there is no need to normalise them.
+
+```@example getting-started
+sum(pdf(recorded, 0:9))
+```
+
+Add `lower` to leave out the first days as well.
+For example, `lower = 1` gives a generation interval with no chance of day zero.
+
+```@example getting-started
+from_day_one = double_interval_censored(
+    delay, Uniform(0, 1); lower = 1, upper = 10, interval = 1
+)
+pdf(from_day_one, 0), sum(pdf(from_day_one, 1:9))
+```
+
 ## One step at a time
 
 `double_interval_censored` does three things in order, and each has a function of its own.
