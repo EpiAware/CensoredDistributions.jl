@@ -264,8 +264,6 @@ function _sum_records(d, ys, ps)
 end
 
 # Interval-censored: one vectorised pass, or one node for each record on a tape.
-# Above the 90% point of the delay a
-# mass is a difference of survival functions, as one of CDFs would lose digits.
 function _latent_batched_logpdf(
         d::IntervalCensored, ys::AbstractVector, ps::AbstractVector
     )
@@ -277,29 +275,19 @@ function _latent_batched_logpdf(
     hi = _delay_until.(min.(last.(bounds), upper), ps)
     isfinite(first_x) && (lo = max.(lo, first_x))
     isfinite(last_x) && (hi = min.(hi, last_x))
-    in_tail = lo .> _tail_start(delay)
-    mass = _rising.(Ref(delay), hi, in_tail) .-
-        _rising.(Ref(delay), lo, in_tail)
-    # A record with no mass, or a mass that underflows, needs the log route.
-    all(>(0), mass) || return _sum_records(d, ys, ps)
+    mass = _delay_cdf.(Ref(delay), hi) .- _delay_cdf.(Ref(delay), lo)
+    # A small mass, or none, needs the log route.
+    all(>=(_SMALL_MASS), mass) || return _sum_records(d, ys, ps)
     total = sum(log.(mass))
     _has_mass(logZ) || return oftype(total, -Inf)
     return total - length(ys) * _logZ_or_zero(logZ, total)
 end
 
-# A law with a `NaN` parameter has no quantile, and scores `NaN` from its CDF.
-function _tail_start(delay)
-    any(p -> p isa Real && isnan(p), _params(delay)) && return Inf
-    return ConvolvedDistributions._window_quantile(delay, 0.9)
-end
-
-# The CDF, or minus the survival function in the upper tail. Both rise with `x`
-# by the mass in between. An edge of the support is not evaluated, because its
+# The CDF of the delay. An edge of the support is not evaluated, because its
 # gradient can be `NaN`.
-function _rising(delay, x, in_tail::Bool)
+function _delay_cdf(delay, x)
     T = promote_type(typeof(float(x)), _partype(delay))
-    x <= minimum(delay) && return in_tail ? -one(T) : zero(T)
-    x >= maximum(delay) &&
-        return zero(T) + _total_mass(delay) - (in_tail ? 1 : 0)
-    return in_tail ? -_ccdf_ad_safe(delay, x) : _cdf_ad_safe(delay, x)
+    x <= minimum(delay) && return zero(T)
+    x >= maximum(delay) && return zero(T) + _total_mass(delay)
+    return _cdf_ad_safe(delay, x)
 end
