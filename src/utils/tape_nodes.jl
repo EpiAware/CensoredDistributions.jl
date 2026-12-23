@@ -21,7 +21,7 @@ function EpiAwareADTools.map_params(g::G, d::PrimaryCensored) where {G}
     )
 end
 function EpiAwareADTools.map_params(g::G, d::IntervalCensored) where {G}
-    return IntervalCensored(map_params(g, d.dist), _map_ends(g, d.boundaries))
+    return _rebuilt(map_params(g, d.dist), _map_ends(g, d.boundaries))
 end
 _map_ends(g, width::Real) = g(width)
 _map_ends(g, boundaries::AbstractVector) = map(g, boundaries)

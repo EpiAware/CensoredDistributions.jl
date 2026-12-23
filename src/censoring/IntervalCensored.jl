@@ -41,6 +41,10 @@ struct IntervalCensored{D, T} <:
         # active `dist` breaks strict Enzyme activity analysis.
         return new{D, typeof(boundaries)}(dist, copy(boundaries))
     end
+
+    # A law already checked, with its numbers replaced.
+    global _rebuilt(dist::D, boundaries::T) where {D, T} =
+        new{D, T}(dist, boundaries)
 end
 
 # `Distributions.censored` puts mass on its bounds, which differencing the CDF
