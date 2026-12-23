@@ -171,12 +171,16 @@ end
 # are those of the marginal `IntervalCensored` law.
 function _secondary_logpdf(interval, d::_SecondaryConditional, y::Real)
     lo_raw, hi_raw = _mass_bounds(interval, y)
-    lo = max(lo_raw, _continuous_lower(d.delay, d.lower, d.p)) - d.p
-    hi = min(hi_raw, _continuous_upper(d.delay, d.upper, d.p)) - d.p
+    lo = _less(max(lo_raw, _continuous_lower(d.delay, d.lower, d.p)), d.p)
+    hi = _less(min(hi_raw, _continuous_upper(d.delay, d.upper, d.p)), d.p)
     hi > lo && _has_mass(d.logZ) || return oftype(float(y) - float(d.p), -Inf)
     log_mass = _log_share_between(d.delay, lo, hi)
     return log_mass - _logZ_or_zero(d.logZ, log_mass)
 end
+
+# `x - p`, with an infinite end kept constant. Given the derivative of `p` it
+# would not compare as the end of the support in ForwardDiff.
+_less(x, p) = isfinite(x) ? x - p : oftype(x - p, x)
 
 # Continuous secondary (truncated but not interval-censored): the shifted delay
 # density inside the truncation window, scaled by Z.
@@ -266,8 +270,8 @@ function _latent_batched_logpdf(
     his = _recorded_to.(Ref(interval), ys)
     # Array operations, each one node on a ReverseDiff tape.
     first_x, last_x = minimum(delay), maximum(delay)
-    lo = max.(los, lower) .- ps
-    hi = min.(his, upper) .- ps
+    lo = _less.(max.(los, lower), ps)
+    hi = _less.(min.(his, upper), ps)
     isfinite(first_x) && (lo = max.(lo, first_x))
     isfinite(last_x) && (hi = min.(hi, last_x))
     in_tail = lo .> _tail_start(delay)

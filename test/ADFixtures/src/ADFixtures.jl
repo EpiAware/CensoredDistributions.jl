@@ -1202,6 +1202,30 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             [2.0, 1.5, 0.3, 0.8], (Constant([2.0, 8.0]),)
         )
 
+        # A fitted primary time for a record on the first, a middle and the
+        # last boundary, alone and together.
+        for (label, upper) in (("", nothing), (" truncated", 20.0))
+            censor(θ) = interval_censored(
+                truncated(
+                    primary_censored(
+                        LogNormal(θ[1], θ[2]), Uniform(0.0, 1.0)
+                    ); upper
+                ), [2.0, 4.0, 6.0]
+            )
+            _push!(
+                "PrimaryConditional fitted primary at each boundary" * label,
+                (θ, ys) -> begin
+                    d = censor(θ)
+                    total = logpdf(PrimaryConditional(d, θ[3:5]), ys)
+                    for i in eachindex(ys)
+                        total += logpdf(PrimaryConditional(d, θ[2 + i]), ys[i])
+                    end
+                    return total
+                end,
+                [1.4, 0.5, 0.3, 0.6, 0.8], (Constant([2.0, 4.0, 6.0]),)
+            )
+        end
+
         # Gamma delay through batched latent double_interval_censored (exercises
         # `cdf_ad_safe` alongside the shared truncation constant).
         _push!(
