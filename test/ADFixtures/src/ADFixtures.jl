@@ -13,8 +13,8 @@ __precompile__(false)
 
 using CensoredDistributions
 using ModifiedDistributions: weight, thin, affine, modify, gate
-using Distributions: Distributions, Gamma, LogNormal, Weibull, Uniform, Normal,
-    Poisson, NegativeBinomial, Binomial,
+using Distributions: Distributions, MixtureModel, Gamma, LogNormal, Weibull,
+    Uniform, Normal, Pareto, Poisson, NegativeBinomial, Binomial,
     truncated, pdf, logpdf, ccdf, logccdf, cdf, logcdf
 using ADTypes: ADTypes, AutoForwardDiff, AutoReverseDiff, AutoMooncake,
     AutoMooncakeForward, AutoEnzyme
@@ -292,6 +292,42 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             [2.0, 1.5], (Constant([(2.0, 12.0), (30.0, 33.0)]),)
         )
     end
+    # A mixture delay with a fitted weight.
+    mixture(θ) = MixtureModel(
+        [Gamma(θ[1], θ[2]), Gamma(θ[3], 1.0)], [θ[4], 1 - θ[4]]
+    )
+    _push!(
+        "PrimaryCensored mixture+Uniform",
+        (θ, obs) -> sum(
+            x -> logpdf(primary_censored(mixture(θ), Uniform(0.0, 1.0)), x), obs
+        ),
+        [2.0, 1.5, 1.2, 0.3], (Constant(obs),)
+    )
+    # A component that starts after some of the observations.
+    _push!(
+        "PrimaryCensored mixture+Uniform impossible component",
+        (θ, obs) -> sum(
+            x -> logpdf(
+                primary_censored(
+                    MixtureModel(
+                        [Gamma(θ[1], θ[2]), Pareto(θ[3], 2.0)], [θ[4], 1 - θ[4]]
+                    ), Uniform(0.0, 1.0)
+                ), x
+            ), obs
+        ),
+        [2.0, 1.5, 3.0, 0.3], (Constant([1.0, 3.5]),)
+    )
+    _push!(
+        "DoubleIntervalCensored mixture+Uniform batched",
+        (θ, obs) -> sum(
+            logpdf(
+                double_interval_censored(
+                    mixture(θ), Uniform(0.0, 1.0); upper = 20, interval = 1
+                ), obs
+            )
+        ),
+        [2.0, 1.5, 1.2, 0.3], (Constant([0.0, 3.0, 8.0]),)
+    )
     # Boundaries and widths that are themselves fitted.
     _push!(
         "IntervalCensored Gamma fitted boundaries batched",

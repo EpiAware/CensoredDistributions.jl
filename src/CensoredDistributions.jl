@@ -42,7 +42,7 @@ using Distributions: Distributions, Distribution, UnivariateDistribution,
     Product,
     product_distribution, Exponential, Gamma, LogNormal, Uniform, Normal,
     Erlang, Chisq, LogLogistic, Beta,
-    Weibull, _in_closed_interval
+    Weibull, UnivariateMixture, component, probs, _in_closed_interval
 
 using PrecompileTools: @setup_workload, @compile_workload
 
