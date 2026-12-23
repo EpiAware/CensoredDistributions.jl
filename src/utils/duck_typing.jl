@@ -103,7 +103,9 @@ end
     Ts = ntuple(i -> _numeric_partype(fieldtype(D, i)), Val(fieldcount(D)))
     return isempty(Ts) ? Union{} : promote_type(Ts...)
 end
-@inline function _struct_partype(::Type{D}) where {D}
+# Inference gives up partway through a deeply nested type, and strict Enzyme
+# rejects the result, so the compiler is told it can evaluate this for a type.
+Base.@assume_effects :foldable function _struct_partype(::Type{D}) where {D}
     T = _field_partype(D)
     return T === Union{} ? Float64 : T
 end
@@ -117,6 +119,18 @@ numbers.
 """
 @inline _partype(d::Distribution) = Distributions.partype(d)
 @inline _partype(d) = _struct_partype(typeof(d))
+@inline _partype(d::UnivariateMixture) = _held_partype(d)
+
+# The number type that everything `d` holds promotes to. A law that wraps
+# another may not define `partype`, whose fallback is `Float64`, so read it from
+# the fields. A mixture of different families stores its components without
+# their parameter types, so there only the values can say.
+@inline _held_partype(d) = _struct_partype(typeof(d))
+@inline function _held_partype(d::UnivariateMixture)
+    T = _struct_partype(typeof(d))
+    isconcretetype(eltype(typeof(components(d)))) && return T
+    return mapreduce(_held_partype, promote_type, components(d); init = T)
+end
 
 @doc """
     _params(d)
