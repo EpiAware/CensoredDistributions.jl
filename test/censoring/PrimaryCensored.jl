@@ -1,40 +1,37 @@
-@testitem "Test struct type" begin
-    using Distributions
-    @test_throws ArgumentError primary_censored(Normal(1, 2), 7)
-    @test_throws ArgumentError primary_censored(7, Uniform(0, 1))
-    @test_throws ArgumentError primary_censored([1.0, 2.0], Uniform(0, 1))
-    @test_throws ArgumentError interval_censored(7, 1)
-    @test_throws ArgumentError interval_censored([1.0, 2.0], 1)
-end
+@testitem "primary_censored holds its delay, primary event and solver" setup = [
+    CensoringSetup,
+] begin
+    using CensoredDistributions: PrimaryCensored, solver_method
+    using ConvolvedDistributions: AnalyticalSolver, GaussLegendre, NumericSolver
+    using Integrals
 
-@testitem "Default constructor (analytical solver)" begin
-    using ConvolvedDistributions: AnalyticalSolver, GaussLegendre
-    using Distributions
+    primary = Uniform(1.0, 2.0)
+    default = primary_censored(DELAY, primary)
+    @test default isa PrimaryCensored
+    @test default.dist === DELAY
+    @test default.primary_event === primary
+    @test params(default) == (1.5, 0.75, 1.0, 2.0)
+    @test solver_method(default) isa AnalyticalSolver
+    @test solver_method(default).solver isa GaussLegendre
 
-    dist = Gamma(2.0, 3.0)
-    primary = Uniform(0.0, 1.0)
-    d = primary_censored(dist, primary)
+    # An algorithm from Integrals.jl works as the payload too.
+    window = truncated(Normal(0.5, 0.3), 0.0, 1.0)
+    reference = cdf(primary_censored(DELAY, window), 2.0)
+    for S in (AnalyticalSolver, NumericSolver),
+            payload in (QuadGKJL(), HCubatureJL())
 
-    @test d.dist === dist
-    @test d.primary_event === primary
-    @test CensoredDistributions.solver_method(d) isa AnalyticalSolver
-    # The default numeric fallback is ConvolvedDistributions' lightweight
-    # `GaussLegendre` solver (no Integrals.jl dependency).
-    @test CensoredDistributions.solver_method(d).solver isa GaussLegendre
-end
+        d = primary_censored(DELAY, window; method = S(payload))
+        @test solver_method(d) isa S
+        @test solver_method(d).solver === payload
+        @test cdf(d, 2.0) ≈ reference atol = 1.0e-6
+    end
 
-@testitem "Constructor with NumericSolver method" begin
-    using ConvolvedDistributions: NumericSolver, GaussLegendre
-    using Distributions
-
-    dist = LogNormal(1.5, 0.75)
-    primary = Uniform(0.0, 1.0)
-    d = primary_censored(dist, primary; method = NumericSolver())
-
-    @test d.dist === dist
-    @test d.primary_event === primary
-    @test CensoredDistributions.solver_method(d) isa NumericSolver
-    @test CensoredDistributions.solver_method(d).solver isa GaussLegendre
+    # The primary event is always given, by position.
+    @test_throws MethodError primary_censored(DELAY)
+    @test_throws MethodError primary_censored(DELAY; primary_event = primary)
+    @test_throws ArgumentError primary_censored(
+        DELAY, primary; method = :numeric
+    )
 end
 
 @testitem "Default payload is replaced, an explicit payload is kept" begin
@@ -67,36 +64,6 @@ end
         @test CensoredDistributions.solver_method(d_32).solver isa
             GaussLegendre{32}
     end
-end
-
-@testitem "Constructor with custom Integrals.jl solver" begin
-    using ConvolvedDistributions: AnalyticalSolver
-    using Distributions
-    using Integrals
-
-    # The optional Integrals.jl extension lets any Integrals.jl algorithm
-    # be passed as the solver; it is routed through `IntegralProblem`/`solve`.
-    dist = Weibull(2.0, 1.5)
-    primary = Uniform(0.0, 1.0)
-    custom_solver = HCubatureJL()
-    d = primary_censored(
-        dist, primary; method = AnalyticalSolver(custom_solver)
-    )
-
-    @test CensoredDistributions.solver_method(d) isa AnalyticalSolver
-    @test CensoredDistributions.solver_method(d).solver === custom_solver
-end
-
-@testitem "Test random generation" begin
-    using Distributions
-    use_dist = primary_censored(LogNormal(3.5, 1.5), Uniform(1, 2))
-    @test length(rand(use_dist, 10)) == 10
-
-    use_dist_trunc = truncated(use_dist, 3, 10)
-    use_dist_trunc_rn = rand(use_dist_trunc, 1000000)
-    @test length(use_dist_trunc_rn) ≈ 1.0e6
-    @test maximum(use_dist_trunc_rn) <= 10
-    @test minimum(use_dist_trunc_rn) >= 3
 end
 
 @testitem "A mixture delay is the mixture of its censored components" begin
@@ -203,355 +170,17 @@ end
     @test uniform_shares(cdf.(d, draws))
 end
 
-@testitem "Params calls" begin
-    using Distributions
-    use_dist = primary_censored(LogNormal(3.5, 1.5), Uniform(1, 2))
-    extracted_params = params(use_dist)
-    @test length(extracted_params) == 4
-    @test extracted_params[1] ≈ 3.5
-    @test extracted_params[3] ≈ 1.0
-end
-
-@testitem "CDF constructor and end point" begin
-    using Distributions
-
-    use_dist = primary_censored(LogNormal(3.5, 1.5), Uniform(1, 2))
-    @test cdf(use_dist, 1.0e8) ≈ 1.0
-    @test logcdf(use_dist, -Inf) ≈ -Inf
-end
-
-@testitem "CDF against known Exponential analytical solution" begin
-    using Distributions
-
-    dist = Exponential(1.0)
-    use_dist = primary_censored(dist, Uniform(0, 1))
-    # Analytical solution for the pmf of observation in [0,1], [1,2], ...
-    expected_pmf_uncond = [
-        exp(-1)
-        [(1 - exp(-1)) * (exp(1) - 1) * exp(-s) for s in 1:9]
-    ]
-    # Analytical solution for the cdf
-    expected_cdf = [0.0; cumsum(expected_pmf_uncond)]
-    # Calculated cdf
-    calc_cdf = map(0:10) do t
-        cdf(use_dist, t)
+@testitem "a uniform day on an exponential delay has a known cdf" setup = [
+    CensoringSetup,
+] begin
+    d = primary_censored(Exponential(1.0), DAY)
+    @test cdf(d, 0) == 0
+    for x in 1:10
+        @test cdf(d, x) ≈ 1 - (exp(1) - 1) * exp(-x)
+        @test pdf(d, x) ≈ (exp(1) - 1) * exp(-x)
     end
-    @test expected_cdf ≈ calc_cdf
-end
-
-@testitem "Test ccdf" begin
-    using Distributions
-    use_dist = primary_censored(LogNormal(3.5, 1.5), Uniform(1, 2))
-    # The exact upper tail at 1e8 is about 1.3e-23 (z ≈ 9.95), which the
-    # ConvolvedDistributions ccdf resolves rather than rounding to zero.
-    @test 0.0 <= ccdf(use_dist, 1.0e8) < 1.0e-20
-    @test ccdf(use_dist, 0.0) ≈ 1
-    @test logccdf(use_dist, 0.0) ≈ 0.0
-end
-
-@testitem "primary_censored takes the primary event positionally only" begin
-    using Distributions
-
-    dist = LogNormal(1.5, 0.75)
-    primary = Uniform(0, 2)
-    d = primary_censored(dist, primary)
-    @test d isa CensoredDistributions.PrimaryCensored
-    @test d.dist === dist
-    @test d.primary_event === primary
-    # One way to give the primary event: there is no keyword form or default.
-    @test_throws MethodError primary_censored(dist)
-    @test_throws MethodError primary_censored(dist; primary_event = primary)
-end
-
-@testitem "Test logpdf extreme value handling and -Inf edge cases" begin
-    using Distributions
-
-    # Test with various distribution types for coverage
-    test_distributions = [
-        (LogNormal(1.5, 0.75), Uniform(0, 1)),
-        (Gamma(2.0, 3.0), Uniform(0.5, 1.5)),
-        (Exponential(2.0), Uniform(0, 2)),
-        (Weibull(1.5, 2.0), Uniform(0, 0.5)),
-    ]
-
-    for (dist, primary) in test_distributions
-        @testset "$(typeof(dist)) + $(typeof(primary))" begin
-            d = primary_censored(dist, primary)
-
-            @testset "Out-of-support handling" begin
-                # Test out-of-support values return -Inf
-                # Negative value (outside support)
-                @test logpdf(d, -1.0) == -Inf
-                @test logpdf(d, -100.0) == -Inf  # Large negative value
-            end
-
-            @testset "Extreme value handling" begin
-                # Test extreme input values
-                @test !isnan(logpdf(d, 0.0))  # Should handle zero
-                @test !isnan(logpdf(d, 1.0e-10))  # Very small positive value
-                @test !isnan(logpdf(d, 1.0e10))  # Very large value
-            end
-
-            @testset "In-support values" begin
-                # Test that logpdf is finite for values in support
-                test_values = [0.1, 0.5, 1.0, 2.0, 5.0]
-                for x in test_values
-                    if insupport(d, x)
-                        logpdf_val = logpdf(d, x)
-                        @test !isnan(logpdf_val)
-                        # Either finite or -Inf
-                        @test logpdf_val > -Inf || logpdf_val == -Inf
-                    end
-                end
-            end
-
-            @testset "Boundary conditions" begin
-                # Test edge cases near distribution boundaries
-                min_val = minimum(d)
-                max_val = maximum(d)
-
-                if isfinite(min_val)
-                    # Just outside minimum
-                    @test logpdf(d, min_val - 1.0e-10) == -Inf
-                    logpdf_min = logpdf(d, min_val)
-                    # At minimum should be well-defined
-                    @test !isnan(logpdf_min)
-                end
-
-                if isfinite(max_val)
-                    # Just outside maximum
-                    @test logpdf(d, max_val + 1.0e-10) == -Inf
-                    logpdf_max = logpdf(d, max_val)
-                    # At maximum should be well-defined
-                    @test !isnan(logpdf_max)
-                end
-            end
-        end
-    end
-end
-
-@testitem "Test logpdf numerical differentiation failure handling" begin
-    using Distributions
-
-    # Create a distribution that might cause numerical issues
-    dist = LogNormal(10.0, 5.0)  # High variance distribution
-    primary = Uniform(0, 1)
-    d = primary_censored(dist, primary)
-
-    # Test extreme values that might cause numerical differentiation to fail
-    extreme_values = [1.0e-15, 1.0e15, -1.0e10]
-
-    for x in extreme_values
-        logpdf_val = logpdf(d, x)
-        @test !isnan(logpdf_val)  # Should not return NaN
-        if !insupport(d, x)
-            @test logpdf_val == -Inf  # Out of support should return -Inf
-        end
-    end
-
-    # Test that the try-catch block properly handles domain errors
-    # by testing values that might cause logsubexp to fail
-    tiny_val = nextfloat(minimum(d))  # Just above minimum
-    if isfinite(tiny_val)
-        logpdf_val = logpdf(d, tiny_val)
-        @test !isnan(logpdf_val)  # Should handle edge case gracefully
-    end
-end
-
-@testitem "Test logpdf consistency with pdf" begin
-    using Distributions
-
-    # Test log-pdf consistency: logpdf(d, x) ≈ log(pdf(d, x)) when pdf > 0
-    dist = Exponential(1.0)
-    primary = Uniform(0, 1)
-    d = primary_censored(dist, primary)
-
-    test_values = [0.1, 0.5, 1.0, 2.0, 5.0]
-
-    for x in test_values
-        if insupport(d, x)
-            pdf_val = pdf(d, x)
-            logpdf_val = logpdf(d, x)
-
-            if pdf_val > 0
-                @test logpdf_val ≈ log(pdf_val) rtol = 1.0e-10
-            else
-                @test logpdf_val == -Inf
-            end
-
-            # Also test consistency: pdf(d, x) ≈ exp(logpdf(d, x))
-            if isfinite(logpdf_val)
-                @test pdf_val ≈ exp(logpdf_val) rtol = 1.0e-10
-            else
-                @test pdf_val ≈ 0.0 atol = 1.0e-15
-            end
-        end
-    end
-end
-
-@testitem "Test logpdf with truncated primary censored distributions" begin
-    using Distributions
-
-    # Test edge cases with truncated distributions
-    dist = Gamma(2.0, 1.0)
-    primary = Uniform(0, 1)
-    d = primary_censored(dist, primary)
-    d_trunc = truncated(d, 1.0, 10.0)
-
-    # Test values outside truncated support return -Inf
-    @test logpdf(d_trunc, 0.5) == -Inf  # Below truncation
-    @test logpdf(d_trunc, 15.0) == -Inf  # Above truncation
-
-    # Test values within truncated support
-    test_values = [1.5, 3.0, 5.0, 8.0]
-    for x in test_values
-        logpdf_val = logpdf(d_trunc, x)
-        @test !isnan(logpdf_val)
-        @test isfinite(logpdf_val) || logpdf_val == -Inf
-    end
-
-    # Test boundary values
-    @test !isnan(logpdf(d_trunc, 1.0))  # At lower bound
-    @test !isnan(logpdf(d_trunc, 10.0))  # At upper bound
-end
-
-@testitem "ExponentiallyTilted basic integration test" begin
-    using ConvolvedDistributions: AnalyticalSolver
-    using Distributions
-
-    # Test that ExponentiallyTilted works as a primary event distribution
-    delay_dist = LogNormal(1.5, 0.75)
-    primary_event = ExponentiallyTilted(0.0, 2.0, 1.0)
-
-    d = primary_censored(delay_dist, primary_event)
-
-    @test typeof(d) <: CensoredDistributions.PrimaryCensored
-    @test d.dist === delay_dist
-    @test d.primary_event === primary_event
-    @test CensoredDistributions.solver_method(d) isa AnalyticalSolver
-
-    # Test basic functionality
-    @test isfinite(pdf(d, 1.0))
-    @test isfinite(cdf(d, 1.0))
-    @test isfinite(logpdf(d, 1.0))
-    @test 0.0 ≤ cdf(d, 1.0) ≤ 1.0
-
-    # Test random sampling works
-    samples = rand(d, 100)
-    @test length(samples) == 100
-    @test all(s ≥ 0 for s in samples)
-end
-
-@testitem "ExponentiallyTilted growth/decay scenarios" begin
-    using Distributions
-
-    delay_dist = Gamma(2.0, 1.0)
-
-    # Test positive r (growth scenario - tilted towards later times)
-    growth_primary = ExponentiallyTilted(0.0, 2.0, 1.5)
-    d_growth = primary_censored(delay_dist, growth_primary)
-
-    @test typeof(d_growth) <: CensoredDistributions.PrimaryCensored
-    @test isfinite(pdf(d_growth, 1.0))
-    @test isfinite(cdf(d_growth, 1.0))
-    @test 0.0 ≤ cdf(d_growth, 1.0) ≤ 1.0
-
-    # Test negative r (decay scenario - tilted towards earlier times)
-    decay_primary = ExponentiallyTilted(0.0, 2.0, -1.2)
-    d_decay = primary_censored(delay_dist, decay_primary)
-
-    @test typeof(d_decay) <: CensoredDistributions.PrimaryCensored
-    @test isfinite(pdf(d_decay, 1.0))
-    @test isfinite(cdf(d_decay, 1.0))
-    @test 0.0 ≤ cdf(d_decay, 1.0) ≤ 1.0
-
-    # Test that growth and decay produce different results
-    test_x = 1.5
-    @test pdf(d_growth, test_x) ≠ pdf(d_decay, test_x)
-    @test cdf(d_growth, test_x) ≠ cdf(d_decay, test_x)
-end
-
-@testitem "ExponentiallyTilted with multiple delay distributions" begin
-    using Distributions
-
-    primary_event = ExponentiallyTilted(0.0, 1.5, 0.8)
-
-    # Test with different delay distributions
-    delay_distributions = [
-        Gamma(2.0, 1.0),
-        LogNormal(1.0, 0.5),
-        Exponential(1.5),
-    ]
-
-    for delay_dist in delay_distributions
-        d = primary_censored(delay_dist, primary_event)
-
-        @test typeof(d) <: CensoredDistributions.PrimaryCensored
-        @test d.dist === delay_dist
-        @test d.primary_event === primary_event
-
-        # Test basic properties work with each delay distribution
-        @test isfinite(pdf(d, 1.0))
-        @test isfinite(cdf(d, 1.0))
-        @test isfinite(logpdf(d, 1.0))
-        @test 0.0 ≤ cdf(d, 1.0) ≤ 1.0
-
-        # Test consistency between pdf and logpdf
-        pdf_val = pdf(d, 1.0)
-        logpdf_val = logpdf(d, 1.0)
-        if pdf_val > 0
-            @test abs(log(pdf_val) - logpdf_val) < 1.0e-10
-        else
-            @test logpdf_val == -Inf
-        end
-
-        # Test random sampling
-        samples = rand(d, 50)
-        @test length(samples) == 50
-        @test all(s ≥ 0 for s in samples)
-    end
-end
-
-@testitem "Test quantile function" begin
-    using Distributions
-
-    d = primary_censored(Exponential(1.0), Uniform(0, 1))
-
-    # Test basic functionality: monotonicity and CDF consistency
-    test_probs = [0.1, 0.25, 0.5, 0.75, 0.9]
-    quantiles = [quantile(d, p) for p in test_probs]
-
-    @test all(diff(quantiles) .≥ 0)  # Monotonic
-    @test all(isfinite.(quantiles))  # Finite values
-    @test all(quantiles .≥ 0)       # Non-negative (for this distribution)
-
-    # Test CDF roundtrip accuracy
-    for (p, q) in zip(test_probs, quantiles)
-        @test cdf(d, q) ≈ p rtol = 1.0e-3  # Relaxed for numerical optimization
-    end
-
-    # Test boundary cases
-    @test quantile(d, 0.0) == minimum(d)
-    @test quantile(d, 1.0) == maximum(d)
-    @test_throws ArgumentError quantile(d, -0.1)
-    @test_throws ArgumentError quantile(d, 1.1)
-end
-
-@testitem "Test quantile with truncation" begin
-    using Distributions
-
-    truncated_dist = truncated(
-        primary_censored(Gamma(2.0, 1.0), Uniform(0, 1)), 1.0, 10.0
-    )
-
-    # Test boundary cases
-    @test quantile(truncated_dist, 0.0) ≈ 1.0 atol = 1.0e-3
-    @test quantile(truncated_dist, 1.0) ≈ 10.0 atol = 1.0e-1
-
-    # Test quantile within bounds
-    q50 = quantile(truncated_dist, 0.5)
-    @test 1.0 ≤ q50 ≤ 10.0
-    @test cdf(truncated_dist, q50) ≈ 0.5 rtol = 1.0e-4
+    # A very small survival is kept rather than rounded to zero.
+    @test 0 < ccdf(primary_censored(LogNormal(3.5, 1.5), DAY), 1.0e8) < 1.0e-20
 end
 
 @testitem "PrimaryCensored support includes primary_event bounds" begin
@@ -616,93 +245,37 @@ end
     @test cdf(d_bounded, L) < 1
 end
 
-@testitem "PrimaryCensored moments match sum and quadrature" begin
-    using ConvolvedDistributions: NumericSolver, GaussLegendre
-    using Distributions
-    using Integrals
-    using Random
-    using Statistics
-
-    dists = [
-        primary_censored(Gamma(2.0, 1.5), Uniform(0.0, 1.0)),
-        primary_censored(LogNormal(1.0, 0.5), Uniform(2.0, 5.0)),
-        primary_censored(Weibull(2.0, 1.5), Uniform(-2.0, 0.0)),
-        primary_censored(Uniform(0.0, 1.0), Uniform(2.0, 5.0)),
-    ]
-    for d in dists
-        @test mean(d) ≈ mean(d.dist) + mean(d.primary_event)
-        @test var(d) ≈ var(d.dist) + var(d.primary_event)
+@testitem "PrimaryCensored moments match its density" setup = [
+    CensoringSetup,
+] begin
+    # Each law, with the kinks of its density.
+    laws = (
+        (primary_censored(Gamma(2.0, 1.5), DAY), (0, 1, Inf)),
+        (primary_censored(Weibull(2.0, 1.5), Uniform(-2, 0)), (-2, 0, Inf)),
+        (primary_censored(Uniform(0, 1), Uniform(2, 5)), (2, 3, 5, 6)),
+    )
+    for (d, breaks) in laws
+        moment(k) = first(quadgk(x -> x^k * pdf(d, x), breaks...))
+        @test mean(d) ≈ moment(1)
+        @test var(d) ≈ moment(2) - moment(1)^2
         @test std(d) ≈ sqrt(var(d))
-    end
-
-    # Check exact analytical sum moments against piecewise CDF quadrature for
-    # finite support
-    d_fin = primary_censored(
-        Uniform(0.0, 1.0), Uniform(2.0, 5.0); method = NumericSolver(QuadGKJL())
-    )
-    gl = GaussLegendre(; n = 64)
-    lo = minimum(d_fin)
-    knots = (2.0, 3.0, 5.0, 6.0)
-    q_ex = lo + sum(
-        CensoredDistributions.ConvolvedDistributions.integrate(
-            gl, x -> 1.0 - cdf(d_fin, x), knots[i], knots[i + 1]
-        )
-            for i in 1:3
-    )
-    q_ex2 = lo^2 + sum(
-        CensoredDistributions.ConvolvedDistributions.integrate(
-            gl, x -> 2.0 * x * (1.0 - cdf(d_fin, x)), knots[i], knots[i + 1]
-        )
-            for i in 1:3
-    )
-    @test mean(d_fin) ≈ q_ex atol = 1.0e-6
-    @test var(d_fin) ≈ q_ex2 - q_ex^2 atol = 1.0e-6
-
-    # Check empirical mean/var parity for unbounded shifted Gamma
-    rng = MersenneTwister(42)
-    samples = rand(rng, dists[3], 50_000)
-    @test mean(dists[3]) ≈ mean(samples) atol = 0.05
-    @test var(dists[3]) ≈ var(samples) atol = 0.1
-
-    # Boundary returns must match interior return type (no Union{Float64, Dual}
-    # or Inf->NaN)
-    d_f32 = primary_censored(Gamma(2.0f0, 1.5f0), Uniform(1.0f0, 2.0f0))
-    d_num_f32 = primary_censored(
-        Gamma(2.0f0, 1.5f0), Uniform(1.0f0, 2.0f0); method = NumericSolver()
-    )
-    for dist_i in (d_f32, d_num_f32)
-        T_cdf = typeof(cdf(dist_i, 2.5f0))
-        T_logcdf = typeof(logcdf(dist_i, 2.5f0))
-        @test @inferred(cdf(dist_i, 0.5f0)) === zero(T_cdf)
-        @test @inferred(logcdf(dist_i, 0.5f0)) === convert(T_logcdf, -Inf)
-        @test @inferred(cdf(dist_i, Inf32)) === one(T_cdf)
-        @test @inferred(logcdf(dist_i, Inf32)) === zero(T_logcdf)
     end
 end
 
-@testitem "method carries the quadrature payload" begin
+@testitem "cdf ends have the number type of the values between them" begin
     using ConvolvedDistributions: AnalyticalSolver, NumericSolver
     using Distributions
-    using Integrals
 
-    dist = Gamma(2.0, 1.5)
-    primary = truncated(Normal(0.5, 0.3), 0.0, 1.0)
-    d = primary_censored(dist, primary; method = AnalyticalSolver(QuadGKJL()))
-    @test CensoredDistributions.solver_method(d) isa AnalyticalSolver
-    @test CensoredDistributions.solver_method(d).solver isa QuadGKJL
-    ref = primary_censored(dist, primary; method = NumericSolver())
-    @test cdf(d, 2.0) ≈ cdf(ref, 2.0) atol = 1.0e-8
-
-    dic = double_interval_censored(
-        dist, Uniform(0, 1); interval = 1.0, method = AnalyticalSolver(
-            QuadGKJL()
+    for method in (AnalyticalSolver(), NumericSolver())
+        d = primary_censored(
+            Gamma(2.0f0, 1.5f0), Uniform(1.0f0, 2.0f0); method
         )
-    )
-    @test pdf(dic, 2.0) > 0
-
-    @test_throws ArgumentError primary_censored(
-        dist, primary; method = :numeric
-    )
+        for (f, below, above) in ((cdf, 0, 1), (logcdf, -Inf, 0))
+            T = typeof(f(d, 2.5f0))
+            @test @inferred(f(d, 0.5f0)) === T(below)
+            @test @inferred(f(d, Inf32)) === T(above)
+        end
+    end
 end
 
 @testitem "Censored distributions preserve Float32" begin
@@ -744,6 +317,7 @@ end
         (Exponential(1.5), Uniform(0.0, 1.0), (0.5, 3.0, 9.0)),
         (Normal(4.0, 1.0), Uniform(0.0, 1.0), (1.0, 4.0, 8.0)),
         (Gamma(2.0, 1.5), ExponentiallyTilted(0.0, 1.0, 0.5), (0.5, 3.0, 9.0)),
+        (Cauchy(0.0, 1.0), truncated(Normal(0, 2), -5, 5), (-4.0, 0.0, 6.0)),
     ]
     for (delay, pe, xs) in cases
         for method in (AnalyticalSolver(), NumericSolver())

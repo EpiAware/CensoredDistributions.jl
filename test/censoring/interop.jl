@@ -141,118 +141,6 @@ end
     ) ≈ 1.0 atol = 1.0e-10
 end
 
-@testitem "IntervalCensored is a discrete law with an inclusive CDF" setup = [
-    InteropHelpers,
-] begin
-    using Random
-    d = Gamma(2.0, 1.0)
-    ic = interval_censored(d, 1.0)
-    @test Distributions.value_support(typeof(ic)) === Discrete
-
-    # cdf(ic, x) = P(Y <= x): the sum of the masses at the interval starts up
-    # to x, which is the underlying cdf at the end of x's interval.
-    for x in (0.0, 0.3, 2.0, 4.7)
-        mass_to_x = sum(pdf(ic, k) for k in 0.0:1.0:floor(x))
-        @test cdf(ic, x) ≈ mass_to_x atol = 1.0e-12
-        @test cdf(ic, x) ≈ cdf(d, floor(x) + 1)
-    end
-    b = [0.0, 2.0, 5.0, 8.0]
-    icb = interval_censored(d, b)
-    @test cdf(icb, 3.0) ≈ pdf(icb, 0.0) + pdf(icb, 2.0)
-    @test cdf(icb, 3.0) ≈ cdf(d, 5.0)
-    # Monte Carlo agrees with the inclusive CDF.
-    draws = rand(Xoshiro(20261214), ic, 200_000)
-    @test mean(draws .<= 2.0) ≈ cdf(ic, 2.0) atol = 5.0e-3
-
-    # The quantile is the CDF's left inverse: cdf(q - w) <= p <= cdf(q).
-    for p in (0.1, 0.5, 0.9)
-        q = quantile(ic, p)
-        @test cdf(ic, q - 1.0) <= p <= cdf(ic, q)
-    end
-
-    # Discrete laws score through their pmf under a Modified affine wrapper,
-    # without a continuous change-of-variables Jacobian.
-    @test logpdf(affine(ic; shift = 0.0, scale = 1.0), 3.0) ≈ logpdf(ic, 3.0)
-
-    # Truncating the discrete law normalises over its atoms.
-    @test sum(pdf.(truncated(ic; upper = 4.0), 0.0:1.0:4.0)) ≈ 1.0
-    @test sum(pdf.(truncated(ic; lower = 2.0), 0.0:1.0:80.0)) ≈ 1.0
-end
-
-@testitem "censored laws forward a defective delay's occurrence" setup = [
-    InteropHelpers,
-] begin
-    g = gate(Weibull(1.5, 2.0), 1.0, 3.0)
-    occ = occurrence_probability(g)
-    @test occ < 1
-    @test occurrence_probability(primary_censored(g, Uniform(0.0, 1.0))) ≈ occ
-    @test occurrence_probability(interval_censored(g, 1.0)) ≈ occ
-    @test occurrence_probability(
-        double_interval_censored(
-            g, Uniform(0, 1); interval = 1
-        )
-    ) ≈ occ
-    # Truncation normalises, so the truncated law is proper.
-    @test occurrence_probability(
-        double_interval_censored(
-            g, Uniform(0, 1); upper = 10, interval = 1
-        )
-    ) == 1
-    @test occurrence_probability(primary_censored(BASE, Uniform(0.0, 1.0))) == 1
-end
-
-@testitem "batch draws of a censored defective delay keep missing" setup = [
-    InteropHelpers,
-] begin
-    using Random
-    g = gate(Weibull(1.5, 2.0), 1.0, 3.0)
-    occ = occurrence_probability(g)
-    for d in (
-            primary_censored(g, Uniform(0.0, 1.0)),
-            interval_censored(g, 1.0),
-            double_interval_censored(g, Uniform(0, 1); interval = 1),
-        )
-        draws = rand(Xoshiro(1), d, 20_000)
-        @test eltype(draws) == Union{Missing, Float64}
-        @test count(ismissing, draws) / 20_000 ≈ 1 - occ atol = 0.02
-    end
-    # Truncation to a finite window never draws `missing`.
-    dt = double_interval_censored(g, Uniform(0, 1); upper = 10, interval = 1)
-    @test all(x -> !ismissing(x) && 0 <= x < 10, rand(Xoshiro(2), dt, 1000))
-    # A proper delay keeps a concrete Float64 batch.
-    @test rand(Xoshiro(3), interval_censored(BASE, 1.0), 5) isa Vector{Float64}
-    pc_base = primary_censored(BASE, Uniform(0.0, 1.0))
-    @test rand(Xoshiro(3), pc_base, 5) isa Vector{Float64}
-end
-
-@testitem "arbitrary boundaries keep tail mass on the end boundaries" setup = [
-    InteropHelpers,
-] begin
-    using Random
-    d = Normal(4, 2)
-    b = [0.0, 2.0, 5.0, 8.0]
-    ic = interval_censored(d, b)
-    atoms = pdf.(ic, b)
-    @test atoms ≈ [
-        cdf(
-            d, 2.0
-        ), cdf(d, 5.0) - cdf(d, 2.0), cdf(d, 8.0) - cdf(d, 5.0), ccdf(d, 8.0),
-    ]
-    @test sum(atoms) ≈ 1.0
-    @test pdf(ic, b) ≈ atoms
-    @test cdf.(ic, b) ≈ cumsum(atoms)
-    @test (minimum(ic), maximum(ic)) == (0.0, 8.0)
-    # rand puts the tails on the same atoms.
-    draws = rand(Xoshiro(7), ic, 100_000)
-    @test all(in(b), draws)
-    @test [mean(draws .== x) for x in b] ≈ atoms atol = 5.0e-3
-    # A defective law keeps its occurrence probability over the atoms.
-    g = gate(Weibull(1.5, 2.0), 1.0, 3.0)
-    icg = interval_censored(g, [0.0, 1.0, 2.0, 4.0])
-    @test sum(pdf.(icg, [0.0, 1.0, 2.0, 4.0])) ≈ occurrence_probability(g)
-    @test cdf(icg, 10.0) ≈ occurrence_probability(g)
-end
-
 @testitem "censored_logmass is the log window mass of a censored law" setup = [
     InteropHelpers,
 ] begin
@@ -301,18 +189,6 @@ end
     )
 end
 
-@testitem "arbitrary boundaries expose their atoms as the support" setup = [
-    InteropHelpers,
-] begin
-    b = [0.0, 2.0, 5.0, 8.0]
-    ic = interval_censored(Normal(4, 2), b)
-    @test support(ic) == b
-    @test sum(pdf.(ic, support(ic))) ≈ 1.0
-    ic_reg = interval_censored(Normal(4, 2), 0.5)
-    @test CensoredDistributions.interval_width(ic_reg) == 0.5
-    @test CensoredDistributions.is_regular_intervals(ic_reg)
-end
-
 @testitem "a first interval that starts the support keeps its mass" setup = [
     InteropHelpers,
 ] begin
@@ -341,33 +217,6 @@ end
     @test insupport(bounded, 2.0)
     @test !insupport(bounded, 3.0)
     @test !insupport(bounded, -1.0)
-end
-
-@testitem "censoring a gated delay keeps occurrence and missing draws" setup = [
-    InteropHelpers,
-] begin
-    using Random: MersenneTwister
-    using CensoredDistributions: ConvolvedDistributions
-    g = gate(Gamma(2, 1), 0.0, 3.0)
-    occ = occurrence_probability(g)
-    @test occ ≈ 0.8 atol = 0.01
-    for d in (
-            primary_censored(g, Uniform(0, 1)), interval_censored(g, 1.0),
-            interval_censored(g, [0.0, 1.0, 2.0, 4.0]),
-        )
-        @test ConvolvedDistributions.occurrence_probability(d) ≈ occ
-    end
-    for ic in (
-            interval_censored(g, 1.0),
-            interval_censored(g, [0.0, 1.0, 2.0, 4.0]),
-        )
-        draws = rand(MersenneTwister(2), ic, 400)
-        @test any(ismissing, draws)
-        @test all(x -> ismissing(x) || insupport(ic, x), draws)
-        @test count(ismissing, draws) / 400 ≈ 1 - occ atol = 0.06
-        scalar = [rand(MersenneTwister(k), ic) for k in 1:50]
-        @test any(ismissing, scalar)
-    end
 end
 
 @testitem "censored cdf of a defective law sums its masses" setup = [
@@ -403,4 +252,54 @@ end
     end
     single = primary_censored(Erlang(2, 1.5f0), Uniform(0.0f0, 1.0f0))
     @test Distributions.partype(single) == Float32
+end
+
+@testitem "a delay that may not occur keeps its occurrence and gaps" setup = [
+    CensoringSetup, InteropHelpers,
+] begin
+    for law in (gate(Weibull(1.5, 2.0), 1.0, 3.0), gate(Gamma(2, 1), 0.0, 3.0))
+        occ = occurrence_probability(law)
+        @test 0.1 < occ < 0.9
+        b = [0.0, 1.0, 2.0, 4.0]
+        for d in (
+                primary_censored(law, DAY), interval_censored(law, 1.0),
+                interval_censored(law, b), daily(law),
+            )
+            @test occurrence_probability(d) ≈ occ
+            @test cdf(d, 100.0) ≈ occ atol = 1.0e-6
+            draws = rand(Xoshiro(1), d, 20_000)
+            @test eltype(draws) == Union{Missing, Float64}
+            @test all(x -> ismissing(x) || insupport(d, x), draws)
+            @test mean(ismissing, draws) ≈ 1 - occ atol = 0.015
+            @test any(ismissing, [rand(Xoshiro(k), d) for k in 1:50])
+        end
+        # Truncation keeps only delays that occur.
+        d = daily(law; upper = 10)
+        @test occurrence_probability(d) == 1
+        @test all(x -> 0 <= x < 10, rand(Xoshiro(2), d, 1000))
+    end
+    # A delay that always occurs has no missing draws.
+    for d in (interval_censored(BASE, 1.0), primary_censored(BASE, DAY))
+        @test occurrence_probability(d) == 1
+        @test rand(Xoshiro(3), d, 5) isa Vector{Float64}
+    end
+end
+
+@testitem "an interval-censored law is discrete over its intervals" setup = [
+    CensoringSetup, InteropHelpers,
+] begin
+    ic = interval_censored(Gamma(2.0, 1.0), 1.0)
+    @test Distributions.value_support(typeof(ic)) === Discrete
+    @test cdf.(ic, 0:20) ≈ cumsum(pdf.(ic, 0:20))
+    # A discrete law has no change-of-variables term, and truncation sums over
+    # its atoms.
+    @test logpdf(affine(ic; shift = 0.0, scale = 1.0), 3.0) ≈ logpdf(ic, 3.0)
+    @test sum(pdf.(truncated(ic; upper = 4.0), 0:4)) ≈ 1
+    @test sum(pdf.(truncated(ic; lower = 2.0), 0:80)) ≈ 1
+
+    # With boundaries, the tails are on the first and last.
+    b = [0.0, 2.0, 5.0, 8.0]
+    d = interval_censored(Normal(4, 2), b)
+    @test pdf(d, b) ≈ diff([0; cdf.(Normal(4, 2), [2.0, 5.0, 8.0]); 1])
+    @test cdf.(d, b) ≈ cumsum(pdf.(d, b))
 end
