@@ -41,6 +41,20 @@
                 ForwardDiff.gradient(f, θ) rtol = 1.0e-6
         end
     end
+    # Recorded where a day has plenty of mass and replayed where it has little,
+    # and the other way round. The two are scored differently.
+    for (law, y, points) in (
+            (LogNormal, 12, [[1.5, 0.75], [1.5, 0.25], [1.5, 0.15]]),
+            (LogNormal, 2, [[1.5, 0.75], [2.5, 0.25]]),
+            (Gamma, 15, [[2.0, 1.5], [2.0, 0.8]]),
+        )
+        f(θ) = logpdf(daily(law(θ[1], θ[2])), y)
+        for recorded in points, θ in points
+            tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, recorded))
+            @test ReverseDiff.gradient!(tape, θ) ≈
+                ForwardDiff.gradient(f, θ) rtol = 1.0e-5
+        end
+    end
     for (build, points) in cases, y in (0, 3, 7)
         one(θ) = logpdf(build(θ), y)
         batch(θ) = sum(logpdf(build(θ), [y, 1]))

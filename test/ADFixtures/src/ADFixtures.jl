@@ -367,6 +367,21 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             Constant(repeat([1, 2, 3], 32)),
         )
     )
+    # A whole delay distribution, as a renewal model convolves with. Most of its
+    # days are far in the tail.
+    _push!(
+        "DoubleIntervalCensored LogNormal sixty days",
+        (θ, days) -> sum(
+            log1p.(
+                days .* pdf(
+                    double_interval_censored(
+                        LogNormal(θ[1], θ[2]), Uniform(0.0, 1.0); interval = 1
+                    ), days
+                )
+            )
+        ),
+        [1.5, 0.5], (Constant(collect(0.0:60.0)),)
+    )
     # Truncated through the hook that types its bounds with `partype`.
     _push!(
         "IntervalCensored truncated_ad_safe PrimaryCensored fitted window",

@@ -24,8 +24,8 @@ let
 end
 
 # --- Thirty days at once ---
-# The daily masses are differences of one vector `cdf`, as a renewal model
-# takes them. A lower bound above the median is evaluated differently.
+# The daily masses, as a renewal model takes them, from `pdf` or as differences
+# of one vector `cdf`.
 
 let
     suite = SUITE["DoubleIntervalCensored"]["Thirty days"] = BenchmarkGroup()
@@ -41,6 +41,7 @@ let
         d = _dic(delay, Uniform(0, 1); lower, interval = 1)
         group = suite["$name, $bound"] = BenchmarkGroup()
         group["logpdf"] = @benchmarkable logpdf($d, $days)
+        group["pdf"] = @benchmarkable pdf($d, $days)
         group["cdf"] = @benchmarkable cdf($d, $days)
         group["masses from cdf"] = @benchmarkable $masses($d, $days)
     end
