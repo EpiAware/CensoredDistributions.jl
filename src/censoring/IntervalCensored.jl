@@ -340,9 +340,10 @@ function insupport(d::IntervalCensored, x::Real)
     # starts inside (e.g. a shifted delay on [0.5, Inf) censored to [0, 1)).
     lower, upper = _get_interval_bounds(d, x)
     (isnan(lower) || isnan(upper)) && return false
-    dist = get_dist(d)
-    return upper > minimum(dist) && lower <= maximum(dist)
+    return _meets_support(get_dist(d), lower, upper)
 end
+_meets_support(dist, lower, upper) =
+    upper > minimum(dist) && lower <= maximum(dist)
 
 #### Probability functions
 
@@ -481,65 +482,34 @@ function _log_mass_above(dist::Truncated, u)
     return _log_mass_between(law, u, dist.upper) - dist.logtp
 end
 
-#### Vectorised PDF optimization
-
-@doc """
-    _collect_unique_boundaries(d::IntervalCensored, x::AbstractVector)
-
-Collect all unique interval boundaries needed for vectorised PDF computation.
-
-Returns a sorted vector of unique boundaries with appropriate type promotion.
-The boundaries are functions of the (constant) lags and the interval spec, not
-the distribution's AD parameters, so AD rules mark this non-differentiable (the
-`unique`/sort internals are never traced); see the AD extensions.
-"""
-function _collect_unique_boundaries(
-        d::IntervalCensored, x::AbstractVector{<:Real}
-    )
-    T = float(promote_type(eltype(x), eltype(d.boundaries)))
-    boundaries = Vector{T}(undef, 2 * length(x))
-    n = 0
-    for xi in x
-        lower, upper = _get_interval_bounds(d, xi)
-        (isnan(lower) || isnan(upper)) && continue
-        boundaries[n + 1], boundaries[n + 2] = lower, upper
-        n += 2
-    end
-    resize!(boundaries, n)
-    return _sorted_unique(boundaries)
-end
+#### Scoring a vector of values
 
 # Values of mixed number types converted to the one they promote to.
 _one_type(x) = convert(Vector{mapreduce(typeof, promote_type, x)}, x)
 
-# The boundaries may depend on fitted parameters, but the order they sort into
-# does not vary with them, so only the positions are marked as constant for
-# Mooncake and Enzyme, which cannot differentiate the sort.
-_sorted_unique(values) = values[_sorted_unique_positions(values)]
-function _sorted_unique_positions(values)
-    positions = sortperm(values)
-    n = 0
-    for i in positions
-        (n > 0 && values[i] == values[positions[n]]) && continue
-        n += 1
-        positions[n] = i
-    end
-    return resize!(positions, n)
+# The CDF of `_mass_law(get_dist(d))` at each of `ends`, evaluated once for each
+# distinct end.
+function _cdf_at_each(d::IntervalCensored, ends::AbstractVector)
+    positions, places = _sorted_unique_positions(ends)
+    return _compute_boundary_cdfs(d, ends[positions])[places]
 end
 
-@doc """
-    _lookup_boundary_cdf(boundaries, cdf_values, b)
-
-Look up the cached CDF for boundary `b` in the sorted, unique `boundaries`
-vector via `searchsortedfirst`, returning the matching `cdf_values` entry.
-The concretely-typed parallel arrays plus an index lookup keep the boundary
-CDF cache type-stable so the AD tangent is tracked through it.
-"""
-function _lookup_boundary_cdf(
-        boundaries::AbstractVector, cdf_values::AbstractVector, b
-    )
-    idx = searchsortedfirst(boundaries, b)
-    return cdf_values[idx]
+# The positions that put `values` in order with no repeats, and the place each
+# value then has. The values may depend on fitted parameters but their order
+# does not vary with them, so this is marked as constant for Mooncake and
+# Enzyme, which cannot differentiate the sort.
+function _sorted_unique_positions(values)
+    positions = sortperm(values)
+    places = similar(positions)
+    n = 0
+    for i in positions
+        if n == 0 || values[i] != values[positions[n]]
+            n += 1
+            positions[n] = i
+        end
+        places[i] = n
+    end
+    return resize!(positions, n), places
 end
 
 @doc """
@@ -570,45 +540,31 @@ function _compute_boundary_cdfs(d::IntervalCensored, boundaries::AbstractVector)
     lo, hi = minimum(dist), maximum(dist)
     bottom, top = _bottom_cdf(dist), _top_cdf(dist)
     # The boundaries inside the support, evaluated together so a closed form
-    # can share work between adjacent windows (see `_batched_cdf`).
-    inner = _interior_boundaries(boundaries, lo, hi)
+    # can share work between adjacent windows (see `_batched_cdf`). Indexing by
+    # a range is several times cheaper for Enzyme than collecting them one by
+    # one.
+    first_in = searchsortedlast(boundaries, lo; by = primal) + 1
+    last_in = searchsortedfirst(boundaries, hi; by = primal) - 1
     # Plain loops here and below rather than `map` with a closure: a closure
     # holds constant data next to the active law, which strict Enzyme rejects.
-    if isempty(inner)
+    if first_in > last_in
         out = Vector{typeof(top)}(undef, length(boundaries))
         for i in eachindex(boundaries)
-            out[i] = boundaries[i] <= lo ? bottom : top
+            out[i] = i < first_in ? bottom : top
         end
         return out
     end
-    vals = _batched_cdf(_mass_law(dist), inner)
+    vals = _batched_cdf(_mass_law(dist), boundaries[first_in:last_in])
     # The vector holds both the edge values and the CDF values, so it is typed
     # by both.
     out = Vector{promote_type(typeof(top), eltype(vals))}(
         undef, length(boundaries)
     )
-    k = 1
     for i in eachindex(boundaries)
-        b = boundaries[i]
-        if b <= lo
-            out[i] = bottom
-        elseif b >= hi
-            out[i] = top
-        else
-            out[i] = vals[k]
-            k += 1
-        end
+        out[i] = i < first_in ? bottom :
+            i > last_in ? top : vals[i - first_in + 1]
     end
     return out
-end
-
-# The sorted boundaries strictly inside `(lo, hi)`.
-function _interior_boundaries(boundaries, lo, hi)
-    inner = similar(boundaries, 0)
-    for b in boundaries
-        b > lo && b < hi && push!(inner, b)
-    end
-    return inner
 end
 
 # Uniform-window primary censoring of a delay with a closed form, under the
@@ -658,25 +614,27 @@ function _each_share(
         share::F, outside, d::IntervalCensored, x::AbstractVector{<:Real}
     ) where {F}
     dist = get_dist(d)
-    boundaries = _collect_unique_boundaries(d, x)
-    isempty(boundaries) && return fill(
-        convert(float(promote_type(eltype(x), eltype(d.boundaries))), outside),
-        length(x)
+    n = length(x)
+    # The lower ends and then the upper ones, both `-Inf` for no interval.
+    ends = Vector{float(promote_type(eltype(x), eltype(d.boundaries)))}(
+        undef, 2n
     )
-    cdf_values = _compute_boundary_cdfs(d, boundaries)
+    for (i, xi) in enumerate(x)
+        lower, upper = _get_interval_bounds(d, xi)
+        none = isnan(lower) || isnan(upper)
+        ends[i] = none ? oftype(lower, -Inf) : lower
+        ends[n + i] = none ? oftype(upper, -Inf) : upper
+    end
+    cdf_values = _cdf_at_each(d, ends)
     T = promote_type(
         eltype(x), eltype(d), eltype(cdf_values), typeof(_kept_mass(dist))
     )
-    out = Vector{T}(undef, length(x))
-    for i in eachindex(x)
-        lower, upper = _get_interval_bounds(d, x[i])
-        out[i] = if isnan(lower) || isnan(upper) || !insupport(d, x[i])
+    out = Vector{T}(undef, n)
+    for i in 1:n
+        lower, upper = ends[i], ends[n + i]
+        out[i] = _meets_support(dist, lower, upper) ?
+            share(dist, lower, upper, cdf_values[i], cdf_values[n + i]) :
             outside
-        else
-            below = _lookup_boundary_cdf(boundaries, cdf_values, lower)
-            above = _lookup_boundary_cdf(boundaries, cdf_values, upper)
-            share(dist, lower, upper, below, above)
-        end
     end
     return out
 end
@@ -780,36 +738,31 @@ See also: [`pdf`](@ref)
 "
 function cdf(d::IntervalCensored, x::AbstractVector{<:Real})
     isconcretetype(eltype(x)) || isempty(x) || return cdf(d, _one_type(x))
-    T = promote_type(eltype(x), eltype(d.boundaries))
-    # The end of the interval containing each value, or `NaN` below the
-    # first boundary.
-    ends = Vector{float(T)}(undef, length(x))
-    for i in eachindex(x)
-        u = _interval_upper(d, x[i])
-        ends[i] = u === nothing ? oftype(float(zero(T)), NaN) : u
-    end
-    boundaries = float(T)[]
-    for u in ends
-        isnan(u) || push!(boundaries, u)
-    end
-    boundaries = _sorted_unique(boundaries)
-    isempty(boundaries) && return zeros(float(T), length(x))
-    cdf_values = _compute_boundary_cdfs(d, boundaries)
+    return _score(_cdf_at_ends, d, x)
+end
+function _cdf_at_ends(d, x)
     dist = get_dist(d)
-    below = _bottom_cdf(dist)
-    R = promote_type(
-        float(T), eltype(cdf_values), typeof(_kept_mass(dist))
+    # The end of the interval containing each value, or `-Inf` below the first
+    # boundary.
+    ends = Vector{float(promote_type(eltype(x), eltype(d.boundaries)))}(
+        undef, length(x)
     )
-    out = Vector{R}(undef, length(x))
-    for i in eachindex(x, ends)
+    for (i, xi) in enumerate(x)
+        u = _interval_upper(d, xi)
+        ends[i] = u === nothing ? oftype(ends[i], -Inf) : u
+    end
+    cdf_values = _cdf_at_each(d, ends)
+    below = _bottom_cdf(dist)
+    T = promote_type(eltype(ends), eltype(cdf_values), typeof(_kept_mass(dist)))
+    out = Vector{T}(undef, length(x))
+    for i in eachindex(ends)
         u = ends[i]
-        out[i] = if isnan(u)
-            zero(R)
+        out[i] = if u <= minimum(dist)
+            zero(T)
         elseif u >= maximum(dist)
-            zero(R) + _total_mass(dist)
+            zero(T) + _total_mass(dist)
         else
-            above = _lookup_boundary_cdf(boundaries, cdf_values, u)
-            _share_from_cdfs(dist, oftype(u, -Inf), u, below, above)
+            _share_from_cdfs(dist, oftype(u, -Inf), u, below, cdf_values[i])
         end
     end
     return out

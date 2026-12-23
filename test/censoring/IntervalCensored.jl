@@ -89,18 +89,31 @@ end
     end
 end
 
-@testitem "a vector asks for each interval end once" begin
-    using CensoredDistributions: _collect_unique_boundaries
+@testitem "a vector evaluates the inner cdf once at each interval end" begin
     using Distributions
+    using Distributions: ContinuousUnivariateDistribution
 
-    law = Normal(3.0, 1.0)
-    regular = interval_censored(law, 0.5)
-    ends = _collect_unique_boundaries(regular, [2.0, 2.3, 2.7, 3.0, 3.2])
-    @test ends == [2.0, 2.5, 3.0, 3.5]
-    @test eltype(_collect_unique_boundaries(regular, [2, 3, 4])) == Float64
-    arbitrary = interval_censored(law, [0.0, 2.0, 5.0, 8.0])
-    @test _collect_unique_boundaries(arbitrary, [1.0, 3.0, 6.0]) ==
-        [-Inf, 2.0, 5.0, 8.0]
+    struct Counted <: ContinuousUnivariateDistribution
+        asked::Vector{Float64}
+    end
+    Distributions.minimum(::Counted) = -Inf
+    Distributions.maximum(::Counted) = Inf
+    Distributions.params(::Counted) = (3.0, 1.0)
+    Distributions.cdf(d::Counted, x::Real) =
+        (push!(d.asked, x); cdf(Normal(3.0, 1.0), x))
+    Distributions.logcdf(d::Counted, x::Real) = logcdf(Normal(3.0, 1.0), x)
+    Distributions.logccdf(d::Counted, x::Real) = logccdf(Normal(3.0, 1.0), x)
+
+    law = Counted(Float64[])
+    for (intervals, ends) in (
+            (0.5, [2.0, 2.5, 3.0, 3.5]), ([0.0, 2.0, 5.0], [2.0, 5.0]),
+        )
+        empty!(law.asked)
+        xs = [3.2, 2.0, 2.3, 2.7, 3.0]
+        masses = pdf(interval_censored(law, intervals), xs)
+        @test sort(law.asked) == ends
+        @test masses == pdf.(interval_censored(Normal(3.0, 1.0), intervals), xs)
+    end
 end
 
 @testitem "IntervalCensored logpdf where the mass underflows" begin
