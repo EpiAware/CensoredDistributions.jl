@@ -108,7 +108,7 @@ interval-censored, truncated mass of the total `p + delay`.
 
 See also: [`pdf`](@ref)
 "
-logpdf(d::PrimaryConditional, y::Real) = logpdf(_conditional(d), y)
+logpdf(d::PrimaryConditional, y::Real) = _score_given(d.dist, d.p, y)
 
 @doc "
 

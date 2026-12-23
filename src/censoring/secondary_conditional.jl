@@ -258,16 +258,18 @@ end
 function _sum_records(d, ys, ps)
     total = zero(promote_type(_partype(d), float(eltype(ps))))
     for i in eachindex(ys, ps)
-        total += logpdf(_conditional(d, ps[i]), ys[i])
+        total += _score_given(d, ps[i], ys[i])
     end
     return total
 end
 
-# Interval-censored: one vectorised pass. Above the 90% point of the delay a
+# Interval-censored: one vectorised pass, or one node for each record on a tape.
+# Above the 90% point of the delay a
 # mass is a difference of survival functions, as one of CDFs would lose digits.
 function _latent_batched_logpdf(
         d::IntervalCensored, ys::AbstractVector, ps::AbstractVector
     )
+    _on_tape(d, ps) && return _sum_records(d, ys, ps)
     (; delay, lower, upper, interval, logZ) = _unwrap_primary_censored(d)
     bounds = _mass_bounds.(Ref(interval), ys)
     first_x, last_x = minimum(delay), maximum(delay)

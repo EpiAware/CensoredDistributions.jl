@@ -145,9 +145,9 @@ function logpdf(d::_BatchedPrimaryConditional, ys::AbstractVector)
     # stores the constant `ys` next to the active `ps`, which Enzyme cannot
     # prove inactive.
     i1 = firstindex(ys)
-    acc = logpdf(_conditional(d.dists[i1], d.ps[i1]), ys[i1])
+    acc = _score_given(d.dists[i1], d.ps[i1], ys[i1])
     for i in Iterators.drop(eachindex(d.dists, ys), 1)
-        acc += logpdf(_conditional(d.dists[i], d.ps[i]), ys[i])
+        acc += _score_given(d.dists[i], d.ps[i], ys[i])
     end
     return acc
 end

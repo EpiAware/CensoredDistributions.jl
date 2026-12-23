@@ -8,8 +8,7 @@
 
     # The scenarios pass their data as `Constant`, and DifferentiationInterface
     # does not reuse a tape then. A sampler does, so record at one point and
-    # replay at the others. No probability underflows at these points: a tape
-    # keeps the branch it was recorded in, so it is wrong across that change.
+    # replay at the others.
     daily(law; lower = nothing, upper = nothing) = double_interval_censored(
         law, Uniform(0.0, 1.0); interval = 1, lower, upper
     )
@@ -53,6 +52,34 @@
             tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, recorded))
             @test ReverseDiff.gradient!(tape, θ) ≈
                 ForwardDiff.gradient(f, θ) rtol = 1.0e-5
+        end
+    end
+    # Delays given the primary events, which are parameters too. The last
+    # delay is likely where some tapes are recorded and far in the tail where
+    # they are replayed.
+    ys = [1, 2, 5, 9]
+    laws = (
+        d -> daily(d; upper = 40), daily,
+        d -> truncated(primary_censored(d, Uniform(0.0, 1.0)); upper = 40),
+        d -> primary_censored(d, Uniform(0.0, 1.0)),
+    )
+    points = [
+        [1.5, 0.75, 0.1, 0.5, 0.9, 0.3], [1.5, 0.25, 0.8, 0.2, 0.05, 0.6],
+        [1.5, 0.07, 0.4, 0.7, 0.3, 0.2],
+    ]
+    for wrap in laws
+        law(θ) = wrap(LogNormal(θ[1], θ[2]))
+        shared(θ) = logpdf(PrimaryConditional(law(θ), θ[3:6]), ys)
+        each(θ) = logpdf(
+            PrimaryConditional([law(θ) for _ in ys], θ[3:6]), ys
+        )
+        single(θ) = logpdf(PrimaryConditional(law(θ), θ[6]), ys[4])
+        for f in (shared, each, single), recorded in points
+            tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, recorded))
+            for θ in points
+                @test ReverseDiff.gradient!(tape, θ) ≈
+                    ForwardDiff.gradient(f, θ) rtol = 1.0e-5
+            end
         end
     end
     for (build, points) in cases, y in (0, 3, 7)

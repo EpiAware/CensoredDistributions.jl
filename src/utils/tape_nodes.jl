@@ -2,10 +2,20 @@
 # operation. It is cheaper, and a compiled tape chooses how to take a mass again
 # at each replay. Numbers on a tape are not plain bits.
 function _score(f::F, d, x) where {F}
-    bits = isbitstype(_partype(d)) && isbitstype(eltype(x))
-    (bits || !_rebuilds(d)) && return f(d, x)
-    return forward_differentiated(f, d, x)
+    return _on_tape(d, x) ? forward_differentiated(f, d, x) : f(d, x)
 end
+function _on_tape(d, x)
+    bits = isbitstype(_partype(d)) && isbitstype(eltype(x))
+    return !bits && _rebuilds(d)
+end
+
+# The log density of `y` given its primary event at `p`.
+_score_given(d::Latent, p, y) = _score_given(d.dist, p, y)
+function _score_given(d, p, y)
+    _on_tape(d, p) && return forward_differentiated(_logpdf_given, d, p, y)
+    return _logpdf_given(d, p, y)
+end
+_logpdf_given(d, p, y) = logpdf(_conditional(d, p), y)
 
 # The laws `map_params` can rebuild. Another package's may have no method.
 _rebuilds(::D) where {D} = Base.typename(D).module === Distributions
