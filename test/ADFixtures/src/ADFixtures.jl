@@ -273,25 +273,6 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         ),
         [2.0, 1.5], (Constant(obs),)
     )
-    # The survival and CDF of a law truncated from below, with the bound in
-    # the body of the delay and far in its tail.
-    for (label, f) in (
-            ("logccdf", logccdf), ("logcdf", logcdf), ("ccdf", ccdf),
-            ("cdf", cdf),
-        )
-        _push!(
-            "Truncated PrimaryCensored Gamma+Uniform $label",
-            (θ, obs) -> sum(obs) do (lower, x)
-                f(
-                    truncated(
-                        primary_censored(Gamma(θ[1], θ[2]), Uniform(0.0, 1.0));
-                        lower
-                    ), x
-                )
-            end,
-            [2.0, 1.5], (Constant([(2.0, 12.0), (30.0, 33.0)]),)
-        )
-    end
     # A mixture delay with a fitted weight.
     mixture(θ) = MixtureModel(
         [Gamma(θ[1], θ[2]), Gamma(θ[3], 1.0)], [θ[4], 1 - θ[4]]
@@ -328,6 +309,25 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         ),
         [2.0, 1.5, 1.2, 0.3], (Constant([0.0, 3.0, 8.0]),)
     )
+    # The survival and CDF of a law truncated from below, with the bound in
+    # the body of the delay and far in its tail.
+    for (label, f) in (
+            ("logccdf", logccdf), ("logcdf", logcdf), ("ccdf", ccdf),
+            ("cdf", cdf),
+        )
+        _push!(
+            "Truncated PrimaryCensored Gamma+Uniform $label",
+            (θ, obs) -> sum(obs) do (lower, x)
+                f(
+                    truncated(
+                        primary_censored(Gamma(θ[1], θ[2]), Uniform(0.0, 1.0));
+                        lower
+                    ), x
+                )
+            end,
+            [2.0, 1.5], (Constant([(2.0, 12.0), (30.0, 33.0)]),)
+        )
+    end
     # Boundaries and widths that are themselves fitted.
     _push!(
         "IntervalCensored Gamma fitted boundaries batched",
