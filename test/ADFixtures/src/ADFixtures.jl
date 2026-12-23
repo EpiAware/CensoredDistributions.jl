@@ -1154,8 +1154,34 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             [2.0, 1.5], (Constant(3.0),)
         )
 
+        # Records in the upper tail, and mass outside the end boundaries.
+        _push!(
+            "PrimaryConditional LogNormal upper tail",
+            (θ, y) -> logpdf(
+                PrimaryConditional(
+                    double_interval_censored(
+                        LogNormal(θ[1], θ[2]), Uniform(0.0, 1.0); interval = 1
+                    ), [θ[3], θ[4]]
+                ), y
+            ),
+            [1.5, 0.75, 0.3, 0.8], (Constant([12.0, 200.0]),)
+        )
+        _push!(
+            "PrimaryConditional Gamma end boundaries",
+            (θ, y) -> logpdf(
+                PrimaryConditional(
+                    interval_censored(
+                        primary_censored(
+                            Gamma(θ[1], θ[2]), Uniform(0.0, 1.0)
+                        ), [2.0, 4.0, 8.0]
+                    ), [θ[3], θ[4]]
+                ), y
+            ),
+            [2.0, 1.5, 0.3, 0.8], (Constant([2.0, 8.0]),)
+        )
+
         # Gamma delay through batched latent double_interval_censored (exercises
-        # `cdf_ad_safe` inside `_delay_cdf` alongside `_secondary_logZ`).
+        # `cdf_ad_safe` alongside the shared truncation constant).
         _push!(
             "Latent double_interval_censored Gamma batched logpdf",
             (

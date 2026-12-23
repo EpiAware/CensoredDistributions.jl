@@ -30,6 +30,54 @@
     @test maximum(pc_inf) == Inf
 end
 
+@testitem "Latent records average to the marginal at every value" begin
+    using Distributions, QuadGK, Random
+
+    delay = LogNormal(1.5, 0.75)
+    pe = Uniform(0.0, 1.0)
+    primary = primary_censored(delay, pe)
+    bounds = [2, 4, 8]
+    laws = (
+        # The end boundaries hold the mass outside them.
+        (interval_censored(primary, bounds), bounds),
+        (
+            interval_censored(truncated(primary; lower = 1, upper = 20), bounds),
+            bounds,
+        ),
+        (double_interval_censored(delay, pe; interval = 1), (0, 3, 60, 400)),
+        (
+            double_interval_censored(
+                delay, pe; lower = 2, upper = 9, interval = 1
+            ),
+            0:9,
+        ),
+    )
+    for (d, ys) in laws, y in ys
+        averaged, _ = quadgk(
+            p -> pdf(PrimaryConditional(d, p), y), 0, 0.5, 1; rtol = 1.0e-10
+        )
+        @test averaged ≈ pdf(d, y) rtol = 1.0e-7
+        ps = [0.1, 0.6]
+        @test logpdf(PrimaryConditional(d, ps), [y, y]) ≈
+            sum(logpdf(PrimaryConditional(d, p), y) for p in ps)
+    end
+
+    # Draws outside the boundaries are recorded on the end ones.
+    pc = PrimaryConditional(interval_censored(primary, bounds), 0.5)
+    draws = rand(Xoshiro(1), pc, 20_000)
+    @test sort(unique(draws)) == bounds
+    for b in bounds
+        @test count(==(b), draws) / length(draws) ≈ pdf(pc, b) atol = 0.02
+    end
+
+    # Far enough out that the mass itself is zero.
+    far = double_interval_censored(Gamma(2.0, 1.0), pe; interval = 1)
+    tail(x) = log1p(x) - x
+    lower, upper = 800 - 0.5, 801 - 0.5
+    exact = tail(lower) + log1p(-exp(tail(upper) - tail(lower)))
+    @test logpdf(PrimaryConditional(far, 0.5), 800) ≈ exact rtol = 1.0e-10
+end
+
 @testitem "PrimaryConditional support on arbitrary interval boundaries" begin
     using Distributions
 
@@ -39,8 +87,9 @@ end
 
     pc = PrimaryConditional(d, 0.4)
     @test minimum(pc) == 0.0
-    # The delay is unbounded, so the top is the last interval start.
-    @test maximum(pc) == 7.0
+    # The delay is unbounded, and the last boundary holds the mass above it.
+    @test maximum(pc) == 10.0
+    @test insupport(pc, 10.0)
     @test insupport(pc, 3.0)
     @test minimum(PrimaryConditional(d, 3.0)) == 2.5
 

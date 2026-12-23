@@ -358,9 +358,14 @@ function pdf(d::IntervalCensored, x::Real)
         return zero(float(_partype(d)))
     end
 
+    dist = get_dist(d)
+    return _mass_between(dist, lower, upper) / _kept_mass(dist)
+end
+
+# The mass of `_mass_law(dist)` above `lower` and up to `upper`.
+function _mass_between(dist, lower, upper)
     # The AD-safe CDF keeps the boundary CDF of a `Gamma` differentiable, and an
     # edge is not evaluated, because its gradient can be `NaN`.
-    dist = get_dist(d)
     law = _mass_law(dist)
     cdf_lower = lower <= minimum(dist) ? _bottom_cdf(dist) :
         _cdf_ad_safe(law, lower)
@@ -371,12 +376,20 @@ function pdf(d::IntervalCensored, x::Real)
         s_lower = _ccdf_ad_safe(law, lower)
         s_upper = upper >= maximum(dist) ? _top_survival(dist) :
             _ccdf_ad_safe(law, upper)
-        return max(s_lower - s_upper, zero(s_lower)) / _kept_mass(dist)
+        return max(s_lower - s_upper, zero(s_lower))
     end
 
     cdf_upper = upper >= maximum(dist) ? _top_cdf(dist) :
         _cdf_ad_safe(law, upper)
-    return max(cdf_upper - cdf_lower, zero(cdf_upper)) / _kept_mass(dist)
+    return max(cdf_upper - cdf_lower, zero(cdf_upper))
+end
+
+# The log of that mass as a share of what the law keeps. A mass that underflows
+# is taken in log space.
+function _log_share_between(dist, lower, upper)
+    _keeps_no_mass(dist) && return oftype(float(_kept_mass(dist)), -Inf)
+    mass = _mass_between(dist, lower, upper) / _kept_mass(dist)
+    return mass <= 0 ? _log_mass_between(dist, lower, upper) : log(mass)
 end
 
 # An interval's mass is a difference of the CDF of `_mass_law(dist)`, divided
