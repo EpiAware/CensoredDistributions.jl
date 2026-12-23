@@ -238,21 +238,57 @@ function _latent_batched_logpdf(
     return _latent_batched_logpdf(d.dist, ys, ps)
 end
 
-# Interval-censored or truncated pipeline: the records share the delay, bounds
-# and `logZ`, so those are worked out once. An explicit loop rather than `sum`
-# over a generator, whose closure would hold the constant `ys` next to the
-# active `ps`, which strict Enzyme rejects.
+# Truncated but not interval-censored: one record at a time. An explicit loop
+# rather than `sum` over a generator, whose closure would hold the constant `ys`
+# next to the active `ps`, which strict Enzyme rejects.
 function _latent_batched_logpdf(
-        d::Union{IntervalCensored, Truncated}, ys::AbstractVector,
-        ps::AbstractVector
+        d::Truncated, ys::AbstractVector, ps::AbstractVector
     )
-    meta = _unwrap_primary_censored(d)
+    return _sum_records(d, ys, ps)
+end
+function _sum_records(d, ys, ps)
     total = zero(promote_type(_partype(d), float(eltype(ps))))
     for i in eachindex(ys, ps)
-        record = _SecondaryConditional(
-            meta.delay, meta.lower, meta.upper, meta.interval, ps[i], meta.logZ
-        )
-        total += logpdf(record, ys[i])
+        total += logpdf(_conditional(d, ps[i]), ys[i])
     end
     return total
+end
+
+# Interval-censored: one vectorised pass, so a ReverseDiff tape holds a node per
+# delay CDF and a few for the arrays. The records share the delay, so where its
+# upper tail starts is settled once. Up to there a difference of CDFs has lost
+# at most one digit, and for some delays the survival function costs more.
+function _latent_batched_logpdf(
+        d::IntervalCensored, ys::AbstractVector, ps::AbstractVector
+    )
+    (; delay, lower, upper, interval, logZ) = _unwrap_primary_censored(d)
+    los = _recorded_from.(Ref(interval), ys)
+    his = _recorded_to.(Ref(interval), ys)
+    # Array operations, each one node on a ReverseDiff tape.
+    first_x, last_x = minimum(delay), maximum(delay)
+    lo = max.(los, lower) .- ps
+    hi = min.(his, upper) .- ps
+    isfinite(first_x) && (lo = max.(lo, first_x))
+    isfinite(last_x) && (hi = min.(hi, last_x))
+    in_tail = lo .> ConvolvedDistributions._window_quantile(delay, 0.9)
+    mass = _rising.(Ref(delay), hi, in_tail) .-
+        _rising.(Ref(delay), lo, in_tail)
+    # A record with no mass, or a mass that underflows, needs the log route.
+    all(>(0), mass) || return _sum_records(d, ys, ps)
+    total = sum(log.(mass))
+    _has_mass(logZ) || return oftype(total, -Inf)
+    return total - length(ys) * _logZ_or_zero(logZ, total)
+end
+_recorded_from(interval, y) = first(_mass_bounds(interval, y))
+_recorded_to(interval, y) = last(_mass_bounds(interval, y))
+
+# The CDF, or minus the survival function in the upper tail. Both rise with `x`
+# by the mass in between. An edge of the support is not evaluated, because its
+# gradient can be `NaN`.
+function _rising(delay, x, in_tail::Bool)
+    T = promote_type(typeof(float(x)), _partype(delay))
+    x <= minimum(delay) && return in_tail ? -one(T) : zero(T)
+    x >= maximum(delay) &&
+        return zero(T) + _total_mass(delay) - (in_tail ? 1 : 0)
+    return in_tail ? -_ccdf_ad_safe(delay, x) : _cdf_ad_safe(delay, x)
 end
