@@ -99,6 +99,41 @@ end
     @test minimum(use_dist_trunc_rn) >= 3
 end
 
+@testitem "A mixture delay is the mixture of its censored components" begin
+    using Distributions
+
+    # Two narrow peaks seven days apart, inside a window of seven days. The
+    # share of each peak that has passed is linear in time.
+    narrow = MixtureModel([Normal(2, 0.01), Normal(8, 0.01)], [0.3, 0.7])
+    d = primary_censored(narrow, Uniform(0, 7))
+    for x in (3.0, 5.0, 8.5, 12.0)
+        share = 0.3 * min(x - 2, 7) / 7 + 0.7 * clamp(x - 8, 0, 7) / 7
+        @test cdf(d, x) ≈ share
+        @test ccdf(d, x) ≈ 1 - share
+        @test logcdf(d, x) ≈ log(share)
+        @test logccdf(d, x) ≈ log1p(-share)
+    end
+    @test pdf(d, 5.0) ≈ 0.3 / 7
+    @test logpdf(d, 12.0) ≈ log(0.7 / 7)
+    @test sum(pdf(interval_censored(d, 1), 0:30)) ≈ 1
+
+    # Components of different families, one with no weight.
+    parts = (Gamma(2.0, 1.5), LogNormal(1.5, 0.5), Weibull(2.0, 3.0))
+    weights = [0.4, 0.6, 0.0]
+    primary = ExponentiallyTilted(0.0, 1.0, 0.3)
+    d = primary_censored(MixtureModel([parts...], weights), primary)
+    censored_parts = [primary_censored(part, primary) for part in parts]
+    for f in (cdf, ccdf, pdf), x in (0.5, 3.0, 12.0, 60.0)
+        @test f(d, x) ≈ sum(weights .* f.(censored_parts, x))
+    end
+    @test logccdf(d, 60.0) ≈ log(ccdf(d, 60.0))
+    daily = double_interval_censored(
+        MixtureModel([parts...], weights), primary; upper = 20, interval = 1
+    )
+    @test pdf(daily, collect(0.0:19)) ≈ pdf.(daily, 0:19)
+    @test sum(pdf(daily, 0:19)) ≈ 1
+end
+
 @testitem "Draws from a law truncated to very little mass" begin
     using Distributions, Random
 
