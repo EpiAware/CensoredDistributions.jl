@@ -385,6 +385,15 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         ),
         [2.0, 1.5, 1.5, 4.0], (Constant([0.0, 2.0, 4.5]),)
     )
+    # Every value is on a fitted boundary.
+    _push!(
+        "IntervalCensored Gamma values on fitted boundaries",
+        (θ, obs) -> begin
+            d = interval_censored(Gamma(θ[1], θ[2]), [θ[3], θ[4], θ[5]])
+            sum(logpdf(d, obs)) + logpdf(d, obs[2])
+        end,
+        [2.0, 1.5, 1.0, 3.0, 8.0], (Constant([1.0, 3.0, 8.0]),)
+    )
     _push!(
         "DoubleIntervalCensored Gamma+Uniform fitted width batched",
         (θ, obs) -> sum(
