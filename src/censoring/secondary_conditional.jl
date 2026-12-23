@@ -182,9 +182,9 @@ function _secondary_logpdf(interval, d::_SecondaryConditional, y::Real)
     return log_mass - _logZ_or_zero(d.logZ, log_mass)
 end
 
-# The delay that puts the observed time at `x`. An infinite `x` is kept constant.
-# With a derivative, ForwardDiff does not find it equal to the end of the
-# support.
+# The delay that puts the observed time at `x`. An infinite `x` is kept
+# constant: with a derivative, ForwardDiff does not find it equal to the end of
+# the support.
 _delay_until(x, p) = isfinite(x) ? x - p : oftype(x - p, x)
 
 # Continuous secondary (truncated but not interval-censored): the shifted delay
