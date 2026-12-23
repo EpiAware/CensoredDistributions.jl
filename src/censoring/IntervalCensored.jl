@@ -353,10 +353,10 @@ Compute the probability mass for the interval containing `x`.
 See also: [`logpdf`](@ref), [`cdf`](@ref)
 "
 function pdf(d::IntervalCensored, x::Real)
-    lower, upper = _get_interval_bounds(d, x)
-    if isnan(lower) || isnan(upper) || _keeps_no_mass(get_dist(d))
+    if !insupport(d, x) || _keeps_no_mass(get_dist(d))
         return zero(float(_partype(d)))
     end
+    lower, upper = _get_interval_bounds(d, x)
 
     dist = get_dist(d)
     return _mass_between(dist, lower, upper) / _kept_mass(dist)

@@ -956,6 +956,13 @@ end
     @test cdf(d, [4.0, 5.0, 9.0]) == ones(3)
     @test pdf(d, [0.0, 1.0, 5.0, 9.0]) == zeros(4)
     @test sum(pdf(d, [2.0, 3.0, 4.0])) ≈ 1
+
+    # Rounding leaves no mass below a lower bound either.
+    from_day_one = double_interval_censored(
+        LogNormal(1.5, 0.75), Uniform(0, 1); lower = 1, upper = 10, interval = 1
+    )
+    @test pdf(from_day_one, 0) == 0
+    @test sum(pdf(from_day_one, 1:9)) ≈ 1
 end
 
 @testitem "Batched interval-censored cdf matches the scalar cdf" begin
