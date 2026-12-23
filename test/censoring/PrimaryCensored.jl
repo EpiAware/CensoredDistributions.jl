@@ -99,6 +99,46 @@ end
     @test minimum(use_dist_trunc_rn) >= 3
 end
 
+@testitem "A law truncated far in the tail keeps its cdf and survival" begin
+    using Distributions
+
+    # `Exponential(1)` plus a uniform day has survival `c * exp(-x)` past one
+    # day, so the constant cancels from every share of the kept mass.
+    law = primary_censored(Exponential(1.0), Uniform(0, 1))
+    for lower in (2, 40, 300), upper in (nothing, lower + 5)
+        d = truncated(law; lower, upper)
+        beyond = upper === nothing ? 0.0 : exp(-5)
+        for x in lower .+ (0.5, 2.0, 4.0)
+            above = (exp(lower - x) - beyond) / (1 - beyond)
+            @test ccdf(d, x) ≈ above rtol = 1.0e-9
+            @test logccdf(d, x) ≈ log(above) rtol = 1.0e-9
+            @test cdf(d, x) ≈ 1 - above rtol = 1.0e-9
+            @test logcdf(d, x) ≈ log1p(-above) rtol = 1.0e-9
+        end
+        @test cdf(d, lower - 1) == 0
+        @test logcdf(d, lower - 1) == -Inf
+        @test ccdf(d, lower) == 1
+        @test logccdf(d, lower) == 0
+        top = upper === nothing ? Inf : upper
+        @test cdf(d, top) == 1
+        @test logcdf(d, top) == 0
+        @test ccdf(d, top) == 0
+        @test logccdf(d, top) == -Inf
+    end
+end
+
+@testitem "Truncation bounds must be in order" begin
+    using Distributions
+
+    law = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1))
+    @test_throws ArgumentError truncated(law, 30.0, 20.0)
+    @test_throws ArgumentError truncated(law; lower = 30, upper = 20)
+    @test_throws ArgumentError double_interval_censored(
+        LogNormal(1.5, 0.75), Uniform(0, 1);
+        lower = 30, upper = 20, interval = 1
+    )
+end
+
 @testitem "Draws from a law truncated to very little mass" begin
     using Distributions, Random
 

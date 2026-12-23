@@ -229,6 +229,11 @@ function truncated(d::PrimaryCensored, l::T, u::T) where {T <: Real}
     return _truncate_above(d, l, u)
 end
 function _truncate_above(d, l, u)
+    u === nothing || l <= u || throw(
+        ArgumentError(
+            "the lower bound must not be above the upper bound, got $l and $u"
+        )
+    )
     below = _cdf_ad_safe(d, l)
     below > 0.5 || return invoke(
         truncated, Tuple{UnivariateDistribution, typeof(l), typeof(u)}, d, l, u
@@ -252,6 +257,36 @@ function logpdf(d::Truncated{<:PrimaryCensored}, x::Real)
     return possible ? lp : oftype(lp, -Inf)
 end
 pdf(d::Truncated{<:PrimaryCensored}, x::Real) = exp(logpdf(d, x))
+
+# Shares of the kept mass, taken from whichever tail keeps their digits.
+# Distributions differences the CDF, which has rounded to one far in the tail.
+function cdf(d::Truncated{<:PrimaryCensored}, x::Real)
+    side = _side_of_bounds(d, x)
+    side < 0 && return zero(d.tp)
+    side > 0 && return one(d.tp)
+    law = d.untruncated
+    below = _bottom_cdf(d)
+    mass = below > 0.5 ? _bottom_survival(d) - _ccdf_ad_safe(law, x) :
+        _cdf_ad_safe(law, x) - below
+    return _share_of_kept(d, mass)
+end
+function logcdf(d::Truncated{<:PrimaryCensored}, x::Real)
+    side = _side_of_bounds(d, x)
+    side < 0 && return oftype(d.logtp, -Inf)
+    side > 0 && return zero(d.logtp)
+    return _log_mass_below(d, x)
+end
+function logccdf(d::Truncated{<:PrimaryCensored}, x::Real)
+    side = _side_of_bounds(d, x)
+    side < 0 && return zero(d.logtp)
+    side > 0 && return oftype(d.logtp, -Inf)
+    return _log_mass_above(d, x)
+end
+ccdf(d::Truncated{<:PrimaryCensored}, x::Real) = exp(logccdf(d, x))
+
+# Minus one at or below the lower end of the support and one at or above the
+# upper end, where the values are constant, and zero between them.
+_side_of_bounds(d, x) = x <= minimum(d) ? -1 : x >= maximum(d) ? 1 : 0
 
 function Base.rand(rng::AbstractRNG, d::Truncated{<:PrimaryCensored})
     d.logtp > -Inf || throw(
