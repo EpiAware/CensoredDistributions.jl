@@ -43,6 +43,9 @@ struct PrimaryConditional{D, P <: Real} <: AbstractPrimaryCensored
         return new{D, P}(dist, p)
     end
 end
+function Distributions.partype(d::PrimaryConditional)
+    return promote_type(_partype(d.dist), typeof(float(d.p)))
+end
 
 # The law of the observed time given the primary `p`, chosen by the wrapped
 # distribution: the delay shifted by `p` for a bare `PrimaryCensored`, and a
@@ -74,6 +77,8 @@ struct _ShiftedDelayCore{D, S} <: UnivariateDistribution{Continuous}
     delay::D
     shift::S
 end
+Distributions.partype(d::_ShiftedDelayCore) =
+    promote_type(_partype(d.delay), typeof(float(d.shift)))
 minimum(d::_ShiftedDelayCore) = d.shift + minimum(d.delay)
 maximum(d::_ShiftedDelayCore) = d.shift + maximum(d.delay)
 insupport(d::_ShiftedDelayCore, y::Real) = _insupport(d.delay, y - d.shift)

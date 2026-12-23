@@ -350,6 +350,16 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             Constant(repeat([1, 2, 3], 32)),
         )
     )
+    # Truncated through the hook that types its bounds with `partype`.
+    _push!(
+        "IntervalCensored truncated_ad_safe PrimaryCensored fitted window",
+        (θ, obs) -> begin
+            law = primary_censored(Gamma(θ[1], θ[2]), Uniform(0, θ[3]))
+            law = truncated_ad_safe(law, nothing, 10.0)
+            sum(logpdf(interval_censored(law, 1.0), obs))
+        end,
+        [2.0, 1.0, 1.3], (Constant([1.0, 3.0, 7.0]),)
+    )
     # Boundaries and widths that are themselves fitted.
     _push!(
         "IntervalCensored Gamma fitted boundaries batched",

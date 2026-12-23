@@ -111,12 +111,22 @@ end
 @doc """
     _partype(d)
 
-Infer the floating-point parameter element type of `d` without falling back
-to `Float64` on parametric duck-typed distributions carrying `Float32` or dual
-numbers.
+The number type that everything `d` holds promotes to, read from its fields.
+
+A law that wraps another may not define `Distributions.partype`, whose fallback
+is `Float64` whatever the parameters are.
 """
-@inline _partype(d::Distribution) = Distributions.partype(d)
 @inline _partype(d) = _struct_partype(typeof(d))
+@inline function _partype(d::Distribution)
+    T = _field_partype(typeof(d))
+    return T === Union{} ? Distributions.partype(d) : T
+end
+# Components of different families are stored without their parameter types.
+@inline function _partype(d::UnivariateMixture)
+    T = _struct_partype(typeof(d))
+    isconcretetype(eltype(components(d))) && return T
+    return mapreduce(_partype, promote_type, components(d); init = T)
+end
 
 @doc """
     _params(d)

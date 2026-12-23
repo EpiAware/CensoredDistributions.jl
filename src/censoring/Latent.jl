@@ -23,6 +23,7 @@ struct Latent{D} <: Distribution{Multivariate, Continuous}
     "The wrapped primary-censored distribution."
     dist::D
 end
+Distributions.partype(d::Latent) = _partype(d.dist)
 
 @doc "
 

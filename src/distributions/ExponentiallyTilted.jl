@@ -65,6 +65,7 @@ struct ExponentiallyTilted{T <: Real} <:
         return new{T}(min, max, r)
     end
 end
+Distributions.partype(::ExponentiallyTilted{T}) where {T} = float(T)
 
 @doc "
 
