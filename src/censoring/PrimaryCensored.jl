@@ -293,7 +293,7 @@ end
 # itself `NaN` is passed on.
 function logpdf(d::Truncated{<:PrimaryCensored}, x::Real)
     lp = logpdf(d.untruncated, x) - d.logtp
-    possible = !(d.logtp <= -Inf) && _accept_truncated_draw(x, d.lower, d.upper)
+    possible = !_massless(d) && _accept_truncated_draw(x, d.lower, d.upper)
     return possible ? lp : oftype(lp, -Inf)
 end
 pdf(d::Truncated{<:PrimaryCensored}, x::Real) = exp(logpdf(d, x))
