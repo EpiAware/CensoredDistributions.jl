@@ -28,7 +28,8 @@ below 1e-7 on heavy-tailed delays at half the cost of a 64-node rule. Pass
 another `GaussLegendre(; n)`, or e.g. `QuadGKJL()` with Integrals.jl loaded,
 for more nodes or adaptive accuracy, as in
 `method = NumericSolver(GaussLegendre(; n = 16))`. `AnalyticalSolver()` and
-`NumericSolver()` with no payload use the 8-node default.
+`NumericSolver()` with no payload use the 8-node default. A
+`MixtureModel` delay is evaluated one component at a time.
 
 # Arguments
 - `dist`: The delay distribution from primary event to observation
@@ -208,6 +209,45 @@ var(d::PrimaryCensored) = var(_convolved(d))
 
 for f in (:cdf, :logcdf, :ccdf, :logccdf, :pdf, :logpdf)
     @eval $f(d::PrimaryCensored, x::Real) = $f(_convolved(d), x)
+end
+
+# A mixture delay is the same mixture of its censored components. Evaluated one
+# at a time they keep their closed forms, and quadrature cannot miss a narrow
+# one.
+const _MixturePrimaryCensored = PrimaryCensored{<:UnivariateMixture}
+
+function _component(d::_MixturePrimaryCensored, k)
+    return PrimaryCensored(component(d.dist, k), d.primary_event, d.method)
+end
+
+for f in (:cdf, :ccdf, :pdf)
+    @eval function $f(d::_MixturePrimaryCensored, x::Real)
+        p = probs(d.dist)
+        total = p[1] * $f(_component(d, 1), x)
+        for k in 2:length(p)
+            total += p[k] * $f(_component(d, k), x)
+        end
+        return total
+    end
+end
+
+for f in (:logcdf, :logccdf, :logpdf)
+    @eval function $f(d::_MixturePrimaryCensored, x::Real)
+        p = probs(d.dist)
+        total = log(p[1]) + $f(_component(d, 1), x)
+        for k in 2:length(p)
+            total = _add_possible(
+                total, log(p[k]) + $f(_component(d, k), x)
+            )
+        end
+        return total <= -Inf ? oftype(total, -Inf) : total
+    end
+end
+
+# `logaddexp` that leaves out an impossible term, whose gradient can be `NaN`.
+function _add_possible(a, b)
+    b <= -Inf && return a
+    return a <= -Inf ? b : logaddexp(a, b)
 end
 
 # Invert the delegated cdf with the shared solve, seeded at the delay
