@@ -1215,6 +1215,18 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             ),
             [1.5, 0.75, 0.3, 0.8], (Constant([12.0, 200.0]),)
         )
+        # One record's mass underflows, so each is scored alone.
+        _push!(
+            "PrimaryConditional Gamma underflowed mass",
+            (θ, y) -> logpdf(
+                PrimaryConditional(
+                    double_interval_censored(
+                        Gamma(θ[1], θ[2]), Uniform(0.0, 1.0); interval = 1
+                    ), [θ[3], θ[4]]
+                ), y
+            ),
+            [2.0, 1.0, 0.1, 0.6], (Constant([800.0, 5.0]),)
+        )
         _push!(
             "PrimaryConditional Gamma end boundaries",
             (θ, y) -> logpdf(

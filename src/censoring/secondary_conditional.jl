@@ -174,16 +174,18 @@ end
 # are those of the marginal `IntervalCensored` law.
 function _secondary_logpdf(interval, d::_SecondaryConditional, y::Real)
     lo_raw, hi_raw = _mass_bounds(interval, y)
-    lo = _less(max(lo_raw, _continuous_lower(d.delay, d.lower, d.p)), d.p)
-    hi = _less(min(hi_raw, _continuous_upper(d.delay, d.upper, d.p)), d.p)
+    first_y = max(lo_raw, _continuous_lower(d.delay, d.lower, d.p))
+    last_y = min(hi_raw, _continuous_upper(d.delay, d.upper, d.p))
+    lo, hi = _delay_until(first_y, d.p), _delay_until(last_y, d.p)
     hi > lo && _has_mass(d.logZ) || return oftype(float(y) - float(d.p), -Inf)
     log_mass = _log_share_between(d.delay, lo, hi)
     return log_mass - _logZ_or_zero(d.logZ, log_mass)
 end
 
-# `x - p`, with an infinite end kept constant. Given the derivative of `p` it
-# would not compare as the end of the support in ForwardDiff.
-_less(x, p) = isfinite(x) ? x - p : oftype(x - p, x)
+# The delay that puts the observed time at `x`. An infinite `x` is kept constant,
+# because in ForwardDiff an infinite number with a derivative does not compare
+# as the end of the support.
+_delay_until(x, p) = isfinite(x) ? x - p : oftype(x - p, x)
 
 # Continuous secondary (truncated but not interval-censored): the shifted delay
 # density inside the truncation window, scaled by Z.
@@ -261,20 +263,16 @@ function _sum_records(d, ys, ps)
     return total
 end
 
-# Interval-censored: one vectorised pass, so a ReverseDiff tape holds a node per
-# delay CDF and a few for the arrays. The records share the delay, so where its
-# upper tail starts is settled once. Up to there a difference of CDFs has lost
-# at most one digit, and for some delays the survival function costs more.
+# Interval-censored: one vectorised pass. Above the 90% point of the delay a
+# mass is a difference of survival functions, as one of CDFs would lose digits.
 function _latent_batched_logpdf(
         d::IntervalCensored, ys::AbstractVector, ps::AbstractVector
     )
     (; delay, lower, upper, interval, logZ) = _unwrap_primary_censored(d)
-    los = _recorded_from.(Ref(interval), ys)
-    his = _recorded_to.(Ref(interval), ys)
-    # Array operations, each one node on a ReverseDiff tape.
+    bounds = _mass_bounds.(Ref(interval), ys)
     first_x, last_x = minimum(delay), maximum(delay)
-    lo = _less.(max.(los, lower), ps)
-    hi = _less.(min.(his, upper), ps)
+    lo = _delay_until.(max.(first.(bounds), lower), ps)
+    hi = _delay_until.(min.(last.(bounds), upper), ps)
     isfinite(first_x) && (lo = max.(lo, first_x))
     isfinite(last_x) && (hi = min.(hi, last_x))
     in_tail = lo .> _tail_start(delay)
@@ -286,11 +284,8 @@ function _latent_batched_logpdf(
     _has_mass(logZ) || return oftype(total, -Inf)
     return total - length(ys) * _logZ_or_zero(logZ, total)
 end
-_recorded_from(interval, y) = first(_mass_bounds(interval, y))
-_recorded_to(interval, y) = last(_mass_bounds(interval, y))
 
-# A constant for every backend. A law with a `NaN` parameter has no quantile,
-# and scores `NaN` from its CDF.
+# A law with a `NaN` parameter has no quantile, and scores `NaN` from its CDF.
 function _tail_start(delay)
     any(p -> p isa Real && isnan(p), _params(delay)) && return Inf
     return ConvolvedDistributions._window_quantile(delay, 0.9)
