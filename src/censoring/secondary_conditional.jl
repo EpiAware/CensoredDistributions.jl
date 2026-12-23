@@ -77,7 +77,7 @@ end
 # Whether the truncation keeps any of the law's mass. A `NaN` mass passes, so
 # that the score is `NaN` too.
 _has_mass(::Nothing) = true
-_has_mass(logZ) = !(logZ <= -Inf)
+_has_mass(logZ) = !(primal(logZ) == -Inf)
 
 @inline _logZ_or_zero(logZ, ref) = isnothing(logZ) ? zero(ref) : logZ
 @inline function _continuous_lower(delay, lower, p)

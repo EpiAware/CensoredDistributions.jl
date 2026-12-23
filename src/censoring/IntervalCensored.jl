@@ -459,9 +459,9 @@ function _log_mass_between(dist::Truncated, lower, upper, in_tail = nothing)
     (_massless(dist) || b <= a) && return oftype(dist.logtp, -Inf)
     return _log_mass_between(law, a, b, in_tail) - dist.logtp
 end
-# Whether a truncation keeps none of the law's mass. A `NaN` mass is not none, so
-# that a failed calculation shows. ForwardDiff does not find an infinite number
-# with a derivative equal to `-Inf`, so derivatives are left out.
+# Whether a truncation keeps none of the law's mass. A `NaN` mass is not none,
+# so that a failed calculation shows. ForwardDiff does not find an infinite
+# number with a derivative equal to `-Inf`, so derivatives are left out.
 _massless(dist::Truncated) = primal(dist.logtp) == -Inf
 _above_median(dist, x, in_tail::Bool) = in_tail
 _above_median(dist, x, ::Nothing) = _logcdf_ad_safe(dist, x) >= -log(2)
