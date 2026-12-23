@@ -54,6 +54,13 @@
                 ForwardDiff.gradient(f, θ) rtol = 1.0e-5
         end
     end
+    # Recorded where the CDF takes one route, replayed where it takes another.
+    scale(θ) = cdf(primary_censored(Gamma(2.0, θ[1]), Uniform(0.0, 1.0)), 1.0)
+    tape = ReverseDiff.compile(ReverseDiff.GradientTape(scale, [1.5]))
+    for θ in ([0.1], [0.05])
+        @test ReverseDiff.gradient!(tape, θ) ≈
+            ForwardDiff.gradient(scale, θ) rtol = 1.0e-6
+    end
     # Delays given the primary events, which are parameters too. The last
     # delay is likely where some tapes are recorded and far in the tail where
     # they are replayed.

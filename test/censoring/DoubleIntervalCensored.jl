@@ -257,6 +257,13 @@ end
     @test all(isapprox.(logpdf.(d, days), daily; rtol = 1.0e-11))
     @test all(isapprox.(logpdf(d, days), daily; rtol = 1.0e-11))
     @test pdf(d, days) ≈ exp.(daily) atol = 1.0e-12
+
+    # Very narrow delays far out, by the same route.
+    narrow = ((Gamma(1.0e4, 1.0e-3), 14), (Gamma(1.0e5, 1.0e-4), 12))
+    for ((law, day), exact) in zip(narrow, (-386.1228993516, -480.1704698869))
+        d = double_interval_censored(law, Uniform(0, 1); interval = 1)
+        @test logpdf(d, day) ≈ exact rtol = 1.0e-9
+    end
 end
 
 @testitem "Daily masses of a delay with a very large mean" begin

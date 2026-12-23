@@ -123,7 +123,7 @@ end
         exact = first(
             quadgk(w -> pdf(first_step, w) * cdf(second, x - w), breaks...)
         )
-        @test cdf(pc_def, x) ≈ exact atol = 5.0e-6
+        @test cdf(pc_def, x) ≈ exact atol = 1.0e-6
     end
     @test sum(
         pdf.(
@@ -131,7 +131,7 @@ end
                 od_def, Uniform(0, 1); interval = 1
             ), 0.0:1.0:400.0
         )
-    ) ≈ occ atol = 5.0e-6
+    ) ≈ occ atol = 1.0e-6
     @test sum(
         pdf.(
             double_interval_censored(

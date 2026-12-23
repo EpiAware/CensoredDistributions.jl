@@ -5,8 +5,7 @@ function _score(f::F, d, x) where {F}
     return _on_tape(d, x) ? forward_differentiated(f, d, x) : f(d, x)
 end
 function _on_tape(d, x)
-    bits = isbitstype(_partype(d)) && isbitstype(eltype(x))
-    return !bits && _rebuilds(d)
+    return !(isbitstype(_partype(d)) && isbitstype(eltype(x)))
 end
 
 # The log density of `y` given its primary event at `p`.
@@ -16,14 +15,6 @@ function _score_given(d, p, y)
     return _logpdf_given(d, p, y)
 end
 _logpdf_given(d, p, y) = logpdf(_conditional(d, p), y)
-
-# The laws `map_params` can rebuild. Another package's may have no method.
-_rebuilds(::D) where {D} = Base.typename(D).module === Distributions
-_rebuilds(::ExponentiallyTilted) = true
-_rebuilds(d::Truncated) = _rebuilds(d.untruncated)
-_rebuilds(d::PrimaryCensored) =
-    _rebuilds(d.dist) && _rebuilds(d.primary_event)
-_rebuilds(d::IntervalCensored) = _rebuilds(d.dist)
 
 function EpiAwareADTools.map_params(g::G, d::PrimaryCensored) where {G}
     return PrimaryCensored(

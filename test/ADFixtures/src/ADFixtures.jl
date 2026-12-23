@@ -14,8 +14,8 @@ __precompile__(false)
 using CensoredDistributions
 using ModifiedDistributions: weight, thin, affine, modify, gate
 using Distributions: Distributions, MixtureModel, Gamma, LogNormal, Weibull,
-    Uniform, Normal, Pareto, Poisson, NegativeBinomial, Binomial,
-    truncated, pdf, logpdf, ccdf, logccdf, cdf, logcdf
+    Uniform, Normal, Pareto, Poisson, NegativeBinomial, Binomial, Exponential,
+    censored, truncated, pdf, logpdf, ccdf, logccdf, cdf, logcdf
 using ADTypes: ADTypes, AutoForwardDiff, AutoReverseDiff, AutoMooncake,
     AutoMooncakeForward, AutoEnzyme
 using DifferentiationInterface: DifferentiationInterface, Constant
@@ -429,6 +429,76 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         ),
         [2.0, 1.5, 1.3], (Constant([3.3, 7.2]),)
     )
+    # A width that puts a value on an edge of the window.
+    _push!(
+        "DoubleIntervalCensored Gamma+Uniform fitted width at the window",
+        (θ, obs) -> sum(
+            logpdf(
+                double_interval_censored(
+                    Gamma(θ[1], θ[2]), Uniform(0.0, 1.0); interval = θ[3]
+                ), obs
+            )
+        ),
+        [2.0, 1.5, 1.0], (Constant([3.3, 7.2]),)
+    )
+    # A window fitted at the length of a day, so that two edges of each day
+    # read the delay at the same point.
+    _push!(
+        "DoubleIntervalCensored Gamma+Uniform fitted window batched",
+        (θ, obs) -> sum(
+            logpdf(
+                double_interval_censored(
+                    Gamma(θ[1], θ[2]), Uniform(0.0, θ[3]); interval = 1
+                ), obs
+            )
+        ),
+        [2.0, 1.5, 1.0], (Constant([0.0, 1.0, 2.0, 3.0]),)
+    )
+    # A fitted bound on the edge of a day.
+    _push!(
+        "DoubleIntervalCensored Gamma+Uniform fitted upper on a day edge",
+        (θ, obs) -> sum(
+            logpdf(
+                double_interval_censored(
+                    Gamma(θ[1], θ[2]), Uniform(0.0, 1.0);
+                    upper = θ[3], interval = 1
+                ), obs
+            )
+        ),
+        [2.0, 1.5, 10.0], (Constant([1.0, 3.0, 7.0]),)
+    )
+    _push!(
+        "PrimaryCensored LogNormal truncated at the window width",
+        (θ, obs) -> begin
+            law = primary_censored(LogNormal(θ[1], θ[2]), Uniform(0.0, 1.0))
+            sum(x -> logpdf(truncated(law; lower = θ[3]), x), obs)
+        end,
+        [1.0, 0.75, 1.0], (Constant([3.0, 5.0]),)
+    )
+    _push!(
+        "IntervalCensored truncated Gamma",
+        (θ, obs) -> sum(
+            logpdf(
+                interval_censored(
+                    truncated_ad_safe(Gamma(θ[1], θ[2]), nothing, 10.0), 1.0
+                ), obs
+            )
+        ),
+        [2.0, 1.5], (Constant([1.0, 3.0, 7.0]),)
+    )
+    # A delay with mass on its bounds.
+    _push!(
+        "DoubleIntervalCensored censored LogNormal",
+        (θ, obs) -> sum(
+            logpdf(
+                double_interval_censored(
+                    censored(LogNormal(θ[1], θ[2]); lower = 0.5, upper = 3.0),
+                    Uniform(0.0, 1.0); interval = 1
+                ), obs
+            )
+        ),
+        [1.0, 0.75], (Constant([0.0, 1.0, 2.0, 3.0]),)
+    )
     _push!(
         "PrimaryCensored Weibull+Uniform numerical",
         (
@@ -467,6 +537,36 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             )
         ),
         [2.0, 1.5, 0.1, 1.3], (Constant([2.0, 5.0, 9.0, 15.0]),)
+    )
+
+    # An observation one window width past zero reads the delay CDF at zero.
+    for (label, delay, θ) in (
+            ("Gamma", Gamma, [2.0, 1.5]),
+            ("Gamma shape below one", Gamma, [0.5, 1.5]),
+            ("LogNormal", LogNormal, [1.5, 0.75]),
+            ("Weibull", Weibull, [2.0, 1.5]),
+            ("Weibull shape below one", Weibull, [0.5, 1.5]),
+        )
+        _push!(
+            "PrimaryCensored $(label)+Uniform at the window width",
+            (θ, obs) -> sum(
+                x -> logpdf(
+                    primary_censored(delay(θ[1], θ[2]), Uniform(0.0, 1.0)), x
+                ),
+                obs
+            ),
+            θ, (Constant([1.0, 2.0]),)
+        )
+    end
+    # An observation before the window ends.
+    _push!(
+        "PrimaryCensored Exponential+Uniform inside the window",
+        (θ, obs) -> sum(
+            x -> logpdf(
+                primary_censored(Exponential(θ[1]), Uniform(0.0, 1.0)), x
+            ), obs
+        ),
+        [2.0], (Constant([0.5, 2.0]),)
     )
 
     # ExponentiallyTilted primary event, with the scalar `r` parameter of
