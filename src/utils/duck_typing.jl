@@ -103,7 +103,9 @@ end
     Ts = ntuple(i -> _numeric_partype(fieldtype(D, i)), Val(fieldcount(D)))
     return isempty(Ts) ? Union{} : promote_type(Ts...)
 end
-@inline function _struct_partype(::Type{D}) where {D}
+# Inference gives up partway through a deeply nested type, and strict Enzyme
+# rejects the result, so the compiler is told it can evaluate this for a type.
+Base.@assume_effects :foldable function _struct_partype(::Type{D}) where {D}
     T = _field_partype(D)
     return T === Union{} ? Float64 : T
 end
@@ -111,21 +113,23 @@ end
 @doc """
     _partype(d)
 
-The number type that everything `d` holds promotes to, read from its fields.
-
-A law that wraps another may not define `Distributions.partype`, whose fallback
-is `Float64` whatever the parameters are.
+Infer the floating-point parameter element type of `d` without falling back
+to `Float64` on parametric duck-typed distributions carrying `Float32` or dual
+numbers.
 """
+@inline _partype(d::Distribution) = Distributions.partype(d)
 @inline _partype(d) = _struct_partype(typeof(d))
-@inline function _partype(d::Distribution)
-    T = _field_partype(typeof(d))
-    return T === Union{} ? Distributions.partype(d) : T
-end
-# Components of different families are stored without their parameter types.
-@inline function _partype(d::UnivariateMixture)
+@inline _partype(d::UnivariateMixture) = _held_partype(d)
+
+# The number type that everything `d` holds promotes to. A law that wraps
+# another may not define `partype`, whose fallback is `Float64`, so read it from
+# the fields. A mixture of different families stores its components without
+# their parameter types, so there only the values can say.
+@inline _held_partype(d) = _struct_partype(typeof(d))
+@inline function _held_partype(d::UnivariateMixture)
     T = _struct_partype(typeof(d))
-    isconcretetype(eltype(components(d))) && return T
-    return mapreduce(_partype, promote_type, components(d); init = T)
+    isconcretetype(eltype(typeof(components(d)))) && return T
+    return mapreduce(_held_partype, promote_type, components(d); init = T)
 end
 
 @doc """

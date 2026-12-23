@@ -199,7 +199,7 @@ function Base.eltype(::Type{<:PrimaryCensored{D1, D2}}) where {D1, D2}
     return promote_type(_dist_eltype(D1), _dist_eltype(D2))
 end
 function Distributions.partype(d::PrimaryCensored)
-    return promote_type(_partype(d.dist), _partype(d.primary_event))
+    return promote_type(_held_partype(d.dist), _partype(d.primary_event))
 end
 
 # Support, moments and evaluation delegate to the convolution.
