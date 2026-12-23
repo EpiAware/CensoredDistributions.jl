@@ -118,6 +118,22 @@ Tolerance for every backend's gradient against the ForwardDiff reference.
 """
 gradient_tolerance() = (; rtol = 1.0e-5, atol = 1.0e-6)
 
+# The functions that finite differences check these scenarios against. Each
+# scenario holds an impossible record, so its value is `-Inf` and a difference
+# is `NaN`. The gradient should be that of the other records alone.
+function reference_function_overrides()
+    return Dict{String, Function}(
+        "DoubleIntervalCensored Normal+Uniform zero mass" =>
+            (θ, obs) -> logpdf(
+            double_interval_censored(
+                Normal(θ[1], θ[2]), Uniform(0.0, 1.0); interval = 1.0
+            ), first(obs)
+        ),
+        "DoubleIntervalCensored Normal zero truncated mass" =>
+            (θ, obs) -> logpdf(Normal(θ[1], θ[2]), 999.0),
+    )
+end
+
 @doc """
     _sum_records(f, θ, xs, ns)
 
@@ -291,12 +307,13 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             x -> logpdf(
                 primary_censored(
                     MixtureModel(
-                        [Gamma(θ[1], θ[2]), Pareto(θ[3], 2.0)], [θ[4], 1 - θ[4]]
+                        [Pareto(θ[1], 0.5), Pareto(θ[2], 2.0)],
+                        [θ[3], 1 - θ[3]]
                     ), Uniform(0.0, 1.0)
                 ), x
             ), obs
         ),
-        [2.0, 1.5, 3.0, 0.3], (Constant([1.0, 3.5]),)
+        [2.0, 3.0, 0.3], (Constant([1.2, 3.5]),)
     )
     _push!(
         "DoubleIntervalCensored mixture+Uniform batched",
@@ -349,6 +366,16 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             Constant(repeat([60, 40, 25, 18], 24)),
             Constant(repeat([1, 2, 3], 32)),
         )
+    )
+    # Truncated through the hook that types its bounds with `partype`.
+    _push!(
+        "IntervalCensored truncated_ad_safe PrimaryCensored fitted window",
+        (θ, obs) -> begin
+            law = primary_censored(Gamma(θ[1], θ[2]), Uniform(0, θ[3]))
+            law = truncated_ad_safe(law, nothing, 10.0)
+            sum(logpdf(interval_censored(law, 1.0), obs))
+        end,
+        [2.0, 1.0, 1.3], (Constant([1.0, 3.0, 7.0]),)
     )
     # Boundaries and widths that are themselves fitted.
     _push!(

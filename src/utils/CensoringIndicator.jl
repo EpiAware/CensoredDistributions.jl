@@ -44,6 +44,7 @@ struct CensoringIndicator{D <: UnivariateDistribution} <:
     "The wrapped (censored, truncated, or interval-censored) distribution."
     dist::D
 end
+Distributions.partype(d::CensoringIndicator) = _partype(d.dist)
 
 @doc "
 

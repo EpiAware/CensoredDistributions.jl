@@ -70,6 +70,9 @@ struct _SecondaryConditional{D, B, I, P <: Real, Z} <:
     p::P
     logZ::Z
 end
+function Distributions.partype(d::_SecondaryConditional)
+    return promote_type(_partype(d.delay), _struct_partype(typeof(d)))
+end
 
 # Whether the truncation keeps any of the law's mass. A `NaN` mass passes, so
 # that the score is `NaN` too.

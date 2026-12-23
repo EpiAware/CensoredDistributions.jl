@@ -82,6 +82,11 @@ struct _BatchedPrimaryConditional{DS <: AbstractVector, PS <: AbstractVector} <:
         return new{typeof(dists), typeof(ps)}(dists, ps)
     end
 end
+function Distributions.partype(d::_BatchedPrimaryConditional)
+    return mapreduce(
+        _partype, promote_type, d.dists; init = float(eltype(d.ps))
+    )
+end
 
 @doc "
 
@@ -170,6 +175,9 @@ struct _SharedPrimaryConditional{D, PS <: AbstractVector} <:
     Distribution{Multivariate, Continuous}
     dist::D
     ps::PS
+end
+function Distributions.partype(d::_SharedPrimaryConditional)
+    return promote_type(_partype(d.dist), float(eltype(d.ps)))
 end
 
 @doc "
