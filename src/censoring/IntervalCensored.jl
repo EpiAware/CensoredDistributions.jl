@@ -424,7 +424,8 @@ Compute the log probability mass for the interval containing `x`.
 
 See also: [`pdf`](@ref), [`logcdf`](@ref)
 "
-function logpdf(d::IntervalCensored, x::Real)
+logpdf(d::IntervalCensored, x::Real) = _score(_logpdf_at, d, x)
+function _logpdf_at(d, x::Real)
     insupport(d, x) || return float(_partype(d))(-Inf)
     lower, upper = _get_interval_bounds(d, x)
     return _log_share_between(get_dist(d), lower, upper)
@@ -690,8 +691,9 @@ See also: [`pdf`](@ref), [`logpdf`](@ref)
 "
 function pdf(d::IntervalCensored, x::AbstractVector{<:Real})
     isconcretetype(eltype(x)) || isempty(x) || return pdf(d, _one_type(x))
-    return _each_share(_share_from_cdfs, 0, d, x)
+    return _score(_pdf_at_each, d, x)
 end
+_pdf_at_each(d, x) = _each_share(_share_from_cdfs, 0, d, x)
 
 @doc "
 
@@ -702,8 +704,9 @@ See also: [`pdf`](@ref), [`logpdf`](@ref)
 "
 function logpdf(d::IntervalCensored, x::AbstractVector{<:Real})
     isconcretetype(eltype(x)) || isempty(x) || return logpdf(d, _one_type(x))
-    return _each_share(_log_share_from_cdfs, -Inf, d, x)
+    return _score(_logpdf_at_each, d, x)
 end
+_logpdf_at_each(d, x) = _each_share(_log_share_from_cdfs, -Inf, d, x)
 
 # Where the inner CDF gives the mass up to the end of the interval containing
 # `x`, or `nothing` below the first boundary.
