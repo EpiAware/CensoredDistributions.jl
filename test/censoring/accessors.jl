@@ -30,7 +30,7 @@
 end
 
 @testitem "Every law reports the number type of what it holds" begin
-    using CensoredDistributions: CensoringIndicator, PrimaryEvent
+    using CensoredDistributions: CensoringIndicator, PrimaryEvent, _conditional
     using Distributions
 
     a, one = big"1.5", big"1.0"
@@ -56,6 +56,10 @@ end
         PrimaryConditional(plain, a), PrimaryConditional(primary, 0.5),
         PrimaryConditional(interval_censored(plain, 1), [a, a]),
         PrimaryConditional([plain, primary], [0.1, 0.2]),
+        # The law of one observation given its primary event.
+        _conditional(primary, 0.5), _conditional(plain, a),
+        _conditional(interval_censored(primary, 1), 0.5),
+        _conditional(interval_censored(plain, 1), a),
     )
     for law in laws
         @test Distributions.partype(law) == BigFloat
