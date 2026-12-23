@@ -10,6 +10,7 @@ Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
 Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
 EpiAwareADTools = "908e2895-a690-4874-a954-ca006cb9734d"
 EpiAwarePackageTools = "7aaea248-0d11-4a0d-a7dc-86da30abb951"
+FiniteDifferences = "26cc04aa-876d-5657-8c51-4c34ba976000"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 Integrals = "de52edbc-65ea-441a-8357-d3a637375a31"
 ModifiedDistributions = "664e6f8c-d74f-44d3-9f37-f82699103046"
@@ -31,3 +32,4 @@ ModifiedDistributions = {rev = "35df69a1e7ef15b469d0c6147140ef123dc87ae3", url =
 [compat]
 ConvolvedDistributions = "0.5"
 EpiAwarePackageTools = "0.6"
+FiniteDifferences = "0.12"
