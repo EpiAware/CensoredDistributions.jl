@@ -225,16 +225,12 @@ function _floor_to_interval(x::Real, interval::Real)
     return _interval_number(x, interval) * interval
 end
 
-# Find which interval contains x for arbitrary intervals
+# The interval holding `x`: zero before the first boundary, and the number of
+# boundaries at or after the last. ForwardDiff orders equal numbers by their
+# derivatives, which would move a value off a fitted boundary it is on, so
+# derivatives are left out.
 function _find_interval_index(x::Real, intervals::AbstractVector)
-    if x < intervals[1]
-        return 0  # Before first interval
-    elseif x >= intervals[end]
-        return length(intervals)  # After last interval
-    else
-        # Binary search for efficiency
-        return searchsortedlast(intervals, x)
-    end
+    return searchsortedlast(intervals, x; by = primal)
 end
 
 # The left boundary of the interval containing `x`, clamped to the first and
