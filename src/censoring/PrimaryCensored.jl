@@ -278,8 +278,8 @@ quantile(d::_MixturePrimaryCensored, p::Real) = cdf_bracket_quantile(d, p)
 Base.rand(rng::AbstractRNG, d::PrimaryCensored) = rand(rng, _convolved(d))
 
 # Distributions takes the mass above a lower bound as one minus the CDF there,
-# which rounds to zero for a bound far in the upper tail. Above the median take
-# it from the survival function instead.
+# which rounds to zero for a bound far in the upper tail. The survival function
+# and `logmass` do not.
 truncated(d::PrimaryCensored, l::Real, u::Nothing) = _truncate_above(d, l, u)
 function truncated(d::PrimaryCensored, l::T, u::T) where {T <: Real}
     return _truncate_above(d, l, u)

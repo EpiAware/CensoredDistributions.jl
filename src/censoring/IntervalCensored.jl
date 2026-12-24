@@ -351,9 +351,6 @@ _meets_support(dist, lower, upper) =
 
 Compute the probability mass for the interval containing `x`.
 
-A mass far in a tail is right to about 1e-12 rather than to a number of digits.
-[`logpdf`](@ref) keeps its digits there, so use it for a likelihood.
-
 See also: [`logpdf`](@ref), [`cdf`](@ref)
 "
 function pdf(d::IntervalCensored, x::Real)
@@ -619,6 +616,9 @@ each and differences the cached values, as primarycensored's
 `dprimarycensored` does on a grid. For a uniform primary event the delay CDF
 is also shared between adjacent windows, following Jessica Cox's WrenOpt
 in JuliaBayes/Wren.jl.
+
+A mass far in a tail is right to about 1e-12 rather than to a number of digits.
+[`logpdf`](@ref) keeps its digits there, so use it for a likelihood.
 
 See also: [`pdf`](@ref), [`logpdf`](@ref)
 "
