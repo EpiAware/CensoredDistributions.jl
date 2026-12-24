@@ -1,6 +1,7 @@
 # A ReverseDiff tape holds a score of a law as one node rather than one for each
 # operation. It is cheaper, and a compiled tape chooses how to take a mass again
-# at each replay. Numbers on a tape are not plain bits.
+# at each replay. Numbers on a tape are not plain bits. Nor is a `BigFloat`,
+# which takes the same route to the same score.
 function _score(f::F, d, x) where {F}
     return _on_tape(d, x) ? forward_differentiated(f, d, x) : f(d, x)
 end
