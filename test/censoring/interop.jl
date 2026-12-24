@@ -329,3 +329,19 @@ end
         end
     end
 end
+
+@testitem "daily scores under a changing hazard have a known type" begin
+    # In a fresh process, because an earlier call can hide a type that is lost.
+    script = """
+    using CensoredDistributions, Distributions, ModifiedDistributions
+    using ModifiedDistributions: LogLink
+    hazards = fill(0.01, 55)
+    effect = piecewise_effect(; breaks = 1.0:54.0, multipliers = hazards)
+    law = modify(Exponential(1.0), effect; link = LogLink)
+    d = interval_censored(law, 1)
+    print(Base.infer_return_type(logpdf, (typeof(d), Int)), " ")
+    print(Base.infer_return_type(logpdf, (typeof(d), UnitRange{Int})))
+    """
+    julia = `$(Base.julia_cmd()) --project=$(Base.active_project())`
+    @test readchomp(`$julia -e $script`) == "Float64 Vector{Float64}"
+end
