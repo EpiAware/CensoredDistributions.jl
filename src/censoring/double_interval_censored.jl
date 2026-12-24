@@ -107,7 +107,7 @@ function double_interval_censored(
         lower::Union{Real, AbstractVector{<:Real}, Nothing} = nothing,
         upper::Union{Real, AbstractVector{<:Real}, Nothing} = nothing,
         interval::Union{Real, Nothing} = nothing,
-        method = nothing
+        method = AnalyticalSolver()
     )
     # Start with primary censoring (always applied)
     pc = primary_censored(dist, primary_event; method = method)

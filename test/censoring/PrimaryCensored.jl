@@ -2,7 +2,7 @@
     CensoringSetup,
 ] begin
     using CensoredDistributions: PrimaryCensored, solver_method
-    using ConvolvedDistributions: AnalyticalSolver, GaussLegendre, NumericSolver
+    using ConvolvedDistributions: AnalyticalSolver, NumericSolver
     using Integrals
 
     primary = Uniform(1.0, 2.0)
@@ -11,8 +11,7 @@
     @test default.dist === DELAY
     @test default.primary_event === primary
     @test params(default) == (1.5, 0.75, 1.0, 2.0)
-    @test solver_method(default) isa AnalyticalSolver
-    @test solver_method(default).solver isa GaussLegendre
+    @test solver_method(default) === AnalyticalSolver()
 
     # An algorithm from Integrals.jl works as the payload too.
     window = truncated(Normal(0.5, 0.3), 0.0, 1.0)
@@ -32,38 +31,6 @@
     @test_throws ArgumentError primary_censored(
         DELAY, primary; method = :numeric
     )
-end
-
-@testitem "Default payload is replaced, an explicit payload is kept" begin
-    using ConvolvedDistributions: AnalyticalSolver, NumericSolver,
-        GaussLegendre, is_default_payload
-    using Distributions
-
-    dist = Gamma(2.0, 3.0)
-    primary = Uniform(0.0, 1.0)
-    for S in (AnalyticalSolver, NumericSolver)
-        # The argument-free solver carries ConvolvedDistributions' default
-        # payload, which becomes this package's 8-node rule.
-        d_default = primary_censored(dist, primary; method = S())
-        m_default = CensoredDistributions.solver_method(d_default)
-        @test m_default isa S
-        @test m_default.solver isa GaussLegendre{8}
-
-        # An explicit 64-node rule has the default's type but is kept.
-        explicit = GaussLegendre(; n = 64)
-        @test !is_default_payload(explicit)
-        d_explicit = primary_censored(dist, primary; method = S(explicit))
-        m_explicit = CensoredDistributions.solver_method(d_explicit)
-        @test m_explicit isa S
-        @test m_explicit.solver isa GaussLegendre{64}
-
-        # Any other explicit node count is kept too.
-        d_32 = primary_censored(
-            dist, primary; method = S(GaussLegendre(; n = 32))
-        )
-        @test CensoredDistributions.solver_method(d_32).solver isa
-            GaussLegendre{32}
-    end
 end
 
 @testitem "A mixture delay is the mixture of its censored components" begin
@@ -343,7 +310,6 @@ end
         (Cauchy(0.0, 1.0), truncated(Normal(0, 2), -5, 5), (-4.0, 0.0, 6.0)),
     ]
     for (delay, pe, xs) in cases
-        atol = delay isa Cauchy ? 1.0e-6 : 1.0e-7
         for method in (AnalyticalSolver(), NumericSolver())
             d = primary_censored(delay, pe; method = method)
             for x in xs
@@ -356,20 +322,11 @@ end
                         rtol = 1.0e-12,
                     )
                 )
-                @test cdf(d, x) ≈ average(cdf) atol = atol
-                @test ccdf(d, x) ≈ average(ccdf) atol = atol
+                @test cdf(d, x) ≈ average(cdf) atol = 1.0e-7
+                @test ccdf(d, x) ≈ average(ccdf) atol = 1.0e-7
                 @test pdf(d, x) ≈ average(pdf) atol = 1.0e-6
                 @test cdf(d, quantile(d, cdf(d, x))) ≈ cdf(d, x)
             end
         end
     end
-    # The default payload is this package's eight-node rule; a 64-node rule
-    # passed through `solver` is kept.
-    d = primary_censored(Gamma(2.0, 1.0), Uniform(0.0, 1.0))
-    @test CensoredDistributions.solver_method(d).solver.n == 8
-    @test CensoredDistributions.solver_method(
-        primary_censored(
-            Gamma(2.0, 1.0), Uniform(0.0, 1.0); method = NumericSolver()
-        )
-    ).solver.n == 8
 end

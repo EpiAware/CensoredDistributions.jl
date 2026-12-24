@@ -22,22 +22,18 @@ there):
 - `NumericSolver(payload)`: always uses quadrature, which may be useful for
   certain AD backends or when debugging.
 
-The default payload is `GaussLegendre(; n = 8)`, eight nodes per panel of
-ConvolvedDistributions' quantile-panelled quadrature, which keeps the error
-below 1e-7 on heavy-tailed delays at half the cost of a 64-node rule. Pass
-another `GaussLegendre(; n)`, or e.g. `QuadGKJL()` with Integrals.jl loaded,
-for more nodes or adaptive accuracy, as in
-`method = NumericSolver(GaussLegendre(; n = 16))`. `AnalyticalSolver()` and
-`NumericSolver()` with no payload use the 8-node default. A
-`MixtureModel` delay is evaluated one component at a time.
+Quadrature uses ConvolvedDistributions' default rule, which is right to better
+than 1e-6. Pass another as the payload for more nodes or adaptive accuracy,
+such as `method = NumericSolver(GaussLegendre(; n = 128))`, or `QuadGKJL()`
+with Integrals.jl loaded. A `MixtureModel` delay is evaluated one component at
+a time.
 
 # Arguments
 - `dist`: The delay distribution from primary event to observation
 - `primary_event`: The distribution of primary event times within the window
 
 # Keyword Arguments
-- `method`: The solver method and its quadrature payload (see above). Defaults
-  to `AnalyticalSolver(GaussLegendre(; n = 8))`.
+- `method`: The solver method and its quadrature payload (see above).
 
 This is useful for modelling:
 - Infection-to-symptom onset times when infection time is uncertain
@@ -75,40 +71,14 @@ julia> round(cdf(d_numeric, 5.0); digits = 4)
 # See also
 - [`PrimaryCensored`](@ref): The returned type
 """
-function primary_censored(dist, primary_event; method = nothing)
-    return PrimaryCensored(dist, primary_event, _resolve_method(method))
-end
-
-# The default quadrature payload for primary censoring: an 8-node
-# Gauss-Legendre rule per panel of ConvolvedDistributions' quantile-panelled
-# quadrature. It halves the cost of ConvolvedDistributions' 64-node default
-# and keeps the error below 1e-7 on heavy-tailed delays.
-const _PRIMARY_CENSORED_SOLVER = GaussLegendre(; n = 8)
-
-# ConvolvedDistributions' default payload, which `AnalyticalSolver()` and
-# `NumericSolver()` carry, is swapped for this package's default. An explicit
-# payload is kept, including a `GaussLegendre(; n = 64)`: the default marker is
-# part of the payload type, so dispatch and `is_default_payload` tell them
-# apart at compile time and the solver type is inferred.
-const _ConvolvedDefaultPayload = typeof(AnalyticalSolver().solver)
-
-_resolve_method(::Nothing) = AnalyticalSolver(_PRIMARY_CENSORED_SOLVER)
-_resolve_method(method::AbstractSolverMethod) = method
-function _resolve_method(method::AnalyticalSolver{<:_ConvolvedDefaultPayload})
-    is_default_payload(method.solver) || return method
-    return AnalyticalSolver(_PRIMARY_CENSORED_SOLVER)
-end
-function _resolve_method(method::NumericSolver{<:_ConvolvedDefaultPayload})
-    is_default_payload(method.solver) || return method
-    return NumericSolver(_PRIMARY_CENSORED_SOLVER)
-end
-function _resolve_method(method)
-    throw(
+function primary_censored(dist, primary_event; method = AnalyticalSolver())
+    method isa AbstractSolverMethod || throw(
         ArgumentError(
             "`method` must be a ConvolvedDistributions solver method (e.g. " *
                 "AnalyticalSolver or NumericSolver), got " * repr(method)
         )
     )
+    return PrimaryCensored(dist, primary_event, method)
 end
 
 @doc raw"""

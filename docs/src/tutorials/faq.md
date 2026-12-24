@@ -86,21 +86,19 @@ The CI badges on the repo README track which backend/scenario pairs currently pa
 
 ### Q: How accurate are the closed forms and the numerical fallback?
 
-**A:** The default solver uses a closed form where one exists and Gauss–Legendre quadrature (eight nodes per panel) otherwise.
+**A:** The default solver uses a closed form where one exists and ConvolvedDistributions' Gauss–Legendre quadrature otherwise.
 `method = NumericSolver()` forces quadrature everywhere.
 Against an adaptive quadrature reference (QuadGK, `rtol = 1e-13`), the largest CDF error over delays 0.05 to 30 was:
 
 | Delay and primary event | Default | `NumericSolver()` |
 |:--|:--|:--|
 | `Gamma(2, 1.5)`, `Uniform(0, 1)` | 4e-15 | 3e-16 |
-| `LogNormal(1.5, 0.75)`, `Uniform(0, 1)` | 5e-15 | 2e-14 |
-| `Weibull(1.5, 3)`, `Uniform(0, 1)` | 7e-15 | 3e-8 |
-| `Gamma(2, 1.5)`, `ExponentiallyTilted(0, 1, 1.5)` | 3e-16 | 3e-16 |
-| `LogNormal(1.5, 0.75)`, `ExponentiallyTilted(0, 1, 1.5)` | 3e-12 | 2e-14 |
-| `Weibull(0.8, 3)`, `ExponentiallyTilted(0, 1, 1.5)` | 1e-14 | 2e-5 |
+| `LogNormal(1.5, 0.75)`, `Uniform(0, 1)` | 6e-15 | 3e-16 |
+| `Weibull(1.5, 3)`, `Uniform(0, 1)` | 6e-15 | 2e-16 |
+| `Gamma(2, 1.5)`, `ExponentiallyTilted(0, 1, 1.5)` | 6e-16 | 6e-16 |
+| `LogNormal(1.5, 0.75)`, `ExponentiallyTilted(0, 1, 1.5)` | 3e-12 | 6e-16 |
+| `Weibull(0.8, 3)`, `ExponentiallyTilted(0, 1, 1.5)` | 2e-14 | 2e-14 |
 
-Quadrature loses accuracy when the delay density is not smooth at zero, as for a Weibull with shape below 1.
-Prefer the default solver there, or pass a solver with more nodes, such as `NumericSolver(GaussLegendre(; n = 32))`, which brings both Weibull cases below 3e-8.
 The tilted closed forms are used where the CDF is at most 0.5, and the general convolution path above that, because the closed forms lose precision in the upper tail.
 Interval-censored masses in the upper tail are differenced on the survival side, so they keep their relative accuracy.
 The test suite checks far-tail log masses of a double interval censored Gamma against a `BigFloat` reference to a relative tolerance of `1e-10`.
