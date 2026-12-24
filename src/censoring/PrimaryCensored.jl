@@ -223,7 +223,7 @@ end
 const _MixturePrimaryCensored = PrimaryCensored{<:UnivariateMixture}
 
 function _component(d::_MixturePrimaryCensored, k)
-    return PrimaryCensored(component(d.dist, k), d.primary_event, d.method)
+    return Convolved((d.primary_event, component(d.dist, k)), d.method)
 end
 
 for f in (:cdf, :ccdf, :pdf)
