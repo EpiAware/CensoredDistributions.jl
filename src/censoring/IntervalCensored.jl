@@ -510,15 +510,16 @@ function _cdf_at(cdfs, i)
 end
 _cdf_type(cdfs) = promote_type(typeof(cdfs.top), eltype(cdfs.values))
 
-# The first and last of `order`, which sorts `values`, whose value is strictly
-# inside `(lo, hi)`. Enzyme rejects `searchsorted` here, which compares floats by their
-# bits.
+# The first and last places in `order`, which sorts `values`, that hold a value
+# strictly inside `(lo, hi)`. Enzyme rejects `searchsorted` here, which compares
+# floats by their bits.
 function _positions_inside(values, order, lo, hi)
+    value(i) = primal(values[order[i]])
     first_in, last_in = 1, length(order)
-    while first_in <= last_in && primal(values[order[first_in]]) <= primal(lo)
+    while first_in <= last_in && value(first_in) <= primal(lo)
         first_in += 1
     end
-    while last_in >= first_in && primal(values[order[last_in]]) >= primal(hi)
+    while last_in >= first_in && value(last_in) >= primal(hi)
         last_in -= 1
     end
     return first_in, last_in

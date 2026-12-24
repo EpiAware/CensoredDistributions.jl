@@ -410,4 +410,15 @@ function ConvolvedDistributions.occurrence_probability(d::PrimaryCensored)
     return ConvolvedDistributions.occurrence_probability(_convolved(d))
 end
 
+# The density has a corner where an end or a break of the delay meets one of the
+# primary event, such as the end of a uniform window. A quadrature over the law
+# ends a panel at each.
+function ConvolvedDistributions.density_breaks(d::PrimaryCensored)
+    places(c) = (
+        minimum(c), maximum(c), ConvolvedDistributions.density_breaks(c)...,
+    )
+    sums = [x + p for x in places(d.dist), p in places(d.primary_event)]
+    return filter(isfinite ∘ primal, vec(sums))
+end
+
 sampler(d::PrimaryCensored) = d
