@@ -386,7 +386,7 @@ end
 # The same shares, from the CDF of `_mass_law(dist)` at both ends.
 function _share_from_cdfs(dist, lower, upper, below, above)
     kept = _kept_mass(dist)
-    kept < _SMALL_MASS && return _share_between(dist, lower, upper)
+    _keeps_little(dist) && return _share_between(dist, lower, upper)
     share = (above - below) / kept
     return clamp(share, zero(share), one(share))
 end
@@ -402,6 +402,9 @@ _mass_law(dist) = dist
 _mass_law(dist::Truncated) = dist.untruncated
 _kept_mass(dist) = one(_partype(dist))
 _kept_mass(dist::Truncated) = dist.tp
+# Known from the type for other laws, as a traced number cannot be compared.
+_keeps_little(dist) = false
+_keeps_little(dist::Truncated) = dist.tp < _SMALL_MASS
 
 # The CDF of that law at the lower and upper edges of the support, outside
 # which there is no mass.
