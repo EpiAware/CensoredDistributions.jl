@@ -90,8 +90,8 @@ The bounds given to `double_interval_censored` need no such care.
 
 ### Q: How accurate are the closed forms and the numerical fallback?
 
-**A:** The default solver uses a closed form where one exists and ConvolvedDistributions' Gauss–Legendre quadrature otherwise.
-`method = NumericSolver()` forces quadrature everywhere.
+**A:** The default solver uses a closed form where one exists and Gauss–Legendre quadrature (eight nodes per panel) otherwise.
+`method = NumericSolver()` forces quadrature everywhere, with ConvolvedDistributions' own default rule.
 Against an adaptive quadrature reference (QuadGK, `rtol = 1e-13`), the largest CDF error over delays 0.05 to 30 was:
 
 | Delay and primary event | Default | `NumericSolver()` |

@@ -2,7 +2,7 @@
     CensoringSetup,
 ] begin
     using CensoredDistributions: PrimaryCensored, solver_method
-    using ConvolvedDistributions: AnalyticalSolver, NumericSolver
+    using ConvolvedDistributions: AnalyticalSolver, GaussLegendre, NumericSolver
     using Integrals
 
     primary = Uniform(1.0, 2.0)
@@ -11,7 +11,14 @@
     @test default.dist === DELAY
     @test default.primary_event === primary
     @test params(default) == (1.5, 0.75, 1.0, 2.0)
-    @test solver_method(default) === AnalyticalSolver()
+    # Both ways to build the law have the same default, and an explicit solver
+    # is kept as given.
+    @test solver_method(default) === AnalyticalSolver(GaussLegendre(; n = 8))
+    @test solver_method(PrimaryCensored(DELAY, primary)) ===
+        solver_method(default)
+    for method in (AnalyticalSolver(), NumericSolver(GaussLegendre(; n = 32)))
+        @test solver_method(primary_censored(DELAY, primary; method)) === method
+    end
 
     # An algorithm from Integrals.jl works as the payload too.
     window = truncated(Normal(0.5, 0.3), 0.0, 1.0)
