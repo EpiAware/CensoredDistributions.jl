@@ -226,6 +226,8 @@ end
     primaries = PrimaryEvent(ds)
     @test length(primaries) == 2
     @test logpdf(primaries, [0.4, 1.7]) ≈ -log(3)
+    # A uniform prior is flat over the windows.
+    @test logpdf(primaries, [0.1, 2.9]) == logpdf(primaries, [0.4, 1.7])
     @test logpdf(primaries, [1.7, 0.4]) == -Inf
     draw = rand(Xoshiro(1), primaries)
     @test 0 <= draw[1] <= 1 && 0 <= draw[2] <= 3
