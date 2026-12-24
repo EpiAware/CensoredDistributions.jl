@@ -20,7 +20,8 @@ for (f, from_cdf) in (
         (:convolved_logccdf, :(c -> log1p(-c))),
     )
     @eval function ConvolvedDistributions.$f(
-            d::Convolved, parts::_TiltedPairOrUniform, x::Real, m::AnalyticalSolver
+            d::Convolved, parts::_TiltedPairOrUniform, x::Real,
+            m::AnalyticalSolver
         )
         c = _on_tilted_window(tilted_window_cdf, parts, x, m)
         c <= 0.5 && return $from_cdf(c)

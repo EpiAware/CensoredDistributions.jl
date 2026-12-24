@@ -297,8 +297,12 @@ end
 
 # A truncation that keeps none of the law's mass makes every value impossible.
 # Dividing by that mass would give an infinite or `NaN` density. A mass that is
-# itself `NaN` is passed on.
+# itself `NaN` is passed on. Each method is one node on a ReverseDiff tape, which
+# would otherwise keep the choices made here.
 function logpdf(d::Truncated{<:PrimaryCensored}, x::Real)
+    return _score(_kept_logpdf, d, x)
+end
+function _kept_logpdf(d, x)
     lp = logpdf(d.untruncated, x) - d.logtp
     possible = !_massless(d) && _accept_truncated_draw(x, d.lower, d.upper)
     return possible ? lp : oftype(lp, -Inf)
@@ -307,19 +311,26 @@ pdf(d::Truncated{<:PrimaryCensored}, x::Real) = exp(logpdf(d, x))
 
 # Shares of the kept mass. Distributions differences the CDF, which has rounded
 # to one far in the tail.
-function cdf(d::Truncated{<:PrimaryCensored}, x::Real)
+cdf(d::Truncated{<:PrimaryCensored}, x::Real) = _score(_kept_cdf, d, x)
+function _kept_cdf(d, x)
     side = _side_of_bounds(d, x)
     side < 0 && return zero(d.tp)
     side > 0 && return one(d.tp)
     return _share_between(d, oftype(float(x), -Inf), x)
 end
 function logcdf(d::Truncated{<:PrimaryCensored}, x::Real)
+    return _score(_kept_logcdf, d, x)
+end
+function _kept_logcdf(d, x)
     side = _side_of_bounds(d, x)
     side < 0 && return oftype(d.logtp, -Inf)
     side > 0 && return zero(d.logtp)
     return _log_mass_below(d, x)
 end
 function logccdf(d::Truncated{<:PrimaryCensored}, x::Real)
+    return _score(_kept_logccdf, d, x)
+end
+function _kept_logccdf(d, x)
     side = _side_of_bounds(d, x)
     side < 0 && return zero(d.logtp)
     side > 0 && return oftype(d.logtp, -Inf)

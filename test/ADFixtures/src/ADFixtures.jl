@@ -151,6 +151,28 @@ _day_score(::Type{D}) where {D} = (θ, obs) -> sum(
 )
 
 @doc """
+    replay_points()
+
+Points at which to record and replay a compiled ReverseDiff tape, for the
+scenarios whose own point does not test the replay.
+"""
+replay_points() = Dict(
+    # Impossible at the scenario's own point, and possible at these.
+    "DoubleIntervalCensored Normal+Uniform zero mass" =>
+        [[500.0, 200.0], [300.0, 250.0]],
+    "DoubleIntervalCensored Normal zero truncated mass" =>
+        [[500.0, 200.0], [300.0, 250.0]],
+    # One component has no weight where the tape is recorded.
+    "PrimaryCensored mixture+Uniform" =>
+        [[2.0, 1.5, 1.2, 0.0], [2.0, 1.5, 1.2, 0.3]],
+    "DoubleIntervalCensored mixture+Uniform batched" =>
+        [[2.0, 1.5, 1.2, 0.0], [2.0, 1.5, 1.2, 0.3]],
+    # A series near zero tilt and a closed form away from it.
+    "ExponentiallyTilted logpdf and logcdf at zero tilt" => [[0.0], [2.5]],
+    "ExponentiallyTilted logpdf wrt r" => [[0.05], [1.7]],
+)
+
+@doc """
     _sum_records(f, θ, xs, ns)
 
 Sum `f(θ, xs[i], ns[i])` over records with a plain loop.

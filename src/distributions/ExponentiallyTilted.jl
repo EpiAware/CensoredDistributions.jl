@@ -155,9 +155,12 @@ function _unit_var(z::Real)
     return 1 / b^2 - exp(-b) / expm1(-b)^2
 end
 
+# On a ReverseDiff tape each of these is one node, as the tape would otherwise
+# keep the choice of series or closed form.
 pdf(d::ExponentiallyTilted, x::Real) = exp(logpdf(d, x))
 
-function logpdf(d::ExponentiallyTilted, x::Real)
+logpdf(d::ExponentiallyTilted, x::Real) = _score(_tilted_logpdf, d, x)
+function _tilted_logpdf(d, x)
     w = d.max - d.min
     lp = d.r * (x - d.min) - log(w) - _log_exprel(d.r * w)
     return insupport(d, x) ? lp : oftype(lp, -Inf)
@@ -165,7 +168,8 @@ end
 
 cdf(d::ExponentiallyTilted, x::Real) = exp(logcdf(d, x))
 
-function logcdf(d::ExponentiallyTilted, x::Real)
+logcdf(d::ExponentiallyTilted, x::Real) = _score(_tilted_logcdf, d, x)
+function _tilted_logcdf(d, x)
     w = d.max - d.min
     T = float(promote_type(typeof(x), typeof(w)))
     x <= d.min && return T(-Inf)
@@ -174,7 +178,8 @@ function logcdf(d::ExponentiallyTilted, x::Real)
     return min(log(y / w) + _log_exprel(d.r * y) - _log_exprel(d.r * w), 0)
 end
 
-function quantile(d::ExponentiallyTilted, p::Real)
+quantile(d::ExponentiallyTilted, p::Real) = _score(_tilted_quantile, d, p)
+function _tilted_quantile(d, p)
     0 <= p <= 1 || throw(ArgumentError("p must be in [0, 1]"))
     p == 1 && return d.max
     w = d.max - d.min
@@ -192,12 +197,14 @@ function Base.rand(rng::AbstractRNG, d::ExponentiallyTilted{T}) where {T}
     return quantile(d, T <: AbstractFloat ? rand(rng, T) : rand(rng))
 end
 
-function mean(d::ExponentiallyTilted)
+mean(d::ExponentiallyTilted) = _score(_tilted_mean, d)
+function _tilted_mean(d)
     w = d.max - d.min
     return (d.min + d.max) / 2 + w * _unit_mean_shift(d.r * w)
 end
 
-function var(d::ExponentiallyTilted)
+var(d::ExponentiallyTilted) = _score(_tilted_var, d)
+function _tilted_var(d)
     w = d.max - d.min
     return w^2 * _unit_var(d.r * w)
 end
