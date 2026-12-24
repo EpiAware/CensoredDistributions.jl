@@ -13,7 +13,8 @@ __precompile__(false)
 
 using CensoredDistributions
 using ConvolvedDistributions: ConvolvedDistributions, logmass
-using ModifiedDistributions: weight, thin, affine, modify, gate
+using ModifiedDistributions: weight, thin, affine, modify, gate,
+    piecewise_effect, LogLink
 using Distributions: Distributions, MixtureModel, Gamma, LogNormal, Weibull,
     Uniform, Normal, Pareto, Poisson, NegativeBinomial, Binomial, Exponential,
     censored, truncated, pdf, logpdf, ccdf, logccdf, cdf, logcdf
@@ -1325,21 +1326,22 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             vcat(0.8, 0.6, [0.3, 1.1, 0.7]), (Constant([2.0, 4.0, 6.0]),)
         )
 
-        # `PrimaryEvent(dists)` prior over the per-record primaries; gradient
-        # wrt the primary vector `θ` (the delay params do not enter the flat
-        # priors).
+        # The delay parameters do not enter the prior on the primary events, and
+        # a uniform prior is flat, so these events are tilted.
         _push!(
             "PrimaryEvent product prior over primaries",
             (θ) -> logpdf(
                 CensoredDistributions.PrimaryEvent(
                     [
                         double_interval_censored(
-                            LogNormal(1.5, 0.75), Uniform(0.0, 1.0);
+                            LogNormal(1.5, 0.75),
+                            ExponentiallyTilted(0.0, 1.0, 0.8);
                             upper = 8.0,
                             interval = 1.0
                         ),
                         double_interval_censored(
-                            LogNormal(1.5, 0.75), Uniform(0.0, 3.0);
+                            LogNormal(1.5, 0.75),
+                            ExponentiallyTilted(0.0, 3.0, -0.3);
                             upper = 12.0,
                             interval = 3.0
                         ),
@@ -1626,6 +1628,23 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             obs
         ),
         [2.0, 1.0], (Constant([0.0, 1.0, 3.0]),)
+    )
+    # Infections counted by day under a hazard that changes daily, as in a
+    # trial during an outbreak.
+    _push!(
+        "Modified daily hazard IntervalCensored Exponential",
+        (θ, counts) -> begin
+            law = modify(
+                Exponential(1.0),
+                piecewise_effect(;
+                    breaks = 1.0:(length(θ) - 1), multipliers = θ
+                ); link = LogLink
+            )
+            days = 0:(length(θ) - 1)
+            return sum(counts .* logpdf(interval_censored(law, 1), days))
+        end,
+        0.01 .+ 0.009 .* sin.((1:55) ./ 8),
+        (Constant([1.0 + (3 * j) % 7 for j in 1:55]),)
     )
     # Chain marginal as ComposedDistributions' `observed_distribution`
     # builds it for a `Sequential` chain.
