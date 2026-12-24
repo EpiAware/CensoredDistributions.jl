@@ -6,6 +6,7 @@ function _score(f::F, d, x...) where {F}
     return _on_tape(d, x...) ? forward_differentiated(f, d, x...) : f(d, x...)
 end
 _on_tape(d) = !isbitstype(_partype(d))
+_on_tape(d, x, y) = _on_tape(d, x) || _on_tape(d, y)
 function _on_tape(d, x)
     return !(isbitstype(_partype(d)) && isbitstype(eltype(x)))
 end

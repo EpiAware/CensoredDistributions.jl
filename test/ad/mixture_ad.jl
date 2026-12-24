@@ -18,14 +18,23 @@
     batched(θ, obs) = sum(
         logpdf(daily(MixtureModel([parts(θ)...], weights(θ))), obs)
     )
-    by_part(θ, obs) = sum(obs) do x
-        log(sum(weights(θ) .* pdf.(daily.(collect(parts(θ))), x)))
+    continuous(θ, obs) = sum(obs) do x
+        delay = MixtureModel([parts(θ)...], weights(θ))
+        logpdf(primary_censored(delay, window), x)
     end
-    reference = ForwardDiff.gradient(θ -> by_part(θ, obs), θ)
+    by_part(law) = (θ, obs) -> sum(obs) do x
+        log(sum(weights(θ) .* pdf.(law.(collect(parts(θ))), x)))
+    end
+    by_day = by_part(daily)
+    by_time = by_part(delay -> primary_censored(delay, window))
 
     @testset "$name $f" for (name, backend) in ADFixtures.working_backends(),
-            f in (each, batched)
-        @test f(θ, obs) ≈ by_part(θ, obs)
+            (f, exact, obs) in (
+                (each, by_day, obs), (batched, by_day, obs),
+                (continuous, by_time, obs .+ 0.5),
+            )
+        reference = ForwardDiff.gradient(θ -> exact(θ, obs), θ)
+        @test f(θ, obs) ≈ exact(θ, obs)
         g = DifferentiationInterface.gradient(f, backend, θ, Constant(obs))
         @test g ≈ reference rtol = 1.0e-5
     end

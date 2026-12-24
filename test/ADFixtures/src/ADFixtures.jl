@@ -167,6 +167,10 @@ replay_points() = Dict(
         [[2.0, 1.5, 1.2, 0.0], [2.0, 1.5, 1.2, 0.3]],
     "DoubleIntervalCensored mixture+Uniform batched" =>
         [[2.0, 1.5, 1.2, 0.0], [2.0, 1.5, 1.2, 0.3]],
+    # The mass kept by the primary event's bounds is far in a tail at the
+    # second point.
+    "PrimaryCensored LogNormal+truncNormal numerical" =>
+        [[1.0, 0.75, 0.5], [10.0, 7.5, 5.0]],
     # A series near zero tilt and a closed form away from it.
     "ExponentiallyTilted logpdf and logcdf at zero tilt" => [[0.0], [2.5]],
     "ExponentiallyTilted logpdf wrt r" => [[0.05], [1.7]],
@@ -1020,7 +1024,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             x -> logpdf(
                 primary_censored(
                     LogNormal(θ[1], θ[2]),
-                    truncated(Normal(θ[3], 0.3), 0.0, 1.0)
+                    truncated_ad_safe(Normal(θ[3], 0.3), 0.0, 1.0)
                 ), x
             ),
             obs

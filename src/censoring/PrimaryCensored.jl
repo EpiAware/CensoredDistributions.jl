@@ -250,8 +250,13 @@ function logmass(d::_MixturePrimaryCensored, from::Real, to::Real)
     return _log_over_components(logmass, d, from, to)
 end
 function _log_over_components(f::F, d, x::Vararg{Real, N}) where {F, N}
-    # A tape would keep the choice of components below.
-    any(x -> _on_tape(d, x), x) && return forward_differentiated(f, d, x...)
+    _on_tape(d, x...) &&
+        return forward_differentiated(_add_components, d, f, x...)
+    return _add_components(d, f, x...)
+end
+# In a function of its own, as Enzyme cannot compile a call that comes back to
+# itself through a node. A tape would keep the choice of components made here.
+function _add_components(d, f::F, x::Vararg{Real, N}) where {F, N}
     p = probs(d.dist)
     total = float(_partype(d))(-Inf)
     for k in eachindex(p)
