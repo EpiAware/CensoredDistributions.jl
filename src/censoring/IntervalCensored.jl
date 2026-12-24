@@ -456,13 +456,6 @@ end
 # Values of mixed number types converted to the one they promote to.
 _one_type(x) = convert(Vector{mapreduce(typeof, promote_type, x)}, x)
 
-# The CDF of `_mass_law(get_dist(d))` at each of `ends`, evaluated once for each
-# distinct end.
-function _cdf_at_each(d::IntervalCensored, ends::AbstractVector)
-    positions, places = _sorted_unique_positions(ends)
-    return _compute_boundary_cdfs(d, ends[positions])[places]
-end
-
 # The positions that put `values` in order with no repeats, and the place each
 # value then has. The values may depend on fitted parameters but their order
 # does not vary with them, so this is marked as constant for Mooncake and
@@ -482,68 +475,51 @@ function _sorted_unique_positions(values)
 end
 
 @doc """
-    _compute_boundary_cdfs(d::IntervalCensored, boundaries)
+    _cdf_at_ends(d::IntervalCensored, ends)
 
-Evaluate the boundary CDF once per unique boundary, returning a vector
-parallel to the sorted unique `boundaries`. Masses are then differences of
-these values, as primarycensored's `dprimarycensored` evaluates the CDF once
-on a grid and differences it
+The CDF of `_mass_law(get_dist(d))` at each of `ends`, to be read with
+`_cdf_at(cdfs, i)`.
+
+The CDF is evaluated once for each distinct end inside the support, as
+primarycensored's `dprimarycensored` evaluates it once on a grid
 (https://primarycensored.epinowcast.org/reference/dprimarycensored.html).
-The interior boundaries are evaluated in one call to `_batched_cdf`, which
-for a uniform primary event shares the delay CDF between adjacent windows,
-following Jessica Cox's WrenOpt in
+They go in one call to `_batched_cdf`, which for a uniform primary event shares
+the delay CDF between adjacent windows, following Jessica Cox's WrenOpt in
 JuliaBayes/Wren.jl.
 
-For a truncated law these are values of the untruncated CDF, which
-`_mass_law` names.
-
-`cdf_ad_safe` keeps the `Gamma` path differentiable. CDF values keep their
-natural type so the AD tangent is not stripped. Boundaries at or past an edge
-of the support get the edge's value instead of an evaluation, mirroring the
-scalar [`pdf`](@ref); evaluating `cdf_ad_safe` at a degenerate boundary (e.g.
-`LogNormal` at `0`) would poison the reverse sweep with a `-Inf`/`NaN`
-adjoint.
+An end at or past an edge of the support has the value of the edge. It is not
+evaluated, as its gradient can be `NaN`. The values are read where they are
+rather than copied out for each end, as Enzyme differentiates every copy.
 """
-function _compute_boundary_cdfs(d::IntervalCensored, boundaries::AbstractVector)
+function _cdf_at_ends(d::IntervalCensored, ends::AbstractVector)
     dist = get_dist(d)
-    lo, hi = minimum(dist), maximum(dist)
-    bottom, top = _bottom_cdf(dist), _top_cdf(dist)
-    # The boundaries inside the support, evaluated together so a closed form
-    # can share work between adjacent windows (see `_batched_cdf`). Indexing by
-    # a range is several times cheaper for Enzyme than collecting them one by
-    # one.
-    first_in, last_in = _positions_inside(boundaries, lo, hi)
-    # Plain loops here and below rather than `map` with a closure: a closure
-    # holds constant data next to the active law, which strict Enzyme rejects.
-    if first_in > last_in
-        out = Vector{typeof(top)}(undef, length(boundaries))
-        for i in eachindex(boundaries)
-            out[i] = i < first_in ? bottom : top
-        end
-        return out
-    end
-    vals = _batched_cdf(_mass_law(dist), boundaries[first_in:last_in])
-    # The vector holds both the edge values and the CDF values, so it is typed
-    # by both.
-    out = Vector{promote_type(typeof(top), eltype(vals))}(
-        undef, length(boundaries)
+    positions, places = _sorted_unique_positions(ends)
+    first_in, last_in = _positions_inside(
+        ends, positions, minimum(dist), maximum(dist)
     )
-    for i in eachindex(boundaries)
-        out[i] = i < first_in ? bottom :
-            i > last_in ? top : vals[i - first_in + 1]
-    end
-    return out
+    bottom, top = _bottom_cdf(dist), _top_cdf(dist)
+    values = first_in > last_in ? typeof(top)[] :
+        _batched_cdf(_mass_law(dist), ends[positions[first_in:last_in]])
+    return (; values, places, before = first_in - 1, bottom, top)
 end
+function _cdf_at(cdfs, i)
+    k = cdfs.places[i] - cdfs.before
+    k < 1 && return cdfs.bottom
+    k > length(cdfs.values) && return cdfs.top
+    return cdfs.values[k]
+end
+_cdf_type(cdfs) = promote_type(typeof(cdfs.top), eltype(cdfs.values))
 
-# The first and last positions of the sorted `values` strictly inside
-# `(lo, hi)`. Enzyme rejects `searchsorted` here, which compares floats by their
-# bits.
-function _positions_inside(values, lo, hi)
-    first_in, last_in = 1, length(values)
-    while first_in <= last_in && primal(values[first_in]) <= primal(lo)
+# The first and last places in `order`, which sorts `values`, that hold a value
+# strictly inside `(lo, hi)`. Enzyme rejects `searchsorted` here, which compares
+# floats by their bits.
+function _positions_inside(values, order, lo, hi)
+    value(i) = primal(values[order[i]])
+    first_in, last_in = 1, length(order)
+    while first_in <= last_in && value(first_in) <= primal(lo)
         first_in += 1
     end
-    while last_in >= first_in && primal(values[last_in]) >= primal(hi)
+    while last_in >= first_in && value(last_in) >= primal(hi)
         last_in -= 1
     end
     return first_in, last_in
@@ -593,15 +569,15 @@ function _each_share(
         ends[i] = none ? oftype(lower, -Inf) : lower
         ends[n + i] = none ? oftype(upper, -Inf) : upper
     end
-    cdf_values = _cdf_at_each(d, ends)
+    cdfs = _cdf_at_ends(d, ends)
     T = promote_type(
-        eltype(x), eltype(d), eltype(cdf_values), typeof(_kept_mass(dist))
+        eltype(x), eltype(d), _cdf_type(cdfs), typeof(_kept_mass(dist))
     )
     out = Vector{T}(undef, n)
     for i in 1:n
         lower, upper = ends[i], ends[n + i]
         out[i] = _meets_support(dist, lower, upper) ?
-            share(dist, lower, upper, cdf_values[i], cdf_values[n + i]) :
+            share(dist, lower, upper, _cdf_at(cdfs, i), _cdf_at(cdfs, n + i)) :
             outside
     end
     return out
@@ -709,9 +685,9 @@ See also: [`pdf`](@ref)
 "
 function cdf(d::IntervalCensored, x::AbstractVector{<:Real})
     isconcretetype(eltype(x)) || isempty(x) || return cdf(d, _one_type(x))
-    return _score(_cdf_at_ends, d, x)
+    return _score(_cdf_at_values, d, x)
 end
-function _cdf_at_ends(d, x)
+function _cdf_at_values(d, x)
     dist = get_dist(d)
     # The end of the interval containing each value, or `-Inf` below the first
     # boundary.
@@ -722,9 +698,8 @@ function _cdf_at_ends(d, x)
         u = _interval_upper(d, xi)
         ends[i] = u === nothing ? oftype(ends[i], -Inf) : u
     end
-    cdf_values = _cdf_at_each(d, ends)
-    below = _bottom_cdf(dist)
-    T = promote_type(eltype(ends), eltype(cdf_values), typeof(_kept_mass(dist)))
+    cdfs = _cdf_at_ends(d, ends)
+    T = promote_type(eltype(ends), _cdf_type(cdfs), typeof(_kept_mass(dist)))
     out = Vector{T}(undef, length(x))
     for i in eachindex(ends)
         u = ends[i]
@@ -733,7 +708,9 @@ function _cdf_at_ends(d, x)
         elseif u >= maximum(dist)
             zero(T) + _total_mass(dist)
         else
-            _share_from_cdfs(dist, oftype(u, -Inf), u, below, cdf_values[i])
+            _share_from_cdfs(
+                dist, oftype(u, -Inf), u, cdfs.bottom, _cdf_at(cdfs, i)
+            )
         end
     end
     return out
