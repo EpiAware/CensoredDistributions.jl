@@ -84,8 +84,9 @@ weekly_expected = Convolution(weekly_delay; lags = 7, width = 7)(infections)
 See [Choosing a backend](@ref ad-backends) on the AD comparison page for a worked example and per-backend timings.
 The CI badges on the repo README track which backend/scenario pairs currently pass.
 
-With ReverseDiff, build a truncated delay or primary event that has fitted parameters with `truncated_ad_safe` from EpiAwareADTools, in place of `truncated`.
-A compiled tape can otherwise give wrong gradients at new parameters, and a truncated `Gamma` gives an error.
+On any backend, build a truncated delay or primary event that has fitted parameters with `truncated_ad_safe` from EpiAwareADTools, in place of `truncated`.
+With `truncated`, gradients can be wrong when very little of the law is kept.
+A compiled ReverseDiff tape can also give wrong gradients at new parameters, and ReverseDiff gives an error for a truncated `Gamma`.
 The bounds given to `double_interval_censored` need no such care.
 
 With Enzyme in forward mode, pass data and settings into the function that scores them by position, rather than reading them from global variables:
@@ -115,7 +116,7 @@ Against an adaptive quadrature reference (QuadGK, `rtol = 1e-13`), the largest C
 | `LogNormal(1.5, 0.75)`, `ExponentiallyTilted(0, 1, 1.5)` | 3e-12 | 6e-16 |
 | `Weibull(0.8, 3)`, `ExponentiallyTilted(0, 1, 1.5)` | 2e-14 | 2e-14 |
 
-The tilted closed forms are used where the CDF is at most 0.5, and the general convolution path above that, because the closed forms lose precision in the upper tail.
+The tilted closed forms are used where their error is small, and the general convolution path elsewhere.
 Interval-censored masses in the upper tail are differenced on the survival side, so they keep their relative accuracy.
 The test suite checks far-tail log masses of a double interval censored Gamma against a `BigFloat` reference to a relative tolerance of `1e-10`.
 

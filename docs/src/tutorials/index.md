@@ -32,7 +32,7 @@ Recorded delays are shorter, because long ones have not been seen yet.
 days = 0:9
 ts = 0:0.05:15
 draw(
-    data((; days, chance = pdf.(recorded, days))) *
+    data((; days, chance = pdf(recorded, days))) *
     mapping(:days, :chance) * visual(BarPlot, color = (:steelblue, 0.5)) +
     data((; ts, density = pdf.(delay, ts))) *
     mapping(:ts, :density) * visual(Lines, linewidth = 2);
@@ -41,6 +41,7 @@ draw(
 ```
 
 It is a distribution like any other, so it simulates and scores data.
+Score many delays in one call, as here, which is faster than one at a time.
 
 ```@example getting-started
 rand(Xoshiro(1), recorded, 5)

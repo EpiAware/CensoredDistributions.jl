@@ -142,6 +142,36 @@ end
     @test logpdf(dic, [1.0e3]) == [-Inf]
 end
 
+@testitem "A day's score is never more than the mass a truncation keeps" begin
+    using Distributions
+
+    # `truncated` rounds the mass above a lower bound to nothing.
+    delay = LogNormal(1.463, 0.02)
+    none = interval_censored(truncated(delay; lower = 10), 1)
+    @test logpdf(none, 11) == -Inf
+    @test logpdf(none, [11, 12]) == [-Inf, -Inf]
+    @test pdf(none, 11) == 0
+
+    # It keeps the log of as little below an upper bound. The mass of day 8,
+    # from the tails at its ends:
+    delay = LogNormal(2.8, 0.02)
+    little = interval_censored(truncated(delay; upper = 10), 1)
+    below(x) = logcdf(delay, x)
+    day = below(9) + log1p(-exp(below(8) - below(9)))
+    @test logpdf(little, 8) ≈ day - below(10)
+    @test logpdf(little, [8]) ≈ [day - below(10)]
+
+    # Nearly all that is kept is in the last day, whose share can round to more
+    # than one.
+    for μ in 2.4:0.1:3.0, σ in 0.01:0.0005:0.03
+
+        d = interval_censored(truncated(LogNormal(μ, σ); upper = 10), 1)
+        @test 0 >= logpdf(d, 9) > -1.0e-3
+        @test pdf(d, 9) <= 1
+        @test only(logpdf(d, [9])) <= 0
+    end
+end
+
 @testitem "IntervalCensored survival keeps its precision in the tail" begin
     using Distributions
 

@@ -364,12 +364,13 @@ const _SMALL_MASS = 1.0e-4
 
 # The log of the mass above `lower` and up to `upper` as a share of what the law
 # keeps. There is no branch on a fitted number, which a ReverseDiff tape would
-# keep. A law that keeps nothing has a log of `-Inf`, and the limit makes the
-# score `-Inf` rather than `NaN`.
+# keep. No interval holds more than the law keeps, so the score is `-Inf` for a
+# law that keeps nothing. The limit on the divisor stops that from being `NaN`.
 _log_share_between(dist, lower, upper) = logmass(dist, lower, upper)
 function _log_share_between(dist::Truncated, lower, upper)
     held = logmass(dist.untruncated, _within(dist, lower, upper)...)
-    return held - max(dist.logtp, -floatmax(primal(dist.logtp)))
+    kept = dist.logtp
+    return min(held, kept) - max(kept, -floatmax(primal(kept)))
 end
 _share_between(dist, lower, upper) = exp(_log_share_between(dist, lower, upper))
 # The part of an interval that a truncation keeps.

@@ -12,7 +12,7 @@ This page shows which pairs have one, and how much time it saves.
 | `Uniform` | Gamma, LogNormal, Weibull, Exponential, Normal, Beta, Erlang, Chisq, Pareto, InverseGamma |
 | `ExponentiallyTilted` | Gamma, LogNormal, Weibull, Exponential, Normal, Uniform, Erlang, Chisq, LogLogistic |
 
-The tilted formulas are used where the cdf is at most one half, and quadrature above that.
+The tilted formulas are used where their error is small, and quadrature elsewhere.
 The tilted LogNormal, Weibull and LogLogistic ones are series.
 """
 

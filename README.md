@@ -47,7 +47,7 @@ x = 0:0.01:20
 fig = Figure()
 ax = Axis(fig[1, 1]; xlabel = "Delay (days)", ylabel = "Density / mass")
 lines!(ax, x, pdf.(delay, x); label = "Gamma(2, 3)")
-barplot!(ax, (0:14) .+ 0.5, pdf.(censored, 0:14);
+barplot!(ax, (0:14) .+ 0.5, pdf(censored, 0:14);
     gap = 0.1, alpha = 0.5, label = "Double interval censored")
 axislegend(ax)
 fig
