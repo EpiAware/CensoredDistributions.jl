@@ -41,13 +41,13 @@ using Distributions: Distributions, Distribution, UnivariateDistribution,
     ValueSupport, Discrete, DiscreteUnivariateDistribution, Truncated,
     Product,
     product_distribution, Exponential, Gamma, LogNormal, Uniform, Normal,
-    Erlang, Chisq, LogLogistic, Beta,
+    Erlang, Chisq, LogLogistic,
     Weibull, UnivariateMixture, component, components, probs,
     _in_closed_interval
 
 using PrecompileTools: @setup_workload, @compile_workload
 
-using LogExpFunctions: logaddexp, logsubexp
+using LogExpFunctions: logaddexp
 
 # Shared AD-safety machinery from EpiAwareADTools: the AD-safe cdf/logcdf hooks,
 # which route a `Gamma` through the gamma CDF whose per-backend rules the
