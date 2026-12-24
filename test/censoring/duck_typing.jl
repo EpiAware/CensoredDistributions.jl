@@ -231,3 +231,47 @@ end
         @test f(pc, 2.0) ≈ f(ref, 2.0)
     end
 end
+
+@testitem "A traced number is not unpacked or compared" begin
+    using Distributions
+    import CensoredDistributions as CD
+
+    # Like the number of a tracing compiler: a `Number` that is not a `Real`,
+    # with a field that has no fixed length, and that no branch can test.
+    struct Traced{T} <: Number
+        paths::Tuple
+        x::T
+    end
+    traced(x) = Traced((), x)
+    Base.float(::Type{Traced{T}}) where {T} = Traced{T}
+    Base.promote_rule(::Type{Traced{T}}, ::Type{Float64}) where {T} = Traced{T}
+    Base.zero(::Union{Traced{T}, Type{Traced{T}}}) where {T} = traced(zero(T))
+    Base.one(::Union{Traced{T}, Type{Traced{T}}}) where {T} = traced(one(T))
+    Base.:-(a::Traced, b::Traced) = traced(a.x - b.x)
+    Base.:/(a::Traced, b::Traced) = traced(a.x / b.x)
+    Base.clamp(a::Traced, lo::Traced, hi::Traced) =
+        traced(clamp(a.x, lo.x, hi.x))
+
+    struct TracedLaw{T} <: ContinuousUnivariateDistribution
+        rate::T
+    end
+    Distributions.partype(::TracedLaw{T}) where {T} = T
+    Distributions.minimum(::TracedLaw) = 0.0
+    Distributions.maximum(::TracedLaw) = Inf
+
+    law = TracedLaw(traced(1.0))
+    @test_throws MethodError law.rate < law.rate
+    primary = primary_censored(law, Uniform(0.0, 1.0))
+    @test Distributions.partype(primary) == Traced{Float64}
+    for d in (law, interval_censored(law, 1))
+        share = CD._share_from_cdfs(d, 1.0, 2.0, traced(0.2), traced(0.5))
+        @test share.x ≈ 0.3
+    end
+
+    # A truncation that keeps little still scores from log probabilities.
+    far = truncated(
+        primary_censored(Gamma(2.0, 1.0), Uniform(0, 1)); lower = 40
+    )
+    @test CD._keeps_little(far)
+    @test sum(pdf(interval_censored(far, 1), 40:90)) ≈ 1
+end

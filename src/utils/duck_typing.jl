@@ -82,7 +82,7 @@ minimal duck types) to `Float64`.
     return T === Any ? Float64 : T
 end
 
-@inline _numeric_partype(::Type{T}) where {T <: Real} = float(T)
+@inline _numeric_partype(::Type{T}) where {T <: Number} = float(T)
 @inline function _numeric_partype(::Type{A}) where {A <: AbstractArray}
     return _numeric_partype(eltype(A))
 end
