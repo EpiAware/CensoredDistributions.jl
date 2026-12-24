@@ -145,32 +145,12 @@ define `params`.
 end
 
 @doc """
-    _initial_mean(d)
+    _quantile(d, p::Real)
 
-Compute an initial location estimate for `d`, using `mean(d)` for
-`UnivariateDistribution` and support bounds otherwise.
+Return `quantile(d, p)`, or invert the `cdf` of a duck-typed distribution.
 """
-@inline _initial_mean(d::UnivariateDistribution) = float(mean(d))
-@inline function _initial_mean(d)
-    lo = float(minimum(d))
-    hi = float(maximum(d))
-    isfinite(lo) && isfinite(hi) && return (lo + hi) / 2
-    isfinite(lo) && return lo + one(lo)
-    isfinite(hi) && return hi - one(hi)
-    return 0.0
-end
-
-@doc """
-    _initial_quantile(d, p::Real)
-
-Compute an initial quantile guess for `d` at probability `p`, using
-`quantile(d, p)` for `UnivariateDistribution` and
-`ConvolvedDistributions.cdf_bracket_quantile` otherwise.
-"""
-@inline function _initial_quantile(d::UnivariateDistribution, p::Real)
-    return float(quantile(d, p))
-end
-@inline _initial_quantile(d, p::Real) = cdf_bracket_quantile(d, p)
+@inline _quantile(d::UnivariateDistribution, p::Real) = float(quantile(d, p))
+@inline _quantile(d, p::Real) = cdf_bracket_quantile(d, p)
 
 # `n` draws of `d`, typed from a single draw: `Float64` for a proper law, and
 # `Union{Missing, Float64}` when a defective law can draw `missing`.

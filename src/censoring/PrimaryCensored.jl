@@ -61,7 +61,7 @@ julia> round(cdf(d, 5.0); digits = 4)  # probability by 5 days
 0.5011
 
 julia> round(quantile(d, 0.5); digits = 4)  # median
-4.9909
+4.991
 
 julia> using ConvolvedDistributions: NumericSolver
 
@@ -252,14 +252,9 @@ for f in (:logcdf, :logccdf, :logpdf)
     end
 end
 
-# Invert the delegated cdf with the shared solve, seeded at the delay
-# quantile shifted by the mean primary event time. A `p` outside [0, 1] or
-# NaN falls through to the solve's own validation.
-function quantile(d::PrimaryCensored, p::Real)
-    guess = 0 <= p <= 1 ?
-        _initial_quantile(d.dist, p) + _initial_mean(d.primary_event) : float(p)
-    return quantile_by_optimisation(d, p, [guess])
-end
+quantile(d::PrimaryCensored, p::Real) = quantile(_convolved(d), p)
+# The search uses the `cdf` above, which cannot miss a narrow component.
+quantile(d::_MixturePrimaryCensored, p::Real) = cdf_bracket_quantile(d, p)
 
 Base.rand(rng::AbstractRNG, d::PrimaryCensored) = rand(rng, _convolved(d))
 
