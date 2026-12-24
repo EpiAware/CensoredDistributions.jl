@@ -61,6 +61,8 @@ end
         primary_censored(Gamma(2.0, 1.0), ExponentiallyTilted(0.0, 2.0, -1.2)),
         truncated(primary_censored(Gamma(2.0, 1.0), DAY), 1.0, 10.0),
         truncated(primary_censored(LogNormal(3.5, 1.5), Uniform(1, 2)), 3, 10),
+        daily(Gamma(2.0, 1.5)),
+        daily(LogNormal(1.0, 0.5)),
         interval_censored(Normal(5, 2), 1.0),
         interval_censored(Logistic(0, 1), 1.0),
         interval_censored(Gamma(3, 1), 0.5),
