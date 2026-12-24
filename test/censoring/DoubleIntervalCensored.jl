@@ -146,14 +146,35 @@ end
     end
 end
 
+@testitem "Tilted scores in Float32 match exact values" begin
+    using Distributions
+
+    # `Gamma(0.6, 3)` with the tilted event below, by quadrature with 170 bits:
+    # the log survival at each point and the log mass of the day after it.
+    exact = (
+        (2.0f0, -0.9073130708347406, -1.9152236796064859),
+        (5.0f0, -2.1859207629745065, -3.3122899716202214),
+        (7.0f0, -2.9615870451999093, -4.118013918456039),
+        (9.0f0, -3.7124226974285977, -4.887532502662925),
+        (14.0f0, -5.5324916508468895, -6.733689632998202),
+    )
+    event = ExponentiallyTilted(0.0f0, 1.0f0, 1.2f0)
+    delay = primary_censored(Gamma(0.6f0, 3.0f0), event)
+    for (x, above, day) in exact
+        @test logccdf(delay, x) isa Float32
+        @test logccdf(delay, x) ≈ above rtol = 1.0e-5
+        @test logpdf(interval_censored(delay, 1), x) ≈ day rtol = 1.0e-5
+    end
+end
+
 @testitem "A truncation that keeps no mass makes every value impossible" begin
     using Distributions, Random
 
-    # The delay is about 1000 days, so none of it is seen by day 10.
+    # The delay is at least 999 days, so none of it is seen by day 10.
     pe = Uniform(0, 1)
     ys = [6.0, 7.0]
     ps = [0.2, 0.8]
-    delay = Normal(1000, 1)
+    delay = Uniform(999, 1001)
     for interval in (nothing, 1)
         d = double_interval_censored(delay, pe; upper = 10, interval)
         @test logpdf(d, 7.0) == -Inf

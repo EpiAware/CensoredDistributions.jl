@@ -116,5 +116,6 @@ end
         Exponential(1.0e-3), Uniform(0, 1.0e-6); interval = 1.0e4
     )
     @test logpdf(d, 0.0) ≈ 0 atol = 1.0e-12
-    @test logpdf(d, 1.0e6) == -Inf
+    # The survival there is `exp(-1.0e6 / 1.0e-3)`.
+    @test logpdf(d, 1.0e6) ≈ -1.0e9
 end
