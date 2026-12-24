@@ -3,63 +3,40 @@
 # Delays with a closed-form or series tilted-window transform in
 # ConvolvedDistributions.
 const _TiltedClosedFormDelay = Union{
-    Normal, Exponential, Uniform, Gamma, Erlang, Chisq, Weibull, LogNormal,
-    LogLogistic,
+    Normal, Exponential, Gamma, Erlang, Chisq, Weibull, LogNormal, LogLogistic,
 }
-
-const _TiltedPrimaryCensored = PrimaryCensored{
-    <:_TiltedClosedFormDelay, <:ExponentiallyTilted, <:AnalyticalSolver,
+const _TiltedPair = Tuple{ExponentiallyTilted, _TiltedClosedFormDelay}
+# ConvolvedDistributions has the exact density of any law plus a `Uniform`.
+const _TiltedPairOrUniform = Union{
+    _TiltedPair, Tuple{ExponentiallyTilted, Uniform},
 }
 
 # The closed forms take differences of CDFs, so they lose precision in the
-# upper tail. Use them while the CDF is at most one half and fall back to the
-# convolution, whose survival function is accurate, above it.
-function _tilted_closed_cdf(d::_TiltedPrimaryCensored, x::Real)
-    pe = d.primary_event
-    return tilted_window_cdf(
-        d.dist, pe.min, pe.max, pe.r, x; method = d.method
+# upper tail. Use them while the CDF is at most one half and quadrature above
+# it. A batch of points shares its quadrature, which is faster than both.
+for (f, from_cdf) in (
+        (:convolved_cdf, :identity), (:convolved_logcdf, :log),
+        (:convolved_ccdf, :(c -> 1 - c)),
+        (:convolved_logccdf, :(c -> log1p(-c))),
     )
+    @eval function ConvolvedDistributions.$f(
+            d::Convolved, parts::_TiltedPairOrUniform, x::Real,
+            m::AnalyticalSolver
+        )
+        c = _on_tilted_window(tilted_window_cdf, parts, x, m)
+        c <= 0.5 && return $from_cdf(c)
+        return ConvolvedDistributions.$f(d, parts, x, NumericSolver(m.solver))
+    end
 end
-
-function _direct_cdf(d::_TiltedPrimaryCensored, x)
-    c = _tilted_closed_cdf(d, x)
-    c <= 0.5 && return c
-    return cdf(_convolved(d), x)
+for (f, from_pdf) in ((:convolved_pdf, :identity), (:convolved_logpdf, :log))
+    @eval function ConvolvedDistributions.$f(
+            d::Convolved, parts::_TiltedPair, x::Real, m::AnalyticalSolver
+        )
+        _on_tilted_window(tilted_window_cdf, parts, x, m) <= 0.5 &&
+            return $from_pdf(_on_tilted_window(tilted_window_pdf, parts, x, m))
+        return ConvolvedDistributions.$f(d, parts, x, NumericSolver(m.solver))
+    end
 end
-
-function _direct_logcdf(d::_TiltedPrimaryCensored, x)
-    c = _tilted_closed_cdf(d, x)
-    c <= 0.5 && return log(c)
-    return logcdf(_convolved(d), x)
-end
-
-function _direct_ccdf(d::_TiltedPrimaryCensored, x)
-    c = _tilted_closed_cdf(d, x)
-    c <= 0.5 && return 1 - c
-    return ccdf(_convolved(d), x)
-end
-
-function _direct_logccdf(d::_TiltedPrimaryCensored, x)
-    c = _tilted_closed_cdf(d, x)
-    c <= 0.5 && return log1p(-c)
-    return logccdf(_convolved(d), x)
-end
-
-function _direct_pdf(d::_TiltedPrimaryCensored, x)
-    c = _tilted_closed_cdf(d, x)
-    c <= 0.5 && return _tilted_closed_pdf(d, x)
-    return pdf(_convolved(d), x)
-end
-
-function _direct_logpdf(d::_TiltedPrimaryCensored, x)
-    c = _tilted_closed_cdf(d, x)
-    c <= 0.5 && return log(_tilted_closed_pdf(d, x))
-    return logpdf(_convolved(d), x)
-end
-
-function _tilted_closed_pdf(d::_TiltedPrimaryCensored, x::Real)
-    pe = d.primary_event
-    return tilted_window_pdf(
-        d.dist, pe.min, pe.max, pe.r, x; method = d.method
-    )
+function _on_tilted_window(f::F, (pe, delay), x, method) where {F}
+    return f(delay, pe.min, pe.max, pe.r, x; method)
 end

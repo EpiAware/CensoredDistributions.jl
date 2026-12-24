@@ -41,13 +41,13 @@ using Distributions: Distributions, Distribution, UnivariateDistribution,
     ValueSupport, Discrete, DiscreteUnivariateDistribution, Truncated,
     Product,
     product_distribution, Exponential, Gamma, LogNormal, Uniform, Normal,
-    Erlang, Chisq, LogLogistic, Beta,
+    Erlang, Chisq, LogLogistic,
     Weibull, UnivariateMixture, component, components, probs,
     _in_closed_interval
 
 using PrecompileTools: @setup_workload, @compile_workload
 
-using LogExpFunctions: logaddexp, logsubexp
+using LogExpFunctions: logaddexp
 
 # Shared AD-safety machinery from EpiAwareADTools: the AD-safe cdf/logcdf hooks,
 # which route a `Gamma` through the gamma CDF whose per-backend rules the
@@ -64,7 +64,7 @@ using ConvolvedDistributions: ConvolvedDistributions, Convolved, convolved,
     AbstractSolverMethod, AnalyticalSolver, NumericSolver, GaussLegendre,
     cdf_bracket_quantile, tilted_window_cdf, tilted_window_pdf,
     is_default_payload
-import ConvolvedDistributions: get_dist
+import ConvolvedDistributions: get_dist, mass, logmass
 
 # Exported censoring functions
 export primary_censored, interval_censored, double_interval_censored
@@ -98,7 +98,7 @@ include("censoring/latent_observations.jl")
 
 include("distributions/ExponentiallyTilted.jl")
 include("censoring/tilted_primary.jl")
-include("censoring/window_mass.jl")
+include("censoring/primary_event_on.jl")
 
 include("utils/get_dist.jl")
 include("utils/CensoringIndicator.jl")

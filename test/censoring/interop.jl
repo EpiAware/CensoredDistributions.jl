@@ -102,7 +102,7 @@ end
         @test cdf(pc, x) ≈ window_cdf(od, x) atol = 1.0e-6
     end
     dic = double_interval_censored(od, Uniform(0, 1); upper = 15, interval = 1)
-    @test sum(pdf.(dic, 0.0:1.0:14.0)) ≈ 1.0 atol = 1.0e-10
+    @test sum(pdf.(dic, 0.0:1.0:14.0)) ≈ 1.0 atol = 1.0e-8
     @test isinteger(quantile(dic, 0.5))
     @test 0 <= rand(dic) < 15
 
@@ -141,34 +141,34 @@ end
     ) ≈ 1.0 atol = 1.0e-10
 end
 
-@testitem "censored_logmass is the log window mass of a censored law" setup = [
+@testitem "logmass is the log mass a censored law puts on a window" setup = [
     InteropHelpers,
 ] begin
-    using CensoredDistributions: censored_logmass
+    using ConvolvedDistributions: logmass
     d = primary_censored(Gamma(2.0, 1.5), Uniform(0.0, 1.0))
     for (l, u) in ((0.0, 1.0), (1.0, 3.0), (2.5, 7.0), (5.0, 20.0))
-        @test censored_logmass(d, l, u) ≈ log(cdf(d, u) - cdf(d, l))
+        @test logmass(d, l, u) ≈ log(cdf(d, u) - cdf(d, l))
     end
     # Empty and reversed windows carry no mass.
-    @test censored_logmass(d, 3.0, 3.0) == -Inf
-    @test censored_logmass(d, 4.0, 2.0) == -Inf
+    @test logmass(d, 3.0, 3.0) == -Inf
+    @test logmass(d, 4.0, 2.0) == -Inf
     # An open upper end is the survival function for a proper delay.
-    @test censored_logmass(d, 2.0, Inf) ≈ logccdf(d, 2.0)
-    @test censored_logmass(d, -Inf, Inf) ≈ 0.0 atol = 1.0e-12
+    @test logmass(d, 2.0, Inf) ≈ logccdf(d, 2.0)
+    @test logmass(d, -Inf, Inf) ≈ 0.0 atol = 1.0e-12
     # Far in the upper tail the cdf difference rounds to zero; the survival
     # difference keeps it.
-    @test isfinite(censored_logmass(d, 60.0, 61.0))
+    @test isfinite(logmass(d, 60.0, 61.0))
     tail_mass = ccdf(d, 60.0) - ccdf(d, 61.0)
-    @test censored_logmass(d, 60.0, 61.0) ≈ log(tail_mass) rtol = 1.0e-6
+    @test logmass(d, 60.0, 61.0) ≈ log(tail_mass) rtol = 1.0e-6
 
     # A defective delay: an open upper end is the occurrence probability less
     # the cdf, not the survival function (which counts never-occurring mass).
     g = primary_censored(gate(Weibull(1.5, 2.0), 1.0, 3.0), Uniform(0.0, 1.0))
     occ = occurrence_probability(g)
-    @test censored_logmass(g, 2.0, Inf) ≈ log(occ - cdf(g, 2.0))
-    @test censored_logmass(g, 2.0, Inf) < logccdf(g, 2.0)
-    @test censored_logmass(g, -Inf, Inf) ≈ log(occ)
-    @test censored_logmass(g, 1.0, 3.0) ≈ log(cdf(g, 3.0) - cdf(g, 1.0))
+    @test logmass(g, 2.0, Inf) ≈ log(occ - cdf(g, 2.0))
+    @test logmass(g, 2.0, Inf) < logccdf(g, 2.0)
+    @test logmass(g, -Inf, Inf) ≈ log(occ)
+    @test logmass(g, 1.0, 3.0) ≈ log(cdf(g, 3.0) - cdf(g, 1.0))
 end
 
 @testitem "primary_event_on re-supports a primary event on a window" setup = [

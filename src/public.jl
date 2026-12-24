@@ -9,8 +9,8 @@ public IntervalCensored
 public interval_width, is_regular_intervals
 public get_primary_event, solver_method
 
-# Window mass of a primary-censored law, and per-record primary windows.
-public censored_logmass, primary_event_on
+# Per-record primary windows.
+public primary_event_on
 public CensoringIndicator
 
 # The latent event-time wrapper (public but not exported; `latent` builds it).
