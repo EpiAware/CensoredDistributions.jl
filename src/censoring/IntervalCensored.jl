@@ -357,9 +357,7 @@ A mass far in a tail is right to about 1e-12 rather than to a number of digits.
 See also: [`logpdf`](@ref), [`cdf`](@ref)
 "
 function pdf(d::IntervalCensored, x::Real)
-    insupport(d, x) || return zero(float(_partype(d)))
-    lower, upper = _get_interval_bounds(d, x)
-    return _share_between(get_dist(d), lower, upper)
+    return exp(logpdf(d, x))
 end
 
 # A difference of CDFs is right to about 1e-12. One smaller than this may have
@@ -367,40 +365,35 @@ end
 # from log tail probabilities instead.
 const _SMALL_MASS = 1.0e-4
 
-# The mass above `lower` and up to `upper` as a share of what the law keeps,
-# then the log of that share.
-function _share_between(dist, lower, upper)
-    below, above = _cdf_ends(dist, lower, upper)
-    return _share_from_cdfs(dist, lower, upper, below, above)
+# The log of the mass above `lower` and up to `upper` as a share of what the law
+# keeps. There is no branch on a fitted number, which a ReverseDiff tape would
+# keep. A law that keeps nothing has a log of `-Inf`, and the limit makes the
+# score `-Inf` rather than `NaN`.
+_log_share_between(dist, lower, upper) = logmass(dist, lower, upper)
+function _log_share_between(dist::Truncated, lower, upper)
+    held = logmass(dist.untruncated, _within(dist, lower, upper)...)
+    return held - max(dist.logtp, -floatmax(primal(dist.logtp)))
 end
-function _log_share_between(dist, lower, upper)
-    below, above = _cdf_ends(dist, lower, upper)
-    return _log_share_from_cdfs(dist, lower, upper, below, above)
-end
-
-# The CDF of `_mass_law(dist)` at both ends. The AD-safe CDF keeps that of a
-# `Gamma` differentiable, and an edge is not evaluated, because its gradient can
-# be `NaN`.
-function _cdf_ends(dist, lower, upper)
-    law = _mass_law(dist)
-    below = lower <= minimum(dist) ? _bottom_cdf(dist) :
-        _cdf_ad_safe(law, lower)
-    above = upper >= maximum(dist) ? _top_cdf(dist) : _cdf_ad_safe(law, upper)
-    return below, above
+_share_between(dist, lower, upper) = exp(_log_share_between(dist, lower, upper))
+# The part of an interval that a truncation keeps.
+function _within(dist, lower, upper)
+    a = dist.lower === nothing ? lower :
+        max(lower, _below(dist.untruncated, dist.lower))
+    b = dist.upper === nothing ? upper : min(upper, dist.upper)
+    return a, b
 end
 
+# The same shares, from the CDF of `_mass_law(dist)` at both ends.
 function _share_from_cdfs(dist, lower, upper, below, above)
     kept = _kept_mass(dist)
-    kept < _SMALL_MASS &&
-        return exp(_log_mass_between(dist, lower, upper, below > 0.5))
+    kept < _SMALL_MASS && return _share_between(dist, lower, upper)
     share = (above - below) / kept
     return clamp(share, zero(share), one(share))
 end
 function _log_share_from_cdfs(dist, lower, upper, below, above)
-    mass = above - below
-    mass < _SMALL_MASS &&
-        return _log_mass_between(dist, lower, upper, below > 0.5)
-    return log(mass / _kept_mass(dist))
+    held = above - below
+    held < _SMALL_MASS && return _log_share_between(dist, lower, upper)
+    return log(held / _kept_mass(dist))
 end
 
 # An interval's mass is a difference of the CDF of `_mass_law(dist)`, divided
@@ -425,47 +418,23 @@ Compute the log probability mass for the interval containing `x`.
 
 See also: [`pdf`](@ref), [`logcdf`](@ref)
 "
-logpdf(d::IntervalCensored, x::Real) = _score(_logpdf_at, d, x)
+function logpdf(d::IntervalCensored, x::Real)
+    # A fitted end can put the value in another interval at each replay.
+    _on_tape(d.boundaries, x) &&
+        return forward_differentiated(_logpdf_at, d, x)
+    return _logpdf_at(d, x)
+end
 function _logpdf_at(d, x::Real)
-    insupport(d, x) || return float(_partype(d))(-Inf)
     lower, upper = _get_interval_bounds(d, x)
+    # There is no such interval.
+    (isnan(lower) || isnan(upper)) && return float(_partype(d))(-Inf)
     return _log_share_between(get_dist(d), lower, upper)
 end
 
-# The log mass above `lower` and up to `upper`: the difference of the log tail
-# probabilities, taken in whichever tail the interval lies. A mass that is still
-# zero gives a constant `-Inf`, because differentiating `log` at zero would give
-# a `NaN` gradient. `in_tail` says whether `lower` is above the median, for a
-# caller that knows.
-function _log_mass_between(dist, lower, upper, in_tail = nothing)
-    # A bound at or past the edge of the support is not evaluated, because the
-    # log tail probability there is constant but can have a `NaN` gradient.
-    at_min = lower <= minimum(dist)
-    if at_min || !_above_median(dist, lower, in_tail)
-        outer = _logcdf_ad_safe(dist, upper)
-        inner = at_min ? oftype(outer, -Inf) : _logcdf_ad_safe(dist, lower)
-    else
-        outer = _logccdf_ad_safe(dist, lower)
-        inner = upper >= maximum(dist) ?
-            oftype(outer, log1p(-_total_mass(dist))) :
-            _logccdf_ad_safe(dist, upper)
-    end
-    outer <= inner && return oftype(outer, -Inf)
-    return isinf(inner) ? outer : logsubexp(outer, inner)
-end
-function _log_mass_between(dist::Truncated, lower, upper, in_tail = nothing)
-    law = dist.untruncated
-    a = dist.lower === nothing ? lower : max(lower, _below(law, dist.lower))
-    b = dist.upper === nothing ? upper : min(upper, dist.upper)
-    (_massless(dist) || b <= a) && return oftype(dist.logtp, -Inf)
-    return _log_mass_between(law, a, b, in_tail) - dist.logtp
-end
 # Whether a truncation keeps none of the law's mass. A `NaN` mass is not none,
 # so that a failed calculation shows. ForwardDiff does not find an infinite
 # number with a derivative equal to `-Inf`, so derivatives are left out.
 _massless(dist::Truncated) = primal(dist.logtp) == -Inf
-_above_median(dist, x, in_tail::Bool) = in_tail
-_above_median(dist, x, ::Nothing) = _logcdf_ad_safe(dist, x) >= -log(2)
 
 # The log CDF and log survival at a point inside the support. For a truncated
 # law they come from the untruncated one, as its masses do.
@@ -473,13 +442,13 @@ _log_mass_below(dist, u) = _logcdf_ad_safe(dist, u)
 function _log_mass_below(dist::Truncated, u)
     law = dist.untruncated
     dist.lower === nothing && return _logcdf_ad_safe(law, u) - dist.logtp
-    return _log_mass_between(law, _below(law, dist.lower), u) - dist.logtp
+    return logmass(law, _below(law, dist.lower), u) - dist.logtp
 end
 _log_mass_above(dist, u) = _logccdf_ad_safe(dist, u)
 function _log_mass_above(dist::Truncated, u)
     law = dist.untruncated
     dist.upper === nothing && return _logccdf_ad_safe(law, u) - dist.logtp
-    return _log_mass_between(law, u, dist.upper) - dist.logtp
+    return logmass(law, u, dist.upper) - dist.logtp
 end
 
 #### Scoring a vector of values
@@ -580,27 +549,12 @@ function _positions_inside(values, lo, hi)
     return first_in, last_in
 end
 
-# Uniform-window primary censoring of a delay with a closed form, under the
-# closed-form solver. ConvolvedDistributions' batched `cdf` for it reuses the
-# delay CDF at the lower end of a window when that is the upper end of the
-# previous one, so a grid of boundaries spaced by the window width costs one
-# delay CDF each. Other delays, including duck-typed ones, keep the
-# per-boundary loop, whose values the scalar methods share.
-const _UniformWindowDelay = Union{
-    Gamma, LogNormal, Weibull, Exponential, Normal, Beta, Erlang, Chisq,
-}
-
-const _UniformWindowPrimaryCensored = PrimaryCensored{
-    <:_UniformWindowDelay, <:Uniform, <:AnalyticalSolver,
-}
-
 @doc """
     _batched_cdf(dist, xs)
 
-The CDF of `dist` at each of the sorted, non-empty interior boundaries `xs`,
-equal to `_cdf_ad_safe(dist, x)` at each point. A uniform-window
-primary-censored law is evaluated in one batched call that shares work between
-adjacent windows.
+The CDF of `dist` at each of the sorted, non-empty interior boundaries `xs`.
+A primary-censored law is evaluated in one batched call, which can share work
+between the points.
 """
 function _batched_cdf(dist, xs::AbstractVector)
     v1 = _cdf_ad_safe(dist, xs[1])
@@ -611,9 +565,15 @@ function _batched_cdf(dist, xs::AbstractVector)
     end
     return out
 end
-
-function _batched_cdf(dist::_UniformWindowPrimaryCensored, xs::AbstractVector)
-    return cdf(_convolved(dist), xs)
+_batched_cdf(dist::PrimaryCensored, xs::AbstractVector) =
+    cdf(_convolved(dist), xs)
+function _batched_cdf(dist::_MixturePrimaryCensored, xs::AbstractVector)
+    p = probs(dist.dist)
+    total = p[1] .* _batched_cdf(_component(dist, 1), xs)
+    for k in 2:length(p)
+        total = total .+ p[k] .* _batched_cdf(_component(dist, k), xs)
+    end
+    return total
 end
 
 @doc """

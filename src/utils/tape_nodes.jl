@@ -8,6 +8,8 @@ end
 function _on_tape(d, x)
     return !(isbitstype(_partype(d)) && isbitstype(eltype(x)))
 end
+_on_tape(ends::Union{Real, AbstractArray}, x) =
+    !(isbitstype(eltype(ends)) && isbitstype(eltype(x)))
 
 # The log density of `y` given its primary event at `p`.
 _score_given(d::Latent, p, y) = _score_given(d.dist, p, y)

@@ -44,10 +44,7 @@ true
 - [`primary_event_on`](@ref): re-support a primary event on a record's window
 "
 function censored_logmass(d::PrimaryCensored, lower::Real, upper::Real)
-    # Result types follow the evaluated log-CDFs, so dual numbers in the
-    # delay parameters propagate (`partype` of a wrapped law is not reliable).
-    upper > lower || return oftype(logcdf(d, lower), -Inf)
-    return _log_mass_between(d, lower, upper)
+    return logmass(d, lower, upper)
 end
 
 # --- Re-supporting a primary event on a record's window ---------------------

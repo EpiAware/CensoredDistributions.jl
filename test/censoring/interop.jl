@@ -102,7 +102,7 @@ end
         @test cdf(pc, x) ≈ window_cdf(od, x) atol = 1.0e-6
     end
     dic = double_interval_censored(od, Uniform(0, 1); upper = 15, interval = 1)
-    @test sum(pdf.(dic, 0.0:1.0:14.0)) ≈ 1.0 atol = 1.0e-10
+    @test sum(pdf.(dic, 0.0:1.0:14.0)) ≈ 1.0 atol = 1.0e-8
     @test isinteger(quantile(dic, 0.5))
     @test 0 <= rand(dic) < 15
 

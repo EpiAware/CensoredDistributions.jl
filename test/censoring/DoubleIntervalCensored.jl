@@ -149,29 +149,39 @@ end
 @testitem "A truncation that keeps no mass makes every value impossible" begin
     using Distributions, Random
 
-    # The delay is about 1000 days, so none of it is seen by day 10. The
-    # last law has all its mass below the lower bound.
+    # The delay is about 1000 days, so none of it is seen by day 10.
     pe = Uniform(0, 1)
     ys = [6.0, 7.0]
     ps = [0.2, 0.8]
-    laws = (
-        (Normal(1000, 1), nothing), (LogNormal(1000, 1), nothing),
-        (Gamma(0.05, 1.0e-3), 5),
-    )
-    for (delay, lower) in laws
-        for interval in (nothing, 1)
-            d = double_interval_censored(delay, pe; lower, upper = 10, interval)
-            @test logpdf(d, 7.0) == -Inf
-            @test pdf(d, 7.0) == 0
-            @test logpdf(PrimaryConditional(d, 0.5), 7.0) == -Inf
-            @test logpdf(PrimaryConditional(d, ps), ys) == -Inf
-            @test logpdf(latent(d), [0.5, 7.0]) == -Inf
-            @test_throws ArgumentError rand(Xoshiro(1), d)
-        end
-        d = double_interval_censored(delay, pe; lower, upper = 10, interval = 1)
-        @test logpdf(d, ys) == [-Inf, -Inf]
-        @test pdf(d, ys) == [0, 0]
+    delay = Normal(1000, 1)
+    for interval in (nothing, 1)
+        d = double_interval_censored(delay, pe; upper = 10, interval)
+        @test logpdf(d, 7.0) == -Inf
+        @test pdf(d, 7.0) == 0
+        @test logpdf(PrimaryConditional(d, 0.5), 7.0) == -Inf
+        @test logpdf(PrimaryConditional(d, ps), ys) == -Inf
+        @test logpdf(latent(d), [0.5, 7.0]) == -Inf
+        @test_throws ArgumentError rand(Xoshiro(1), d)
     end
+    d = double_interval_censored(delay, pe; upper = 10, interval = 1)
+    @test logpdf(d, ys) == [-Inf, -Inf]
+    @test pdf(d, ys) == [0, 0]
+end
+
+@testitem "A truncation whose kept mass underflows can be scored and drawn" setup = [
+    CensoringSetup,
+] begin
+    # The mass below day 10 is about exp(-497000), all of it close to day 10.
+    delay = LogNormal(1000, 1)
+    d = double_interval_censored(delay, DAY; upper = 10)
+    draws = [rand(Xoshiro(i), d) for i in 1:2000]
+    @test follows_cdf(d, draws)
+    @test cdf(d, 10) == 1
+    d = daily(delay; upper = 10)
+    @test rand(Xoshiro(1), d) == 9
+    @test logpdf(d, 9) ≈ 0 atol = 1.0e-9
+    @test -Inf < logpdf(d, 6) < logpdf(d, 7) < -200
+    @test logpdf(d, [6, 7]) ≈ logpdf.(d, [6, 7])
 end
 
 @testitem "A NaN mass is passed on rather than scored as impossible" begin

@@ -210,9 +210,7 @@ mean(d::PrimaryCensored) = mean(_convolved(d))
 var(d::PrimaryCensored) = var(_convolved(d))
 
 for f in (:cdf, :logcdf, :ccdf, :logccdf, :pdf, :logpdf)
-    direct = Symbol(:_direct_, f)
-    @eval $direct(d, x) = $f(_convolved(d), x)
-    @eval $f(d::PrimaryCensored, x::Real) = _score($direct, d, x)
+    @eval $f(d::PrimaryCensored, x::Real) = $f(_convolved(d), x)
 end
 
 # A mixture delay is the same mixture of its censored components. Evaluated one
@@ -276,15 +274,11 @@ function _truncate_above(d, l, u)
             "the lower bound must not be above the upper bound, got $l and $u"
         )
     )
-    below = _cdf_ad_safe(d, l)
-    below > 0.5 || return invoke(
-        truncated, Tuple{UnivariateDistribution, typeof(l), typeof(u)}, d, l, u
-    )
-    top = u === nothing ? one(below) : _cdf_ad_safe(d, u)
-    beyond = u === nothing ? zero(below) : _ccdf_ad_safe(d, u)
-    kept = _ccdf_ad_safe(d, l) - beyond
-    log_kept = kept > 0 ? log(kept) : oftype(kept, -Inf)
-    fields = (log(below), below, top, kept, log_kept)
+    log_below = _logcdf_ad_safe(d, l)
+    top, log_kept = u === nothing ?
+        (one(log_below), _logccdf_ad_safe(d, l)) :
+        (_cdf_ad_safe(d, u), logmass(d, l, u))
+    fields = (log_below, exp(log_below), top, exp(log_kept), log_kept)
     u === nothing || return Truncated(d, promote(l, u, fields...)...)
     bound, rest... = promote(l, fields...)
     return Truncated(d, bound, nothing, rest...)
@@ -354,8 +348,8 @@ end
 # whole law until one lands inside the bounds.
 const _REJECTION_MASS = 1.0e-3
 
-# Invert the CDF, or above the median the survival function, at a uniform share
-# of the kept mass.
+# Invert the log CDF, or above the median the log survival function, at a
+# uniform share of the kept mass.
 function _solve_truncated_draw(rng::AbstractRNG, d::Truncated)
     d0 = d.untruncated
     log_share = d.logtp - randexp(rng)
@@ -363,7 +357,7 @@ function _solve_truncated_draw(rng::AbstractRNG, d::Truncated)
         beyond = d.upper === nothing ? -Inf : logccdf(d0, d.upper)
         cdf_bracket_quantile(d0, logaddexp(beyond, log_share); tail = :logccdf)
     else
-        cdf_bracket_quantile(d0, d.lcdf + exp(log_share))
+        cdf_bracket_quantile(d0, logaddexp(d.loglcdf, log_share); tail = :logcdf)
     end
     return clamp(x, minimum(d), maximum(d))
 end
@@ -389,3 +383,13 @@ function ConvolvedDistributions.occurrence_probability(d::PrimaryCensored)
 end
 
 sampler(d::PrimaryCensored) = d
+
+# The mass on an interval, which the closed forms work out in one go.
+function ConvolvedDistributions.mass(d::PrimaryCensored, from::Real, to::Real)
+    return mass(_convolved(d), from, to)
+end
+function ConvolvedDistributions.logmass(
+        d::PrimaryCensored, from::Real, to::Real
+    )
+    return logmass(_convolved(d), from, to)
+end

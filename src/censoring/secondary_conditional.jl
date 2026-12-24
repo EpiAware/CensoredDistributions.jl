@@ -275,10 +275,10 @@ function _latent_batched_logpdf(
     hi = _delay_until.(min.(last.(bounds), upper), ps)
     isfinite(first_x) && (lo = max.(lo, first_x))
     isfinite(last_x) && (hi = min.(hi, last_x))
-    mass = _delay_cdf.(Ref(delay), hi) .- _delay_cdf.(Ref(delay), lo)
+    held = _delay_cdf.(Ref(delay), hi) .- _delay_cdf.(Ref(delay), lo)
     # A small mass, or none, needs the log route.
-    all(>=(_SMALL_MASS), mass) || return _sum_records(d, ys, ps)
-    total = sum(log.(mass))
+    all(>=(_SMALL_MASS), held) || return _sum_records(d, ys, ps)
+    total = sum(log.(held))
     _has_mass(logZ) || return oftype(total, -Inf)
     return total - length(ys) * _logZ_or_zero(logZ, total)
 end
