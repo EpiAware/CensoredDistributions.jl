@@ -2,12 +2,16 @@
 # operation. It is cheaper, and a compiled tape chooses how to take a mass again
 # at each replay. Numbers on a tape are not plain bits. Nor is a `BigFloat`,
 # which takes the same route to the same score.
-function _score(f::F, d, x) where {F}
-    return _on_tape(d, x) ? forward_differentiated(f, d, x) : f(d, x)
+function _score(f::F, d, x...) where {F}
+    return _on_tape(d, x...) ? forward_differentiated(f, d, x...) : f(d, x...)
 end
+_on_tape(d) = !isbitstype(_partype(d))
+_on_tape(d, x, y) = _on_tape(d, x) || _on_tape(d, y)
 function _on_tape(d, x)
     return !(isbitstype(_partype(d)) && isbitstype(eltype(x)))
 end
+_on_tape(ends::Union{Real, AbstractArray}, x) =
+    !(isbitstype(eltype(ends)) && isbitstype(eltype(x)))
 
 # The log density of `y` given its primary event at `p`.
 _score_given(d::Latent, p, y) = _score_given(d.dist, p, y)

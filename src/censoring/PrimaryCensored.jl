@@ -180,9 +180,11 @@ mean(d::PrimaryCensored) = mean(_convolved(d))
 var(d::PrimaryCensored) = var(_convolved(d))
 
 for f in (:cdf, :logcdf, :ccdf, :logccdf, :pdf, :logpdf)
-    direct = Symbol(:_direct_, f)
-    @eval $direct(d, x) = $f(_convolved(d), x)
-    @eval $f(d::PrimaryCensored, x::Real) = _score($direct, d, x)
+    @eval $f(d::PrimaryCensored, x::Real) = $f(_convolved(d), x)
+end
+for f in (:mass, :logmass)
+    @eval $f(d::PrimaryCensored, from::Real, to::Real) =
+        $f(_convolved(d), from, to)
 end
 
 # A mixture delay is the same mixture of its censored components. Evaluated one
@@ -195,31 +197,48 @@ function _component(d::_MixturePrimaryCensored, k)
 end
 
 for f in (:cdf, :ccdf, :pdf)
-    @eval function $f(d::_MixturePrimaryCensored, x::Real)
-        p = probs(d.dist)
-        total = p[1] * $f(_component(d, 1), x)
-        for k in 2:length(p)
-            total += p[k] * $f(_component(d, k), x)
-        end
-        return total
+    @eval $f(d::_MixturePrimaryCensored, x::Real) = _over_components($f, d, x)
+end
+function mass(d::_MixturePrimaryCensored, from::Real, to::Real)
+    return _over_components(mass, d, from, to)
+end
+function _over_components(f::F, d, x::Vararg{Real, N}) where {F, N}
+    p = probs(d.dist)
+    total = p[1] * f(_component(d, 1), x...)
+    for k in 2:length(p)
+        total += p[k] * f(_component(d, k), x...)
     end
+    return total
 end
 
 for f in (:logcdf, :logccdf, :logpdf)
     @eval function $f(d::_MixturePrimaryCensored, x::Real)
-        p = probs(d.dist)
-        total = float(_partype(d))(-Inf)
-        for k in eachindex(p)
-            part = _component(d, k)
-            # The density of a component that cannot give `x` has a `NaN`
-            # gradient in reverse mode, so it is not evaluated.
-            $f === logpdf && !insupport(part, x) && continue
-            term = log(p[k]) + $f(part, x)
-            primal(term) == -Inf && continue
-            total = primal(total) == -Inf ? term : logaddexp(total, term)
-        end
-        return total
+        return _log_over_components($f, d, x)
     end
+end
+function logmass(d::_MixturePrimaryCensored, from::Real, to::Real)
+    return _log_over_components(logmass, d, from, to)
+end
+function _log_over_components(f::F, d, x::Vararg{Real, N}) where {F, N}
+    _on_tape(d, x...) &&
+        return forward_differentiated(_add_components, d, f, x...)
+    return _add_components(d, f, x...)
+end
+# In a function of its own, as Enzyme cannot compile a call that comes back to
+# itself through a node. A tape would keep the choice of components made here.
+function _add_components(d, f::F, x::Vararg{Real, N}) where {F, N}
+    p = probs(d.dist)
+    total = float(_partype(d))(-Inf)
+    for k in eachindex(p)
+        part = _component(d, k)
+        # The density of a component that cannot give `x` has a `NaN` gradient
+        # in reverse mode, so it is not evaluated.
+        f === logpdf && !insupport(part, only(x)) && continue
+        term = log(p[k]) + f(part, x...)
+        primal(term) == -Inf && continue
+        total = primal(total) == -Inf ? term : logaddexp(total, term)
+    end
+    return total
 end
 
 quantile(d::PrimaryCensored, p::Real) = quantile(_convolved(d), p)
@@ -229,8 +248,8 @@ quantile(d::_MixturePrimaryCensored, p::Real) = cdf_bracket_quantile(d, p)
 Base.rand(rng::AbstractRNG, d::PrimaryCensored) = rand(rng, _convolved(d))
 
 # Distributions takes the mass above a lower bound as one minus the CDF there,
-# which rounds to zero for a bound far in the upper tail. Above the median take
-# it from the survival function instead.
+# which rounds to zero for a bound far in the upper tail. The survival function
+# and `logmass` do not.
 truncated(d::PrimaryCensored, l::Real, u::Nothing) = _truncate_above(d, l, u)
 function truncated(d::PrimaryCensored, l::T, u::T) where {T <: Real}
     return _truncate_above(d, l, u)
@@ -241,15 +260,11 @@ function _truncate_above(d, l, u)
             "the lower bound must not be above the upper bound, got $l and $u"
         )
     )
-    below = _cdf_ad_safe(d, l)
-    below > 0.5 || return invoke(
-        truncated, Tuple{UnivariateDistribution, typeof(l), typeof(u)}, d, l, u
-    )
-    top = u === nothing ? one(below) : _cdf_ad_safe(d, u)
-    beyond = u === nothing ? zero(below) : _ccdf_ad_safe(d, u)
-    kept = _ccdf_ad_safe(d, l) - beyond
-    log_kept = kept > 0 ? log(kept) : oftype(kept, -Inf)
-    fields = (log(below), below, top, kept, log_kept)
+    log_below = _logcdf_ad_safe(d, l)
+    top, log_kept = u === nothing ?
+        (one(log_below), _logccdf_ad_safe(d, l)) :
+        (_cdf_ad_safe(d, u), logmass(d, l, u))
+    fields = (log_below, exp(log_below), top, exp(log_kept), log_kept)
     u === nothing || return Truncated(d, promote(l, u, fields...)...)
     bound, rest... = promote(l, fields...)
     return Truncated(d, bound, nothing, rest...)
@@ -257,8 +272,12 @@ end
 
 # A truncation that keeps none of the law's mass makes every value impossible.
 # Dividing by that mass would give an infinite or `NaN` density. A mass that is
-# itself `NaN` is passed on.
+# itself `NaN` is passed on. Each method is one node on a ReverseDiff tape,
+# which would otherwise keep the choices made here.
 function logpdf(d::Truncated{<:PrimaryCensored}, x::Real)
+    return _score(_kept_logpdf, d, x)
+end
+function _kept_logpdf(d, x)
     lp = logpdf(d.untruncated, x) - d.logtp
     possible = !_massless(d) && _accept_truncated_draw(x, d.lower, d.upper)
     return possible ? lp : oftype(lp, -Inf)
@@ -267,19 +286,26 @@ pdf(d::Truncated{<:PrimaryCensored}, x::Real) = exp(logpdf(d, x))
 
 # Shares of the kept mass. Distributions differences the CDF, which has rounded
 # to one far in the tail.
-function cdf(d::Truncated{<:PrimaryCensored}, x::Real)
+cdf(d::Truncated{<:PrimaryCensored}, x::Real) = _score(_kept_cdf, d, x)
+function _kept_cdf(d, x)
     side = _side_of_bounds(d, x)
     side < 0 && return zero(d.tp)
     side > 0 && return one(d.tp)
     return _share_between(d, oftype(float(x), -Inf), x)
 end
 function logcdf(d::Truncated{<:PrimaryCensored}, x::Real)
+    return _score(_kept_logcdf, d, x)
+end
+function _kept_logcdf(d, x)
     side = _side_of_bounds(d, x)
     side < 0 && return oftype(d.logtp, -Inf)
     side > 0 && return zero(d.logtp)
     return _log_mass_below(d, x)
 end
 function logccdf(d::Truncated{<:PrimaryCensored}, x::Real)
+    return _score(_kept_logccdf, d, x)
+end
+function _kept_logccdf(d, x)
     side = _side_of_bounds(d, x)
     side < 0 && return zero(d.logtp)
     side > 0 && return oftype(d.logtp, -Inf)
@@ -319,8 +345,8 @@ end
 # whole law until one lands inside the bounds.
 const _REJECTION_MASS = 1.0e-3
 
-# Invert the CDF, or above the median the survival function, at a uniform share
-# of the kept mass.
+# Invert the log CDF, or above the median the log survival function, at a
+# uniform share of the kept mass.
 function _solve_truncated_draw(rng::AbstractRNG, d::Truncated)
     d0 = d.untruncated
     log_share = d.logtp - randexp(rng)
@@ -328,7 +354,8 @@ function _solve_truncated_draw(rng::AbstractRNG, d::Truncated)
         beyond = d.upper === nothing ? -Inf : logccdf(d0, d.upper)
         cdf_bracket_quantile(d0, logaddexp(beyond, log_share); tail = :logccdf)
     else
-        cdf_bracket_quantile(d0, d.lcdf + exp(log_share))
+        below = logaddexp(d.loglcdf, log_share)
+        cdf_bracket_quantile(d0, below; tail = :logcdf)
     end
     return clamp(x, minimum(d), maximum(d))
 end

@@ -105,15 +105,23 @@ end
 @testitem "A compiled ReverseDiff tape of every scenario can be replayed" tags = [
     :ad, :reversediff_compiled,
 ] begin
-    using ADFixtures: scenarios
+    using ADFixtures: scenarios, replay_points
     using ForwardDiff: ForwardDiff
     using Random: Xoshiro
     using ReverseDiff: ReverseDiff
 
     rng = Xoshiro(1)
+    chosen = replay_points()
     for s in scenarios()
         data = map(c -> c.data, s.contexts)
         f(θ) = s.f(θ, data...)
+        # From the scenario's own point to each of these too, and back.
+        points = [[s.x]; get(chosen, s.name, [])]
+        for recorded in points, θ in points[2:end]
+            tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, recorded))
+            replayed = ReverseDiff.gradient!(tape, θ)
+            @test replayed ≈ ForwardDiff.gradient(f, θ) rtol = 1.0e-4
+        end
         tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, s.x))
         wrong = 0
         for _ in 1:4

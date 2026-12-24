@@ -112,7 +112,7 @@ end
         xs = [3.2, 2.0, 2.3, 2.7, 3.0]
         masses = pdf(interval_censored(law, intervals), xs)
         @test sort(law.asked) == ends
-        @test masses == pdf.(interval_censored(Normal(3.0, 1.0), intervals), xs)
+        @test masses ≈ pdf.(interval_censored(Normal(3.0, 1.0), intervals), xs)
     end
 end
 
@@ -215,10 +215,8 @@ end
     )
     xs = collect(0.5:1.0:60.5)
     for dist in pcs
-        @test isequal(
-            CensoredDistributions._batched_cdf(dist, xs),
-            [CensoredDistributions._cdf_ad_safe(dist, x) for x in xs]
-        )
+        @test CensoredDistributions._batched_cdf(dist, xs) ≈
+            [cdf(dist, x) for x in xs] rtol = 1.0e-7
     end
 end
 
@@ -259,7 +257,7 @@ end
     )
     xs = [collect(0.0:1.0:40.0); [-1.0, 2.5, 100.0, 7.0]]
     for d in ds
-        @test isequal(cdf(d, xs), [cdf(d, x) for x in xs])
+        @test cdf(d, xs) ≈ [cdf(d, x) for x in xs] rtol = 1.0e-12
     end
 end
 
@@ -444,7 +442,7 @@ end
     d = double_interval_censored(Gamma(2.0, 1.5), Uniform(0, 1); interval = 1)
     x = Real[0, 1.0, 2.5f0, 3]
     for f in (pdf, logpdf, cdf)
-        @test f(d, x) == f.(d, x)
+        @test f(d, x) ≈ f.(d, x)
         @test eltype(f(d, x)) == Float64
     end
 end

@@ -84,6 +84,10 @@ weekly_expected = Convolution(weekly_delay; lags = 7, width = 7)(infections)
 See [Choosing a backend](@ref ad-backends) on the AD comparison page for a worked example and per-backend timings.
 The CI badges on the repo README track which backend/scenario pairs currently pass.
 
+With ReverseDiff, build a truncated delay or primary event that has fitted parameters with `truncated_ad_safe` from EpiAwareADTools, in place of `truncated`.
+A compiled tape can otherwise give wrong gradients at new parameters, and a truncated `Gamma` gives an error.
+The bounds given to `double_interval_censored` need no such care.
+
 ### Q: How accurate are the closed forms and the numerical fallback?
 
 **A:** The default solver uses a closed form where one exists and ConvolvedDistributions' Gauss–Legendre quadrature otherwise.
