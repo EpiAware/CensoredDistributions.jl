@@ -815,7 +815,7 @@ function quantile(d::IntervalCensored, p::Real)
     p == 1 && return maximum(d)
     # Invert the step CDF: the continuous quantile mapped onto its interval
     # exactly as `rand` maps a draw, so quantiles and draws agree in law.
-    return _censor_value(d, _initial_quantile(get_dist(d), p))
+    return _censor_value(d, _quantile(get_dist(d), p))
 end
 
 # Sampler method for efficient sampling

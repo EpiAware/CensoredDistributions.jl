@@ -83,6 +83,9 @@ end
     @test pdf(d, 5.0) ≈ 0.3 / 7
     @test logpdf(d, 12.0) ≈ log(0.7 / 7)
     @test sum(pdf(interval_censored(d, 1), 0:30)) ≈ 1
+    for p in (0.1, 0.5, 0.9)
+        @test cdf(d, quantile(d, p)) ≈ p
+    end
 
     # Components of different families, one with no weight.
     parts = (Gamma(2.0, 1.5), LogNormal(1.5, 0.5), Weibull(2.0, 3.0))
@@ -356,7 +359,7 @@ end
                 @test cdf(d, x) ≈ average(cdf) atol = atol
                 @test ccdf(d, x) ≈ average(ccdf) atol = atol
                 @test pdf(d, x) ≈ average(pdf) atol = 1.0e-6
-                @test cdf(d, quantile(d, cdf(d, x))) ≈ cdf(d, x) atol = 1.0e-4
+                @test cdf(d, quantile(d, cdf(d, x))) ≈ cdf(d, x)
             end
         end
     end
