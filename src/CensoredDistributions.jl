@@ -63,8 +63,8 @@ using EpiAwareADTools: EpiAwareADTools, cdf_ad_safe, logcdf_ad_safe,
 using ConvolvedDistributions: ConvolvedDistributions, Convolved, convolved,
     AbstractSolverMethod, AnalyticalSolver, NumericSolver, GaussLegendre,
     quantile_by_optimisation, cdf_bracket_quantile, tilted_window_cdf,
-    tilted_window_pdf, is_default_payload, mass, logmass
-import ConvolvedDistributions: get_dist
+    tilted_window_pdf, is_default_payload
+import ConvolvedDistributions: get_dist, mass, logmass
 
 # Loaded so ConvolvedDistributions' Optimization extension, which supplies
 # `quantile_by_optimisation`, is always active.
@@ -102,7 +102,7 @@ include("censoring/latent_observations.jl")
 
 include("distributions/ExponentiallyTilted.jl")
 include("censoring/tilted_primary.jl")
-include("censoring/window_mass.jl")
+include("censoring/primary_event_on.jl")
 
 include("utils/get_dist.jl")
 include("utils/CensoringIndicator.jl")

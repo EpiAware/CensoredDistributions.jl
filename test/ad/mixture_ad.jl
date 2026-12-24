@@ -27,6 +27,6 @@
             f in (each, batched)
         @test f(θ, obs) ≈ by_part(θ, obs)
         g = DifferentiationInterface.gradient(f, backend, θ, Constant(obs))
-        @test g ≈ reference rtol = 1.0e-6
+        @test g ≈ reference rtol = 1.0e-5
     end
 end

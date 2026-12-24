@@ -212,6 +212,10 @@ var(d::PrimaryCensored) = var(_convolved(d))
 for f in (:cdf, :logcdf, :ccdf, :logccdf, :pdf, :logpdf)
     @eval $f(d::PrimaryCensored, x::Real) = $f(_convolved(d), x)
 end
+for f in (:mass, :logmass)
+    @eval $f(d::PrimaryCensored, from::Real, to::Real) =
+        $f(_convolved(d), from, to)
+end
 
 # A mixture delay is the same mixture of its censored components. Evaluated one
 # at a time they keep their closed forms, and quadrature cannot miss a narrow
@@ -223,31 +227,43 @@ function _component(d::_MixturePrimaryCensored, k)
 end
 
 for f in (:cdf, :ccdf, :pdf)
-    @eval function $f(d::_MixturePrimaryCensored, x::Real)
-        p = probs(d.dist)
-        total = p[1] * $f(_component(d, 1), x)
-        for k in 2:length(p)
-            total += p[k] * $f(_component(d, k), x)
-        end
-        return total
+    @eval $f(d::_MixturePrimaryCensored, x::Real) = _over_components($f, d, x)
+end
+function mass(d::_MixturePrimaryCensored, from::Real, to::Real)
+    return _over_components(mass, d, from, to)
+end
+function _over_components(f::F, d, x::Vararg{Real, N}) where {F, N}
+    p = probs(d.dist)
+    total = p[1] * f(_component(d, 1), x...)
+    for k in 2:length(p)
+        total += p[k] * f(_component(d, k), x...)
     end
+    return total
 end
 
 for f in (:logcdf, :logccdf, :logpdf)
     @eval function $f(d::_MixturePrimaryCensored, x::Real)
-        p = probs(d.dist)
-        total = float(_partype(d))(-Inf)
-        for k in eachindex(p)
-            part = _component(d, k)
-            # The density of a component that cannot give `x` has a `NaN`
-            # gradient in reverse mode, so it is not evaluated.
-            $f === logpdf && !insupport(part, x) && continue
-            term = log(p[k]) + $f(part, x)
-            primal(term) == -Inf && continue
-            total = primal(total) == -Inf ? term : logaddexp(total, term)
-        end
-        return total
+        return _log_over_components($f, d, x)
     end
+end
+function logmass(d::_MixturePrimaryCensored, from::Real, to::Real)
+    return _log_over_components(logmass, d, from, to)
+end
+function _log_over_components(f::F, d, x::Vararg{Real, N}) where {F, N}
+    # A tape would keep the choice of components below.
+    any(x -> _on_tape(d, x), x) && return forward_differentiated(f, d, x...)
+    p = probs(d.dist)
+    total = float(_partype(d))(-Inf)
+    for k in eachindex(p)
+        part = _component(d, k)
+        # The density of a component that cannot give `x` has a `NaN` gradient
+        # in reverse mode, so it is not evaluated.
+        f === logpdf && !insupport(part, only(x)) && continue
+        term = log(p[k]) + f(part, x...)
+        primal(term) == -Inf && continue
+        total = primal(total) == -Inf ? term : logaddexp(total, term)
+    end
+    return total
 end
 
 # Invert the delegated cdf with the shared solve, seeded at the delay
@@ -357,7 +373,8 @@ function _solve_truncated_draw(rng::AbstractRNG, d::Truncated)
         beyond = d.upper === nothing ? -Inf : logccdf(d0, d.upper)
         cdf_bracket_quantile(d0, logaddexp(beyond, log_share); tail = :logccdf)
     else
-        cdf_bracket_quantile(d0, logaddexp(d.loglcdf, log_share); tail = :logcdf)
+        below = logaddexp(d.loglcdf, log_share)
+        cdf_bracket_quantile(d0, below; tail = :logcdf)
     end
     return clamp(x, minimum(d), maximum(d))
 end
@@ -383,13 +400,3 @@ function ConvolvedDistributions.occurrence_probability(d::PrimaryCensored)
 end
 
 sampler(d::PrimaryCensored) = d
-
-# The mass on an interval, which the closed forms work out in one go.
-function ConvolvedDistributions.mass(d::PrimaryCensored, from::Real, to::Real)
-    return mass(_convolved(d), from, to)
-end
-function ConvolvedDistributions.logmass(
-        d::PrimaryCensored, from::Real, to::Real
-    )
-    return logmass(_convolved(d), from, to)
-end

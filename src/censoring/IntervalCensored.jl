@@ -567,14 +567,9 @@ function _batched_cdf(dist, xs::AbstractVector)
 end
 _batched_cdf(dist::PrimaryCensored, xs::AbstractVector) =
     cdf(_convolved(dist), xs)
-function _batched_cdf(dist::_MixturePrimaryCensored, xs::AbstractVector)
-    p = probs(dist.dist)
-    total = p[1] .* _batched_cdf(_component(dist, 1), xs)
-    for k in 2:length(p)
-        total = total .+ p[k] .* _batched_cdf(_component(dist, k), xs)
-    end
-    return total
-end
+# A mixture takes its components one at a time at each point.
+_batched_cdf(dist::_MixturePrimaryCensored, xs::AbstractVector) =
+    [cdf(dist, x) for x in xs]
 
 @doc """
     _each_share(share, outside, d, x)

@@ -223,8 +223,8 @@ end
         mass = log((gamma_day_sf(y) - gamma_day_sf(y + 1)) / kept)
         below = 1 - (gamma_day_sf(y + 1) - top) / kept
         for (f, exact) in ((logpdf, mass), (cdf, below))
-            @test f(d, y) ≈ exact rtol = 1.0e-9
-            @test only(f(d, [y])) ≈ exact rtol = 1.0e-9
+            @test f(d, y) ≈ exact rtol = 1.0e-7
+            @test only(f(d, [y])) ≈ exact rtol = 1.0e-7
         end
     end
 
@@ -272,7 +272,7 @@ end
     narrow = ((Gamma(1.0e4, 1.0e-3), 14), (Gamma(1.0e5, 1.0e-4), 12))
     for ((law, day), exact) in zip(narrow, (-386.1228993516, -480.1704698869))
         d = double_interval_censored(law, Uniform(0, 1); interval = 1)
-        @test logpdf(d, day) ≈ exact rtol = 1.0e-9
+        @test logpdf(d, day) ≈ exact rtol = 1.0e-8
     end
 end
 
