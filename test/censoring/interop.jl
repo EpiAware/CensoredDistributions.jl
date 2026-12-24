@@ -303,3 +303,29 @@ end
     @test pdf(d, b) ≈ diff([0; cdf.(Normal(4, 2), [2.0, 5.0, 8.0]); 1])
     @test cdf.(d, b) ≈ cumsum(pdf.(d, b))
 end
+
+@testitem "a delay after a censored one keeps its accuracy" begin
+    using ConvolvedDistributions: convolved, density_breaks
+    using Distributions
+    using QuadGK: quadgk
+
+    # The density of a primary-censored delay has a corner at the end of the
+    # window, inside the range that the sum with a second delay runs over.
+    second = LogNormal(0.8, 0.5)
+    events = (Uniform(0, 1), ExponentiallyTilted(0.0, 1.0, 1.5))
+    for delay in (Gamma(2.0, 1.5), Exponential(2.0), Uniform(1, 3)),
+            event in events
+
+        first_ = primary_censored(delay, event)
+        breaks = sort(unique(density_breaks(first_)))
+        @test minimum(delay) + maximum(event) in breaks
+        total = convolved(first_, second)
+        for x in (1.5, 5.0, 9.0)
+            ends = [0.0; filter(b -> 0 < b < x, breaks); x]
+            exact, _ = quadgk(ends...; rtol = 1.0e-10) do t
+                return pdf(first_, t) * pdf(second, x - t)
+            end
+            @test logpdf(total, x) ≈ log(exact) atol = 1.0e-7
+        end
+    end
+end

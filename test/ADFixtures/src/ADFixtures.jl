@@ -1619,6 +1619,22 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             ),
             [2.0, 0.5], (Constant([2.0, 4.0, 6.0]),)
         )
+        # The first delay's density has a corner at the end of its window.
+        _push!(
+            "Convolved PrimaryCensored Exponential+Uniform then LogNormal",
+            (θ, obs) -> sum(
+                x -> logpdf(
+                    CensoredDistributions.ConvolvedDistributions.Convolved(
+                        (
+                            primary_censored(Exponential(θ[1]), U),
+                            LogNormal(θ[2], 0.4),
+                        )
+                    ), x
+                ),
+                obs
+            ),
+            [2.0, 0.5], (Constant([2.0, 4.0, 6.0]),)
+        )
         # Window masses, including the defective upper tail
         # `log(occ - F(lower))`.
         _push!(
