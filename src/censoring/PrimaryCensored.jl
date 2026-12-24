@@ -210,7 +210,9 @@ mean(d::PrimaryCensored) = mean(_convolved(d))
 var(d::PrimaryCensored) = var(_convolved(d))
 
 for f in (:cdf, :logcdf, :ccdf, :logccdf, :pdf, :logpdf)
-    @eval $f(d::PrimaryCensored, x::Real) = $f(_convolved(d), x)
+    direct = Symbol(:_direct_, f)
+    @eval $direct(d, x) = $f(_convolved(d), x)
+    @eval $f(d::PrimaryCensored, x::Real) = _score($direct, d, x)
 end
 
 # A mixture delay is the same mixture of its censored components. Evaluated one
@@ -243,8 +245,8 @@ for f in (:logcdf, :logccdf, :logpdf)
             # gradient in reverse mode, so it is not evaluated.
             $f === logpdf && !insupport(part, x) && continue
             term = log(p[k]) + $f(part, x)
-            term <= -Inf && continue
-            total = total <= -Inf ? term : logaddexp(total, term)
+            primal(term) == -Inf && continue
+            total = primal(total) == -Inf ? term : logaddexp(total, term)
         end
         return total
     end
@@ -293,22 +295,18 @@ end
 # itself `NaN` is passed on.
 function logpdf(d::Truncated{<:PrimaryCensored}, x::Real)
     lp = logpdf(d.untruncated, x) - d.logtp
-    possible = !(d.logtp <= -Inf) && _accept_truncated_draw(x, d.lower, d.upper)
+    possible = !_massless(d) && _accept_truncated_draw(x, d.lower, d.upper)
     return possible ? lp : oftype(lp, -Inf)
 end
 pdf(d::Truncated{<:PrimaryCensored}, x::Real) = exp(logpdf(d, x))
 
-# Shares of the kept mass, taken from whichever tail keeps their digits.
-# Distributions differences the CDF, which has rounded to one far in the tail.
+# Shares of the kept mass. Distributions differences the CDF, which has rounded
+# to one far in the tail.
 function cdf(d::Truncated{<:PrimaryCensored}, x::Real)
     side = _side_of_bounds(d, x)
     side < 0 && return zero(d.tp)
     side > 0 && return one(d.tp)
-    law = d.untruncated
-    below = _bottom_cdf(d)
-    mass = below > 0.5 ? _bottom_survival(d) - _ccdf_ad_safe(law, x) :
-        _cdf_ad_safe(law, x) - below
-    return _share_of_kept(d, mass)
+    return _share_between(d, oftype(float(x), -Inf), x)
 end
 function logcdf(d::Truncated{<:PrimaryCensored}, x::Real)
     side = _side_of_bounds(d, x)

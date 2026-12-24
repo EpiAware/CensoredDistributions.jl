@@ -26,10 +26,10 @@ EpiAwareADTools = "908e2895-a690-4874-a954-ca006cb9734d"
 [sources]
 CensoredDistributions = {path = ".."}
 ComposedDistributions = {rev = "4718a99ae7759de403450f6dc2d900242aacd470", url = "https://github.com/EpiAware/ComposedDistributions.jl"}
-ConvolvedDistributions = {rev = "bef517d60858769f3f47109334c3eda17b1106af", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
-EpiAwareADTools = {rev = "78b1b0fd220d5a002ca46e78d2ee56253bf946c5", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
-EpiAwarePackageTools = {rev = "28f8a33874e8ffc97c210bf31cedfeb03bd179f5", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
-ModifiedDistributions = {rev = "35df69a1e7ef15b469d0c6147140ef123dc87ae3", url = "https://github.com/EpiAware/ModifiedDistributions.jl"}
+ConvolvedDistributions = {rev = "56e339d179f41c2cb857a65e918912f46e59793b", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
+EpiAwareADTools = {rev = "e68050f9cbf5a19c4ac47419dc7858153b267ead", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
+EpiAwarePackageTools = {rev = "43dd5ea7923df7d62a46c454f5115eef3b0e62bd", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
+ModifiedDistributions = {rev = "67183ca9a45562a77a1e294b3cbb8aedd4f20508", url = "https://github.com/EpiAware/ModifiedDistributions.jl"}
 
 [compat]
 Aqua = "0.8"

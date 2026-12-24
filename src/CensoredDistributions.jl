@@ -52,8 +52,8 @@ using LogExpFunctions: logaddexp, logsubexp
 # Shared AD-safety machinery from EpiAwareADTools: the AD-safe cdf/logcdf hooks,
 # which route a `Gamma` through the gamma CDF whose per-backend rules the
 # analytical Weibull/Gamma path relies on.
-using EpiAwareADTools: cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe,
-    logccdf_ad_safe, primal
+using EpiAwareADTools: EpiAwareADTools, cdf_ad_safe, logcdf_ad_safe,
+    ccdf_ad_safe, logccdf_ad_safe, forward_differentiated, map_params, primal
 
 # Shared vocabulary owned by ConvolvedDistributions: the cdf-bracketing
 # quantile for duck-typed inputs, and `get_dist`/`get_dist_recursive`, which
@@ -106,6 +106,7 @@ include("censoring/window_mass.jl")
 
 include("utils/get_dist.jl")
 include("utils/CensoringIndicator.jl")
+include("utils/tape_nodes.jl")
 
 # Public API - functions that are part of public interface but not exported
 include("public.jl")

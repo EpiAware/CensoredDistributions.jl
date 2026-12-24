@@ -89,18 +89,31 @@ end
     end
 end
 
-@testitem "a vector asks for each interval end once" begin
-    using CensoredDistributions: _collect_unique_boundaries
+@testitem "a vector evaluates the inner cdf once at each interval end" begin
     using Distributions
+    using Distributions: ContinuousUnivariateDistribution
 
-    law = Normal(3.0, 1.0)
-    regular = interval_censored(law, 0.5)
-    ends = _collect_unique_boundaries(regular, [2.0, 2.3, 2.7, 3.0, 3.2])
-    @test ends == [2.0, 2.5, 3.0, 3.5]
-    @test eltype(_collect_unique_boundaries(regular, [2, 3, 4])) == Float64
-    arbitrary = interval_censored(law, [0.0, 2.0, 5.0, 8.0])
-    @test _collect_unique_boundaries(arbitrary, [1.0, 3.0, 6.0]) ==
-        [-Inf, 2.0, 5.0, 8.0]
+    struct Counted <: ContinuousUnivariateDistribution
+        asked::Vector{Float64}
+    end
+    Distributions.minimum(::Counted) = -Inf
+    Distributions.maximum(::Counted) = Inf
+    Distributions.params(::Counted) = (3.0, 1.0)
+    Distributions.cdf(d::Counted, x::Real) =
+        (push!(d.asked, x); cdf(Normal(3.0, 1.0), x))
+    Distributions.logcdf(d::Counted, x::Real) = logcdf(Normal(3.0, 1.0), x)
+    Distributions.logccdf(d::Counted, x::Real) = logccdf(Normal(3.0, 1.0), x)
+
+    law = Counted(Float64[])
+    for (intervals, ends) in (
+            (0.5, [2.0, 2.5, 3.0, 3.5]), ([0.0, 2.0, 5.0], [2.0, 5.0]),
+        )
+        empty!(law.asked)
+        xs = [3.2, 2.0, 2.3, 2.7, 3.0]
+        masses = pdf(interval_censored(law, intervals), xs)
+        @test sort(law.asked) == ends
+        @test masses == pdf.(interval_censored(Normal(3.0, 1.0), intervals), xs)
+    end
 end
 
 @testitem "IntervalCensored logpdf where the mass underflows" begin
@@ -205,10 +218,6 @@ end
         @test isequal(
             CensoredDistributions._batched_cdf(dist, xs),
             [CensoredDistributions._cdf_ad_safe(dist, x) for x in xs]
-        )
-        @test isequal(
-            CensoredDistributions._batched_ccdf(dist, xs),
-            [CensoredDistributions._ccdf_ad_safe(dist, x) for x in xs]
         )
     end
 end
@@ -356,9 +365,13 @@ end
     d = double_interval_censored(
         Gamma(2.0, 1.5), Uniform(0, 1); upper = 60, interval = 1
     )
-    @test all(isapprox.(pdf.(d, ys), exact; rtol = 1.0e-10))
-    @test all(isapprox.(pdf(d, ys), exact; rtol = 1.0e-10))
-    @test all(isapprox.(logpdf(d, ys), log.(exact); atol = 1.0e-10))
+    # A mass is right to about 1e-12, and its log to nine digits.
+    for (f, atol, exact) in (
+            (pdf, 1.0e-12, exact), (logpdf, 1.0e-10, log.(exact)),
+        )
+        @test f.(d, ys) ≈ exact atol = atol
+        @test f(d, ys) ≈ exact atol = atol
+    end
 end
 
 @testitem "Interval censoring groups a truncated count exactly" begin
@@ -393,8 +406,10 @@ end
         )
         d = interval_censored(law, 7)
         for s in starts
-            @test pdf(d, s) ≈ exact(law, s:(s + 6)) rtol = 1.0e-9
-            @test pdf(d, [s])[1] ≈ exact(law, s:(s + 6)) rtol = 1.0e-9
+            mass = exact(law, s:(s + 6))
+            @test pdf(d, s) ≈ mass atol = 1.0e-12
+            @test logpdf(d, s) ≈ log(mass) rtol = 1.0e-9
+            @test only(logpdf(d, [s])) ≈ log(mass) rtol = 1.0e-9
         end
     end
     # Boundaries that do not start at zero, with a gap below.

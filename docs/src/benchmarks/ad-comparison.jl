@@ -221,6 +221,7 @@ end
 ## backend: the page says it crashed and CI gets a warning annotation. It is not
 ## retried. A worker that exits with a Julia error is a bug, and fails the build.
 live_failures = Pair{String, String}[]
+failure_output = String[]
 crashes = NamedTuple{
     (:backend, :reason, :scenario), Tuple{String, String, String},
 }[]
@@ -271,23 +272,35 @@ function report_crash(backend, reason, scenario)
     return nothing
 end
 
+## A failed worker's output from its error onwards, where the exception is, or
+## else its last lines.
+function output_excerpt(log_file)
+    lines = readlines(log_file)
+    at = findfirst(startswith("ERROR"), lines)
+    at === nothing && return join(last(lines, 20), "\n")
+    return join(lines[at:min(at + 29, end)], "\n")
+end
+
 ## One backend's rows as `(scenario, time in seconds, bytes)`, or `nothing`
 ## when its process crashed or failed.
 function measure_backend(entry, names_file)
     out_file = tempname()
     log_file = tempname()
-    cmd = `$(Base.julia_cmd()) --project=$(Base.active_project()) -e $BACKEND_WORKER $(entry.name) $names_file $out_file`
+    ## Colour codes would end up in the build error.
+    cmd = `$(Base.julia_cmd()) --color=no --project=$(Base.active_project()) -e $BACKEND_WORKER $(entry.name) $names_file $out_file`
     proc = run(pipeline(ignorestatus(cmd); stdout = log_file, stderr = log_file))
     rows, scenario = read_worker(out_file)
     success(proc) && return rows
     reason = crash_reason(proc)
-    tail = join(last(readlines(log_file), 20), "\n")
+    output = output_excerpt(log_file)
     if reason === nothing
         reason = "exit code $(proc.exitcode)"
-        @warn "AD backend $(entry.name) failed while measuring ($reason)" tail
         push!(live_failures, entry.name => reason)
+        ## A cell's warnings are captured into the page, so the output goes in
+        ## the build error, which reaches the CI log.
+        push!(failure_output, "$(entry.name), on $scenario:\n$output")
     else
-        @warn "AD backend $(entry.name) crashed ($reason) on $scenario" tail
+        @warn "AD backend $(entry.name) crashed ($reason) on $scenario" output
         report_crash(entry.name, reason, scenario)
     end
     return nothing
@@ -308,13 +321,13 @@ function measure_backends()
             time_us = time * 1.0e6
             bytes_kb = bytes / 1024
             (isfinite(time_us) && isfinite(bytes_kb)) || continue
-            push!(rows, (entry.name, scenario, time_us, bytes_kb))
+            push!(rows, (; backend = entry.name, scenario, time_us, bytes_kb))
         end
     end
     isempty(live_failures) || error(
         "AD backends stopped while being measured: ",
         join((string(n, " (", r, ")") for (n, r) in live_failures), ", "),
-        ". The reason and the last output of each are in the log above."
+        ".\n\n", join(failure_output, "\n\n")
     )
     return DataFrame(rows)
 end

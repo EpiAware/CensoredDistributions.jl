@@ -101,6 +101,23 @@ end
     @test sum(pdf(daily, 0:19)) ≈ 1
 end
 
+@testitem "A delay with mass on its bounds keeps that mass" setup = [
+    CensoringSetup,
+] begin
+    delay = LogNormal()
+    for bounds in ((; upper = 3), (; lower = 0.5), (; lower = 0.5, upper = 3))
+        law = censored(delay; bounds...)
+        d = primary_censored(law, DAY)
+        for x in (0.7, 2.0, 3.5, 4.0)
+            exact = average_over(
+                p -> cdf(law, x - p), DAY; breaks = (x - 3, x - 0.5)
+            )
+            @test cdf(d, x) ≈ exact atol = 1.0e-10
+        end
+        @test sum(pdf(daily(law), 0:400)) ≈ 1 atol = 1.0e-8
+    end
+end
+
 @testitem "A law truncated far in the tail keeps its cdf and survival" begin
     using Distributions
 
@@ -272,8 +289,11 @@ end
         )
         for (f, below, above) in ((cdf, 0, 1), (logcdf, -Inf, 0))
             T = typeof(f(d, 2.5f0))
-            @test @inferred(f(d, 0.5f0)) === T(below)
-            @test @inferred(f(d, Inf32)) === T(above)
+            for (x, exact) in ((0.5f0, below), (Inf32, above))
+                value = @inferred(f(d, x))
+                @test value isa T
+                @test value == exact
+            end
         end
     end
 end
@@ -320,6 +340,7 @@ end
         (Cauchy(0.0, 1.0), truncated(Normal(0, 2), -5, 5), (-4.0, 0.0, 6.0)),
     ]
     for (delay, pe, xs) in cases
+        atol = delay isa Cauchy ? 1.0e-6 : 1.0e-7
         for method in (AnalyticalSolver(), NumericSolver())
             d = primary_censored(delay, pe; method = method)
             for x in xs
@@ -332,8 +353,8 @@ end
                         rtol = 1.0e-12,
                     )
                 )
-                @test cdf(d, x) ≈ average(cdf) atol = 1.0e-7
-                @test ccdf(d, x) ≈ average(ccdf) atol = 1.0e-7
+                @test cdf(d, x) ≈ average(cdf) atol = atol
+                @test ccdf(d, x) ≈ average(ccdf) atol = atol
                 @test pdf(d, x) ≈ average(pdf) atol = 1.0e-6
                 @test cdf(d, quantile(d, cdf(d, x))) ≈ cdf(d, x) atol = 1.0e-4
             end

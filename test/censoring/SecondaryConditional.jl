@@ -30,6 +30,73 @@
     @test maximum(pc_inf) == Inf
 end
 
+@testitem "Latent records average to the marginal at every value" setup = [
+    CensoringSetup,
+] begin
+    primary = primary_censored(DELAY, DAY)
+    bounds = [2, 4, 8]
+    laws = (
+        # The end boundaries hold the mass outside them.
+        (interval_censored(primary, bounds), bounds),
+        (
+            interval_censored(
+                truncated(primary; lower = 1, upper = 20), bounds
+            ),
+            bounds,
+        ),
+        (daily(), (0, 3, 60, 400)),
+        (daily(; lower = 2, upper = 9), 0:9),
+    )
+    for (d, ys) in laws, y in ys
+        averaged = average_over(DAY; breaks = (0.5,)) do p
+            return pdf(PrimaryConditional(d, p), y)
+        end
+        @test averaged ≈ pdf(d, y) rtol = 1.0e-7 atol = 1.0e-12
+        ps = [0.1, 0.6]
+        @test logpdf(PrimaryConditional(d, ps), [y, y]) ≈
+            sum(logpdf(PrimaryConditional(d, p), y) for p in ps)
+    end
+end
+
+@testitem "Latent draws past the boundaries are recorded on the end ones" setup = [
+    CensoringSetup,
+] begin
+    bounds = [2, 4, 8]
+    d = interval_censored(primary_censored(DELAY, DAY), bounds)
+    pc = PrimaryConditional(d, 0.5)
+    n = 20_000
+    draws = rand(Xoshiro(1), pc, n)
+    @test sort(unique(draws)) == bounds
+    for b in bounds
+        chance = pdf(pc, b)
+        spread = sqrt(chance * (1 - chance) / n)
+        @test count(==(b), draws) / n ≈ chance atol = 5 * spread
+    end
+end
+
+@testitem "A latent record keeps its score when its mass underflows" setup = [
+    CensoringSetup,
+] begin
+    d = daily(Gamma(2.0, 1.0))
+    tail(x) = log1p(x) - x
+    exact(y, p) = tail(y - p) + log1p(-exp(tail(y + 1 - p) - tail(y - p)))
+    @test logpdf(PrimaryConditional(d, 0.5), 800) ≈ exact(800, 0.5)
+    # Beside a record that does not underflow, and one that is impossible.
+    ys = [800, 5]
+    ps = [0.1, 0.6]
+    @test logpdf(PrimaryConditional(d, ps), ys) ≈ sum(exact.(ys, ps))
+    @test logpdf(PrimaryConditional(d, [0.1, 7.0]), ys) == -Inf
+    bounded = daily(Gamma(2.0, 1.0); lower = 2, upper = 9)
+    @test logpdf(PrimaryConditional(bounded, ps), [3, 9]) == -Inf
+    # A delay whose kept mass underflows still has its log.
+    law = Normal(1000, 1)
+    kept = truncated(law; upper = 10)
+    d = interval_censored(primary_censored(kept, DAY), 1)
+    share(y, p) = logcdf(law, y + 1 - p) - logcdf(law, 10)
+    @test logpdf(PrimaryConditional(d, 0.5), 6) ≈ share(6, 0.5)
+    @test logpdf(PrimaryConditional(d, ps), [6, 7]) ≈ sum(share.([6, 7], ps))
+end
+
 @testitem "PrimaryConditional support on arbitrary interval boundaries" begin
     using Distributions
 
@@ -39,8 +106,9 @@ end
 
     pc = PrimaryConditional(d, 0.4)
     @test minimum(pc) == 0.0
-    # The delay is unbounded, so the top is the last interval start.
-    @test maximum(pc) == 7.0
+    # The delay is unbounded, and the last boundary holds the mass above it.
+    @test maximum(pc) == 10.0
+    @test insupport(pc, 10.0)
     @test insupport(pc, 3.0)
     @test minimum(PrimaryConditional(d, 3.0)) == 2.5
 

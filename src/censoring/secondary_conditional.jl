@@ -77,7 +77,7 @@ end
 # Whether the truncation keeps any of the law's mass. A `NaN` mass passes, so
 # that the score is `NaN` too.
 _has_mass(::Nothing) = true
-_has_mass(logZ) = !(logZ <= -Inf)
+_has_mass(logZ) = !(primal(logZ) == -Inf)
 
 @inline _logZ_or_zero(logZ, ref) = isnothing(logZ) ? zero(ref) : logZ
 @inline function _continuous_lower(delay, lower, p)
@@ -113,7 +113,7 @@ function _interval_maximum(width::Real, c_hi)
     return fl < c_hi ? fl : fl - width
 end
 function _interval_maximum(boundaries::AbstractVector, c_hi)
-    for i in (length(boundaries) - 1):-1:1
+    for i in length(boundaries):-1:1
         boundaries[i] < c_hi && return boundaries[i]
     end
     return boundaries[1]
@@ -127,7 +127,7 @@ function insupport(d::_SecondaryConditional, y::Real)
     return _secondary_insupport(d.interval, d, y)
 end
 function _secondary_insupport(interval, d::_SecondaryConditional, y::Real)
-    lo, hi = _interval_bounds(interval, y)
+    lo, hi = _mass_bounds(interval, y)
     c_lo = _continuous_lower(d.delay, d.lower, d.p)
     c_hi = _continuous_upper(d.delay, d.upper, d.p)
     return hi > c_lo && lo < c_hi
@@ -169,32 +169,23 @@ function mean(d::_SecondaryConditional)
     )
 end
 
-# Interval-censored secondary: the mass of the total `p + delay` over the
-# interval `[lo, hi)` containing `y`, clamped to `[c_lo, c_hi]` and scaled by Z.
+# Interval-censored secondary: the mass of the total `p + delay` recorded at
+# `y`, clamped to the truncation bounds and scaled by Z. The bounds and the mass
+# are those of the marginal `IntervalCensored` law.
 function _secondary_logpdf(interval, d::_SecondaryConditional, y::Real)
-    lo_raw, hi_raw = _interval_bounds(interval, y)
-    c_lo = _continuous_lower(d.delay, d.lower, d.p)
-    c_hi = _continuous_upper(d.delay, d.upper, d.p)
-    lo = max(lo_raw, c_lo) - d.p
-    hi = min(hi_raw, c_hi) - d.p
+    lo_raw, hi_raw = _mass_bounds(interval, y)
+    first_y = max(lo_raw, _continuous_lower(d.delay, d.lower, d.p))
+    last_y = min(hi_raw, _continuous_upper(d.delay, d.upper, d.p))
+    lo, hi = _delay_until(first_y, d.p), _delay_until(last_y, d.p)
     hi > lo && _has_mass(d.logZ) || return oftype(float(y) - float(d.p), -Inf)
-    mass = _delay_cdf(d.delay, hi) - _delay_cdf(d.delay, lo)
-    mass <= zero(mass) && return oftype(float(mass), -Inf)
-    return log(mass) - _logZ_or_zero(d.logZ, mass)
+    log_mass = _log_share_between(d.delay, lo, hi)
+    return log_mass - _logZ_or_zero(d.logZ, log_mass)
 end
 
-# Delay cdf contributing zero below its support and one above its support
-# (the below-primary clamp can put the lower edge at the boundary). Omitting
-# the sub-support term rather than calling `cdf` there keeps the value and gives
-# a finite AD gradient (`d/dσ cdf(LogNormal, 0)` is `0 * Inf = NaN`), while
-# typing the constant boundary with `partype(delay)` avoids `Float64`/`Dual`
-# type splits and `cdf_ad_safe` keeps `Gamma` shape derivatives differentiable.
-@inline function _delay_cdf(delay, x)
-    T = promote_type(typeof(float(x)), _partype(delay))
-    x <= minimum(delay) && return zero(T)
-    x >= maximum(delay) && return one(T)
-    return _cdf_ad_safe(delay, x)
-end
+# The delay that puts the observed time at `x`. An infinite `x` is kept
+# constant: with a derivative, ForwardDiff does not find it equal to the end of
+# the support.
+_delay_until(x, p) = isfinite(x) ? x - p : oftype(x - p, x)
 
 # Continuous secondary (truncated but not interval-censored): the shifted delay
 # density inside the truncation window, scaled by Z.
@@ -206,21 +197,11 @@ function _secondary_logpdf(::Nothing, d::_SecondaryConditional, y::Real)
     return lp - _logZ_or_zero(d.logZ, lp)
 end
 
-# Draw an observed time given `p`: the total `p + delay` restricted to valid
-# support and bounds, then floored to its interval (the continuous total when
-# there is no interval). For interval-censored pipelines `upper` is strict and
-# the floored bin start must stay strictly below `upper` (plus inside
-# `[boundaries[1], boundaries[end])` for arbitrary boundaries) so every draw has
-# finite `logpdf`.
-function _in_secondary_support(interval::Real, upper, lower, total)
-    lower <= total < upper || return false
-    return _floor_to_interval(total, interval) < upper
-end
-function _in_secondary_support(boundaries::AbstractVector, upper, lower, total)
-    (lower <= total < upper && boundaries[1] <= total < boundaries[end]) ||
-        return false
-    return first(_interval_bounds(boundaries, total)) < upper
-end
+# Draw an observed time given `p`: the total `p + delay` restricted to the
+# truncation bounds, then recorded at its interval (the continuous total when
+# there is no interval). Inside a pipeline with intervals `upper` is strict, so
+# every draw has a finite `logpdf`.
+_in_secondary_support(interval, upper, lower, total) = lower <= total < upper
 _in_secondary_support(::Nothing, upper, lower, total) = lower <= total <= upper
 
 function Base.rand(rng::AbstractRNG, d::_SecondaryConditional)
@@ -237,7 +218,10 @@ function Base.rand(rng::AbstractRNG, d::_SecondaryConditional)
         )
     )
 end
-_floor_observed(interval, total) = first(_interval_bounds(interval, total))
+_floor_observed(width::Real, total) = _floor_to_interval(total, width)
+function _floor_observed(boundaries::AbstractVector, total)
+    return _find_interval_boundary(total, boundaries)
+end
 _floor_observed(::Nothing, total) = total
 
 # --- Batched latent conditional -------------------------------------------
@@ -263,61 +247,47 @@ function _latent_batched_logpdf(
     return _latent_batched_logpdf(d.dist, ys, ps)
 end
 
-# Interval-censored or truncated pipeline. A regular interval width takes the
-# vectorised path; arbitrary boundaries and the uncensored window are scored
-# one record at a time.
+# Truncated but not interval-censored: one record at a time. An explicit loop
+# rather than `sum` over a generator, whose closure would hold the constant `ys`
+# next to the active `ps`, which strict Enzyme rejects.
 function _latent_batched_logpdf(
-        d::Union{IntervalCensored, Truncated}, ys::AbstractVector,
-        ps::AbstractVector
+        d::Truncated, ys::AbstractVector, ps::AbstractVector
     )
-    meta = _unwrap_primary_censored(d)
-    return _batched_pipeline_logpdf(
-        meta.interval, meta.delay, meta.lower, meta.upper, meta.logZ, ys, ps
-    )
+    return _sum_records(d, ys, ps)
+end
+function _sum_records(d, ys, ps)
+    total = zero(promote_type(_partype(d), float(eltype(ps))))
+    for i in eachindex(ys, ps)
+        total += _score_given(d, ps[i], ys[i])
+    end
+    return total
 end
 
-# Regular-width interval: one vectorised pass. The interval `[lo, hi)`
-# containing each `y` is truncated to `[c_lo, c_hi)` (with the `_delay_cdf`
-# guard omitting sub-support terms), and the pipeline's `logZ` is subtracted
-# once per record. Infeasible records (`hi <= lo`) or float underflow
-# (`mass <= 0`) return `-Inf` while keeping `max(mass, tiny)` finite inside the
-# unselected `ifelse` branch so AD gradients remain finite.
-function _batched_pipeline_logpdf(
-        width::Real, delay, lower, upper, logZ, ys, ps
+# Interval-censored: one vectorised pass, or one node for each record on a tape.
+function _latent_batched_logpdf(
+        d::IntervalCensored, ys::AbstractVector, ps::AbstractVector
     )
-    los = _floor_to_interval.(ys, width)
-    his = los .+ width
-    min_d = minimum(delay)
-    max_d = maximum(delay)
-    lo_total = isfinite(min_d) ? max.(los, lower, ps .+ min_d) :
-        max.(los, lower)
-    hi_total = isfinite(max_d) ? min.(his, upper, ps .+ max_d) :
-        min.(his, upper)
-    lo = lo_total .- ps
-    hi = hi_total .- ps
+    _on_tape(d, ps) && return _sum_records(d, ys, ps)
+    (; delay, lower, upper, interval, logZ) = _unwrap_primary_censored(d)
+    bounds = _mass_bounds.(Ref(interval), ys)
+    first_x, last_x = minimum(delay), maximum(delay)
+    lo = _delay_until.(max.(first.(bounds), lower), ps)
+    hi = _delay_until.(min.(last.(bounds), upper), ps)
+    isfinite(first_x) && (lo = max.(lo, first_x))
+    isfinite(last_x) && (hi = min.(hi, last_x))
     mass = _delay_cdf.(Ref(delay), hi) .- _delay_cdf.(Ref(delay), lo)
-    tiny = floatmin(float(promote_type(eltype(ys), typeof(width))))
-    logterms = @. ifelse(
-        (hi > lo) & !(mass <= zero(mass)), log(max(mass, tiny)),
-        oftype(mass, -Inf)
-    )
-    lz = _logZ_or_zero(logZ, zero(eltype(logterms)))
-    total = sum(logterms)
+    # A small mass, or none, needs the log route.
+    all(>=(_SMALL_MASS), mass) || return _sum_records(d, ys, ps)
+    total = sum(log.(mass))
     _has_mass(logZ) || return oftype(total, -Inf)
-    return total - length(ys) * lz
+    return total - length(ys) * _logZ_or_zero(logZ, total)
 end
 
-# Arbitrary boundaries or a continuous (no-interval) window: score each record
-# via the scalar secondary conditional and sum.
-function _batched_pipeline_logpdf(
-        interval, delay, lower, upper, logZ, ys, ps
-    )
-    return sum(
-        _secondary_logpdf(
-            interval,
-            _SecondaryConditional(delay, lower, upper, interval, ps[i], logZ),
-            ys[i]
-        )
-            for i in eachindex(ys, ps)
-    )
+# The CDF of the delay. An edge of the support is not evaluated, because its
+# gradient can be `NaN`.
+function _delay_cdf(delay, x)
+    T = promote_type(typeof(float(x)), _partype(delay))
+    x <= minimum(delay) && return zero(T)
+    x >= maximum(delay) && return zero(T) + _total_mass(delay)
+    return _cdf_ad_safe(delay, x)
 end

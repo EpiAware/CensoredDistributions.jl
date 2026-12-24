@@ -20,13 +20,15 @@ outdir = ARGS[2]
 annotations = tempname()
 ENV["EPIAWARE_ANNOTATIONS"] = annotations
 
-Literate.markdown(
-    input,
-    outdir;
-    flavor = Literate.DocumenterFlavor(),
-    execute = true,
-    mdstrings = true,
-    credit = false
-)
-
-isfile(annotations) && print(read(annotations, String))
+try
+    Literate.markdown(
+        input,
+        outdir;
+        flavor = Literate.DocumenterFlavor(),
+        execute = true,
+        mdstrings = true,
+        credit = false
+    )
+finally
+    isfile(annotations) && print(read(annotations, String))
+end

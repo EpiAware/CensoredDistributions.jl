@@ -14,8 +14,8 @@ __precompile__(false)
 using CensoredDistributions
 using ModifiedDistributions: weight, thin, affine, modify, gate
 using Distributions: Distributions, MixtureModel, Gamma, LogNormal, Weibull,
-    Uniform, Normal, Pareto, Poisson, NegativeBinomial, Binomial,
-    truncated, pdf, logpdf, ccdf, logccdf, cdf, logcdf
+    Uniform, Normal, Pareto, Poisson, NegativeBinomial, Binomial, Exponential,
+    censored, truncated, pdf, logpdf, ccdf, logccdf, cdf, logcdf
 using ADTypes: ADTypes, AutoForwardDiff, AutoReverseDiff, AutoMooncake,
     AutoMooncakeForward, AutoEnzyme
 using DifferentiationInterface: DifferentiationInterface, Constant
@@ -142,6 +142,12 @@ function reference_function_overrides()
         end,
     )
 end
+
+# The score of a delay of type `D` plus a uniform day. A closure over `D` in a
+# loop would lose its type, and then Enzyme forward can be silently wrong.
+_day_score(::Type{D}) where {D} = (θ, obs) -> sum(
+    x -> logpdf(primary_censored(D(θ[1], θ[2]), Uniform(0.0, 1.0)), x), obs
+)
 
 @doc """
     _sum_records(f, θ, xs, ns)
@@ -376,6 +382,21 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             Constant(repeat([1, 2, 3], 32)),
         )
     )
+    # A whole delay distribution, as a renewal model convolves with. Most of its
+    # days are far in the tail.
+    _push!(
+        "DoubleIntervalCensored LogNormal sixty days",
+        (θ, days) -> sum(
+            log1p.(
+                days .* pdf(
+                    double_interval_censored(
+                        LogNormal(θ[1], θ[2]), Uniform(0.0, 1.0); interval = 1
+                    ), days
+                )
+            )
+        ),
+        [1.5, 0.5], (Constant(collect(0.0:60.0)),)
+    )
     # Truncated through the hook that types its bounds with `partype`.
     _push!(
         "IntervalCensored truncated_ad_safe PrimaryCensored fitted window",
@@ -413,6 +434,76 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             )
         ),
         [2.0, 1.5, 1.3], (Constant([3.3, 7.2]),)
+    )
+    # A width that puts a value on an edge of the window.
+    _push!(
+        "DoubleIntervalCensored Gamma+Uniform fitted width at the window",
+        (θ, obs) -> sum(
+            logpdf(
+                double_interval_censored(
+                    Gamma(θ[1], θ[2]), Uniform(0.0, 1.0); interval = θ[3]
+                ), obs
+            )
+        ),
+        [2.0, 1.5, 1.0], (Constant([3.3, 7.2]),)
+    )
+    # A window fitted at the length of a day, so that two edges of each day
+    # read the delay at the same point.
+    _push!(
+        "DoubleIntervalCensored Gamma+Uniform fitted window batched",
+        (θ, obs) -> sum(
+            logpdf(
+                double_interval_censored(
+                    Gamma(θ[1], θ[2]), Uniform(0.0, θ[3]); interval = 1
+                ), obs
+            )
+        ),
+        [2.0, 1.5, 1.0], (Constant([0.0, 1.0, 2.0, 3.0]),)
+    )
+    # A fitted bound on the edge of a day.
+    _push!(
+        "DoubleIntervalCensored Gamma+Uniform fitted upper on a day edge",
+        (θ, obs) -> sum(
+            logpdf(
+                double_interval_censored(
+                    Gamma(θ[1], θ[2]), Uniform(0.0, 1.0);
+                    upper = θ[3], interval = 1
+                ), obs
+            )
+        ),
+        [2.0, 1.5, 10.0], (Constant([1.0, 3.0, 7.0]),)
+    )
+    _push!(
+        "PrimaryCensored LogNormal truncated at the window width",
+        (θ, obs) -> begin
+            law = primary_censored(LogNormal(θ[1], θ[2]), Uniform(0.0, 1.0))
+            sum(x -> logpdf(truncated(law; lower = θ[3]), x), obs)
+        end,
+        [1.0, 0.75, 1.0], (Constant([3.0, 5.0]),)
+    )
+    _push!(
+        "IntervalCensored truncated Gamma",
+        (θ, obs) -> sum(
+            logpdf(
+                interval_censored(
+                    truncated_ad_safe(Gamma(θ[1], θ[2]), nothing, 10.0), 1.0
+                ), obs
+            )
+        ),
+        [2.0, 1.5], (Constant([1.0, 3.0, 7.0]),)
+    )
+    # A delay with mass on its bounds.
+    _push!(
+        "DoubleIntervalCensored censored LogNormal",
+        (θ, obs) -> sum(
+            logpdf(
+                double_interval_censored(
+                    censored(LogNormal(θ[1], θ[2]); lower = 0.5, upper = 3.0),
+                    Uniform(0.0, 1.0); interval = 1
+                ), obs
+            )
+        ),
+        [1.0, 0.75], (Constant([0.0, 1.0, 2.0, 3.0]),)
     )
     _push!(
         "PrimaryCensored Weibull+Uniform numerical",
@@ -452,6 +543,30 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             )
         ),
         [2.0, 1.5, 0.1, 1.3], (Constant([2.0, 5.0, 9.0, 15.0]),)
+    )
+
+    # An observation one window width past zero reads the delay CDF at zero.
+    for (label, delay, θ) in (
+            ("Gamma", Gamma, [2.0, 1.5]),
+            ("Gamma shape below one", Gamma, [0.5, 1.5]),
+            ("LogNormal", LogNormal, [1.5, 0.75]),
+            ("Weibull", Weibull, [2.0, 1.5]),
+            ("Weibull shape below one", Weibull, [0.5, 1.5]),
+        )
+        _push!(
+            "PrimaryCensored $(label)+Uniform at the window width",
+            _day_score(delay), θ, (Constant([1.0, 2.0]),)
+        )
+    end
+    # An observation before the window ends.
+    _push!(
+        "PrimaryCensored Exponential+Uniform inside the window",
+        (θ, obs) -> sum(
+            x -> logpdf(
+                primary_censored(Exponential(θ[1]), Uniform(0.0, 1.0)), x
+            ), obs
+        ),
+        [2.0], (Constant([0.5, 2.0]),)
     )
 
     # ExponentiallyTilted primary event, with the scalar `r` parameter of
@@ -1221,8 +1336,70 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             [2.0, 1.5], (Constant(3.0),)
         )
 
+        # Records in the upper tail, and mass outside the end boundaries.
+        _push!(
+            "PrimaryConditional LogNormal upper tail",
+            (θ, y) -> logpdf(
+                PrimaryConditional(
+                    double_interval_censored(
+                        LogNormal(θ[1], θ[2]), Uniform(0.0, 1.0); interval = 1
+                    ), [θ[3], θ[4]]
+                ), y
+            ),
+            [1.5, 0.75, 0.3, 0.8], (Constant([12.0, 200.0]),)
+        )
+        # One record's mass underflows, so each is scored alone.
+        _push!(
+            "PrimaryConditional Gamma underflowed mass",
+            (θ, y) -> logpdf(
+                PrimaryConditional(
+                    double_interval_censored(
+                        Gamma(θ[1], θ[2]), Uniform(0.0, 1.0); interval = 1
+                    ), [θ[3], θ[4]]
+                ), y
+            ),
+            [2.0, 1.0, 0.1, 0.6], (Constant([800.0, 5.0]),)
+        )
+        _push!(
+            "PrimaryConditional Gamma end boundaries",
+            (θ, y) -> logpdf(
+                PrimaryConditional(
+                    interval_censored(
+                        primary_censored(
+                            Gamma(θ[1], θ[2]), Uniform(0.0, 1.0)
+                        ), [2.0, 4.0, 8.0]
+                    ), [θ[3], θ[4]]
+                ), y
+            ),
+            [2.0, 1.5, 0.3, 0.8], (Constant([2.0, 8.0]),)
+        )
+
+        # A fitted primary time for a record on the first, a middle and the
+        # last boundary, alone and together.
+        for (label, upper) in (("", nothing), (" truncated", 20.0))
+            censor(θ) = interval_censored(
+                truncated(
+                    primary_censored(
+                        LogNormal(θ[1], θ[2]), Uniform(0.0, 1.0)
+                    ); upper
+                ), [2.0, 4.0, 6.0]
+            )
+            _push!(
+                "PrimaryConditional fitted primary at each boundary" * label,
+                (θ, ys) -> begin
+                    d = censor(θ)
+                    total = logpdf(PrimaryConditional(d, θ[3:5]), ys)
+                    for i in eachindex(ys)
+                        total += logpdf(PrimaryConditional(d, θ[2 + i]), ys[i])
+                    end
+                    return total
+                end,
+                [1.4, 0.5, 0.3, 0.6, 0.8], (Constant([2.0, 4.0, 6.0]),)
+            )
+        end
+
         # Gamma delay through batched latent double_interval_censored (exercises
-        # `cdf_ad_safe` inside `_delay_cdf` alongside `_secondary_logZ`).
+        # `cdf_ad_safe` alongside the shared truncation constant).
         _push!(
             "Latent double_interval_censored Gamma batched logpdf",
             (
