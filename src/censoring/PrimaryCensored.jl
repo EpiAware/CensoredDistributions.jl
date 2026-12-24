@@ -297,8 +297,8 @@ end
 
 # A truncation that keeps none of the law's mass makes every value impossible.
 # Dividing by that mass would give an infinite or `NaN` density. A mass that is
-# itself `NaN` is passed on. Each method is one node on a ReverseDiff tape, which
-# would otherwise keep the choices made here.
+# itself `NaN` is passed on. Each method is one node on a ReverseDiff tape,
+# which would otherwise keep the choices made here.
 function logpdf(d::Truncated{<:PrimaryCensored}, x::Real)
     return _score(_kept_logpdf, d, x)
 end
