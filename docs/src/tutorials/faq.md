@@ -84,8 +84,9 @@ weekly_expected = Convolution(weekly_delay; lags = 7, width = 7)(infections)
 See [Choosing a backend](@ref ad-backends) on the AD comparison page for a worked example and per-backend timings.
 The CI badges on the repo README track which backend/scenario pairs currently pass.
 
-With ReverseDiff, build a truncated delay or primary event that has fitted parameters with `truncated_ad_safe` from EpiAwareADTools, in place of `truncated`.
-A compiled tape can otherwise give wrong gradients at new parameters, and a truncated `Gamma` gives an error.
+On any backend, build a truncated delay or primary event that has fitted parameters with `truncated_ad_safe` from EpiAwareADTools, in place of `truncated`.
+With `truncated`, gradients can be wrong when very little of the law is kept.
+A compiled ReverseDiff tape can also give wrong gradients at new parameters, and ReverseDiff gives an error for a truncated `Gamma`.
 The bounds given to `double_interval_censored` need no such care.
 
 With Enzyme in forward mode, pass data and settings into the function that scores them by position, rather than reading them from global variables:

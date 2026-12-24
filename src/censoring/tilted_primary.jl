@@ -13,9 +13,12 @@ const _TiltedPairOrUniform = Union{
 
 # Each function takes the closed form where that is accurate and quadrature
 # elsewhere. A batch of points shares its quadrature, which is faster than both.
-for f in (:cdf, :logcdf, :ccdf)
-    convolved, window = Symbol(:convolved_, f), Symbol(:tilted_window_, f)
-    @eval function ConvolvedDistributions.$convolved(
+for (f, window) in (
+        (:convolved_cdf, tilted_window_cdf),
+        (:convolved_logcdf, tilted_window_logcdf),
+        (:convolved_ccdf, tilted_window_ccdf),
+    )
+    @eval function ConvolvedDistributions.$f(
             ::Convolved, parts::_TiltedPairOrUniform, x::Real,
             m::AnalyticalSolver
         )
