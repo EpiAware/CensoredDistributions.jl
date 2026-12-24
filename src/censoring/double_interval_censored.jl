@@ -102,13 +102,15 @@ distributions as described in [park2024estimating](@cite) and
 3. **Secondary censoring**: Models interval censoring effects (e.g., daily
    reporting)
 """
-function double_interval_censored(
+@inline function double_interval_censored(
         dist, primary_event;
         lower::Union{Real, AbstractVector{<:Real}, Nothing} = nothing,
         upper::Union{Real, AbstractVector{<:Real}, Nothing} = nothing,
         interval::Union{Real, Nothing} = nothing,
         method = _DEFAULT_SOLVER
     )
+    # Inlined because, in a call that is not, Enzyme forward can take a global
+    # variable passed by keyword as its own derivative.
     # Start with primary censoring (always applied)
     pc = primary_censored(dist, primary_event; method = method)
     return _truncate_and_censor(pc, lower, upper, interval)
