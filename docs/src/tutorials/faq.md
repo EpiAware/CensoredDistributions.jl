@@ -115,7 +115,7 @@ Against an adaptive quadrature reference (QuadGK, `rtol = 1e-13`), the largest C
 | `LogNormal(1.5, 0.75)`, `ExponentiallyTilted(0, 1, 1.5)` | 3e-12 | 6e-16 |
 | `Weibull(0.8, 3)`, `ExponentiallyTilted(0, 1, 1.5)` | 2e-14 | 2e-14 |
 
-The tilted closed forms are used where the CDF is at most 0.5, and the general convolution path above that, because the closed forms lose precision in the upper tail.
+The tilted closed forms are used where their error is small, and the general convolution path elsewhere.
 Interval-censored masses in the upper tail are differenced on the survival side, so they keep their relative accuracy.
 The test suite checks far-tail log masses of a double interval censored Gamma against a `BigFloat` reference to a relative tolerance of `1e-10`.
 
