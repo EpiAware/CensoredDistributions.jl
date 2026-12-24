@@ -288,3 +288,22 @@ end
         @test all(isapprox.(pdf(d, days), exact; rtol = 1.0e-8))
     end
 end
+
+@testitem "BigFloat parameters give the Float64 scores" setup = [
+    CensoringSetup,
+] begin
+    d = daily()
+    wide = daily(LogNormal(big(1.5), big(0.75)), Uniform(big(0), big(1)))
+    ys = [1.0, 3.0]
+    for f in (pdf, logpdf, cdf)
+        @test f(wide, 3.0) isa BigFloat
+        @test f(wide, 3.0) ≈ f(d, 3.0) rtol = 1.0e-8
+    end
+    @test logpdf(wide, ys) ≈ logpdf(d, ys) rtol = 1.0e-8
+    @test cdf(wide, ys) ≈ cdf(d, ys) rtol = 1.0e-8
+    for p in (0.5, [0.5, 0.2])
+        y = p isa Real ? 3.0 : ys
+        @test logpdf(PrimaryConditional(wide, p), y) ≈
+            logpdf(PrimaryConditional(d, p), y) rtol = 1.0e-8
+    end
+end
