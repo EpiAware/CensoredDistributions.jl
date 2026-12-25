@@ -1,17 +1,20 @@
+# MANAGED by EpiAwarePackageTools.scaffold — do not edit by hand.
 # Configure Dependabot version updates
 # https://docs.github.com/github/administering-a-repository/configuration-options-for-dependency-updates
-
 version: 2
 updates:
-  # Enable version updates for GitHub Actions
+  # GitHub Actions: keeps the reusable-workflow pins (and any actions) current.
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
-    # Bundle every github-actions bump (third-party actions + the EpiAware
-    # reusable-workflow SHAs) into a single grouped PR per run, so one
-    # EpiAware/.github change no longer spawns a separate PR per workflow
-    # file that references it (#249).
+      # Daily, so a fix in shared workflows arrives within a day rather than
+      # a week. Grouping (below) makes this affordable: a daily run refreshes
+      # the one open grouped PR instead of opening more, at the cost of more
+      # CI runs than a weekly batch — a deliberate trade.
+      interval: "daily"
+    # Bundle every github-actions bump into a single grouped PR per run, so
+    # one EpiAware/.github change doesn't spawn a PR per referencing
+    # workflow file.
     groups:
       github-actions:
         patterns:
@@ -19,21 +22,24 @@ updates:
     open-pull-requests-limit: 10
     reviewers:
       - "seabbs"
-    assignees:
-      - "seabbs"
     commit-message:
       prefix: "ci"
       include: "scope"
 
-  # Enable version updates for Julia dependencies
-  # Uses workspace feature (Julia 1.12+) to coordinate updates across
-  # main package, test/, docs/, and benchmark/ environments
+  # Julia dependencies. Uses the workspace feature (Julia 1.12+) to coordinate
+  # updates across the main package, test/ and docs/. The isolated
+  # environments, including benchmark/ when benchmarks are enabled, are not
+  # workspace members and are watched by the entry below.
   - package-ecosystem: "julia"
     directory: "/"
     schedule:
-      interval: "weekly"
+      # Daily, as above. This ecosystem's refresh costs the most CI
+      # (the full test matrix reruns), so a package that would rather trade
+      # latency for runner time can set this to `weekly` — the grouping
+      # below is what actually matters.
+      interval: "daily"
     # One grouped PR per run for all Julia dependency bumps across the
-    # workspace environments, rather than a separate PR per package (#249).
+    # workspace environments, rather than a separate PR per package.
     groups:
       julia:
         patterns:
@@ -41,7 +47,64 @@ updates:
     open-pull-requests-limit: 10
     reviewers:
       - "seabbs"
-    assignees:
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+
+  # The isolated environments (`test/jet`, `test/formatter`, and with
+  # `ad = true` also `test/ad` and `test/ADFixtures`). These exist precisely so
+  # a heavy QA dependency's own pins cannot clash with the shared test deps, so
+  # they are deliberately NOT `[workspace]` members of the root Project.toml —
+  # which means the `directory: "/"` entry above has never seen them. Left
+  # unwatched, their pins drift away from the compat entries in
+  # `test/Project.toml`: a bump there goes green while the environment that
+  # actually runs the check stays on the old version, so the green tells you
+  # nothing about the new one.
+  #
+  # A glob rather than an explicit list because which of these directories
+  # exist is per-package: a `noad` package has no `test/ad` or
+  # `test/ADFixtures`, and an explicit path that does not exist fails the
+  # Dependabot run.
+  #
+  # Kept as its own entry, and its own group, so these land in a separate PR
+  # from the workspace bumps. That is the point: a JET or Runic minor
+  # is a breaking bump under 0.x semver and wants reviewing on its own, not
+  # bundled into a grouped PR alongside routine workspace updates.
+  - package-ecosystem: "julia"
+    directories:
+      - "/test/*"
+      # The docs project, and one environment per tutorial that needs its own.
+      # A tutorial environment resolves standalone rather than joining the
+      # root `[workspace]`, which is what lets two tutorials hold
+      # incompatible versions, and also what leaves nothing else watching
+      # them. Both depths are listed so an environment tree may mirror the
+      # tutorial tree: `*` is documented, `**` is not, so the recursive
+      # pattern is additive rather than relied on.
+      - "/docs"
+      - "/docs/environments/*"
+      - "/docs/environments/**"
+      - "/benchmark"
+    schedule:
+      interval: "daily"
+    # Runic is the kit's to move. Its pin in `test/formatter` must match the
+    # `.pre-commit-config.yaml` hook, which Dependabot does not watch, so a
+    # kit release bumps both together. Stdlibs ship with Julia and need no
+    # bound, but Dependabot would invent one at the current patch.
+    ignore:
+      - dependency-name: "Runic"
+      - dependency-name: "Statistics"
+      - dependency-name: "Random"
+      - dependency-name: "LinearAlgebra"
+      - dependency-name: "Test"
+      - dependency-name: "Dates"
+      - dependency-name: "Printf"
+      - dependency-name: "SparseArrays"
+    groups:
+      julia-isolated:
+        patterns:
+          - "*"
+    open-pull-requests-limit: 10
+    reviewers:
       - "seabbs"
     commit-message:
       prefix: "chore"

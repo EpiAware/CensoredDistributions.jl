@@ -3,7 +3,7 @@
 # Scenarios and the backend list are sourced from the `ADFixtures`
 # path package at `test/ADFixtures`, which also drives the test suite
 # (`test/ad/runtests.jl`) and the docs tutorial
-# (`docs/src/getting-started/tutorials/ad-backends.jl`). This keeps
+# (`docs/src/benchmarks/ad-comparison.jl`). This keeps
 # the three AD surfaces in lock-step.
 #
 # Each (scenario, backend) pair is first smoke-tested to make sure the
@@ -40,7 +40,8 @@ for scen in ad_scenarios
     for entry in ADFixtures.backends()
         grad_ok = try
             g = DifferentiationInterface.gradient(
-                scen.f, entry.backend, scen.x, scen.contexts...)
+                scen.f, entry.backend, scen.x, scen.contexts...
+            )
             g isa AbstractVector && all(isfinite, g)
         catch
             false
@@ -51,7 +52,8 @@ for scen in ad_scenarios
         backend = entry.backend
         x = scen.x
         contexts = scen.contexts
-        SUITE["AD gradients"][scen.name][entry.name] = @benchmarkable DifferentiationInterface.gradient(
-            $f, $backend, $x, $contexts...)
+        SUITE["AD gradients"][scen.name][entry.name] = @benchmarkable(
+            DifferentiationInterface.gradient($f, $backend, $x, $contexts...)
+        )
     end
 end

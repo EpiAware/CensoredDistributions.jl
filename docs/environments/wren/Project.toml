@@ -1,0 +1,27 @@
+[deps]
+AlgebraOfGraphics = "cbdf2221-f076-402e-a563-3d30da359d67"
+CairoMakie = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"
+CensoredDistributions = "b2eeebe4-5992-4301-9193-7ebc9f62c855"
+DataFramesMeta = "1313f7d8-7da2-5740-9ea0-a2ca25f37964"
+Dates = "ade2ca70-3891-5945-98fb-dc099432e06a"
+Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
+Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
+Literate = "98b081ad-f1c9-55d3-8b20-4c87d4299306"
+Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
+Wren = "bcabdda7-19af-429b-97ac-a6b557ca0f6c"
+
+[sources]
+CensoredDistributions = {path = "../../.."}
+
+[compat]
+AlgebraOfGraphics = "0.13"
+CairoMakie = "0.15"
+DataFramesMeta = "0.15"
+Dates = "1"
+Distributions = "0.25"
+Enzyme = "0.13"
+Literate = "2"
+Random = "1"
+Statistics = "1"
+Wren = "0.3"

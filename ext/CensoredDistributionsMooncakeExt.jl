@@ -1,20 +1,21 @@
 module CensoredDistributionsMooncakeExt
 
-using CensoredDistributions: _collect_unique_boundaries, IntervalCensored
+using CensoredDistributions: _primary_cuts, _quantile_and_density,
+    _sorted_unique_positions, _summed_intervals, _total_cuts
 using Mooncake: Mooncake
 
-# `_collect_unique_boundaries(d, x)` returns the batched-pdf boundaries:
-# functions of the (constant) lags `x` and interval spec, NOT the AD
-# parameters, so they carry no tangent. Without a rule Mooncake traces the
-# `unique`/sort internals (a `Dict` seen-set and a `Float64`->`UInt64`
-# bitcast it refuses, #699). `@zero_derivative` (both modes) runs the primal
-# and returns a zero tangent; the parameter gradient flows through the CDF
-# evaluation in `_compute_boundary_cdfs`, not here (#701).
-#
-# The gamma-CDF `@from_chainrules` lift formerly here now lives in
-# `EpiAwareADToolsMooncakeExt` (EpiAware/CensoredDistributions.jl#850); only
-# this censoring-specific boundary rule stays local.
+# Positions are whole numbers, so they have no derivative. Mooncake refuses the
+# bitcasts inside the sort that finds them.
 Mooncake.@zero_derivative Mooncake.DefaultCtx Tuple{
-    typeof(_collect_unique_boundaries), IntervalCensored, AbstractVector}
+    typeof(_sorted_unique_positions), AbstractVector,
+}
+Mooncake.@zero_derivative Mooncake.DefaultCtx Tuple{
+    typeof(_summed_intervals), Any, Any,
+}
+Mooncake.@zero_derivative Mooncake.DefaultCtx Tuple{typeof(_primary_cuts), Any}
+Mooncake.@zero_derivative Mooncake.DefaultCtx Tuple{typeof(_total_cuts), Any}
+Mooncake.@zero_derivative Mooncake.DefaultCtx Tuple{
+    typeof(_quantile_and_density), Any, Any,
+}
 
 end

@@ -1,9 +1,18 @@
 [deps]
 CensoredDistributions = "b2eeebe4-5992-4301-9193-7ebc9f62c855"
 ConvolvedDistributions = "f5b942c9-bc5b-4664-8486-7f531bb06742"
-Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
 EpiAwareADTools = "908e2895-a690-4874-a954-ca006cb9734d"
+EpiAwarePackageTools = "7aaea248-0d11-4a0d-a7dc-86da30abb951"
 JET = "c3a54625-cd67-489e-a8e7-0a5a0ff4e31b"
 
 [sources]
 CensoredDistributions = {path = "../.."}
+ConvolvedDistributions = {rev = "50dd8aceaec2e9a1fd80be0920699bbb970940a7", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
+EpiAwareADTools = {rev = "47c66224f70e08388ffecfef80064b6e1c9517c5", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
+EpiAwarePackageTools = {rev = "f0c0d3a398b7ee0f7f671c6525dd7221a3585f74", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
+
+[compat]
+ConvolvedDistributions = "0.5"
+EpiAwareADTools = "0.2.5"
+EpiAwarePackageTools = "0.6"
+JET = "0.11, 0.12, 0.13"

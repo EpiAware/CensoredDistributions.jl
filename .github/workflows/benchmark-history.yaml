@@ -1,0 +1,572 @@
+# MANAGED by EpiAwarePackageTools.scaffold — do not edit by hand.
+name: Benchmark history
+
+# Persistent benchmark timeline, run as a grid with one job per top-level
+# benchmark group (`BENCHMARK_SPLIT: groups`, or one job with `none`). A job
+# runs its group for each revision in turn on its own machine, each revision
+# in a fresh process with the pushed commit's script and `test/ADFixtures`.
+# A tag's results are cached per group, so a tag that has been measured is
+# never measured again. A final job merges the groups and deploys them.
+#
+# Persistent benchmark timeline. The PR-comparison workflow
+# (`benchmark.yaml`) runs on `pull_request` and only posts a base-vs-head
+# comment; it never records history. This workflow runs on pushes to `main`
+# and on tags, benchmarking the last few tagged releases plus HEAD so a
+# timeline accumulates. Triggers are disjoint from `benchmark.yaml`, so the
+# two never run on the same event.
+#
+# A package can list extra tiers (`benchmark_history_tiers`), for a grid too
+# slow for every push. Those run on the schedule alone, or one at a time by
+# hand through the dispatch's `tier` input, on the pushed commit only. Each
+# runs with `BENCHMARK_TIER` set to its name and deploys to its own
+# `history/tiers/<tier>/` folder. A push or tag times the default tier, with
+# `BENCHMARK_TIER` empty, and never touches that folder.
+#
+# Every Julia process here runs uninstrumented. Code-coverage counters
+# slow the code they instrument, so a job that publishes timings
+# collects no coverage and calls no action that adds a coverage flag of
+# its own.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+# `contents: write` lets JamesIves/github-pages-deploy-action push the
+# generated plots to the `benchmarks` branch.
+permissions:
+  contents: write
+
+# Serialise history deploys so concurrent pushes/tags don't race on the
+# `benchmarks` branch. Not keyed on ref, so a tag push and a main push queue
+# rather than clobber; cancel-in-progress: false keeps every recorded point.
+# A run of the extra tiers, scheduled or by hand, has a group of its own, so
+# a long tier never holds up a push. It deploys to a folder no other run
+# writes.
+concurrency:
+  group: benchmark-history-${{ (github.event_name == 'schedule' || inputs.tier) && 'tiers' || 'deploy' }}
+  cancel-in-progress: false
+
+# The thread count the benchmarks run on, how many of the newest tags join the
+# pushed commit in the grid, and the tiers timed. Set them with the
+# `benchmark_threads`, `benchmark_history_tags` and `benchmark_history_tiers`
+# scaffold options.
+env:
+  JULIA_NUM_THREADS: '1'
+  BENCHMARK_HISTORY_TAGS: 5
+  BENCHMARK_HISTORY_TIERS: default
+  BENCHMARK_SPLIT: groups
+  # The most samples a published benchmark keeps, 0 for all of them. Set it
+  # with the `benchmark_history_max_samples` scaffold option.
+  BENCHMARK_HISTORY_MAX_SAMPLES: 0
+  # Part of every cache key. Bump it to discard all cached results.
+  BENCHMARK_CACHE_EPOCH: 1
+
+jobs:
+  # The grid: the revisions (the newest tags plus the pushed commit) and the
+  # benchmark groups, one cell per top-level group of the suite or a single
+  # cell for all of it. On a tag push GITHUB_SHA already points at the tagged
+  # commit, so HEAD is the newest point either way. With no tags the revisions
+  # are the pushed commit alone, so `revs` never carries a leading comma,
+  # which benchpkg rejects. A scheduled run instead times each extra tier on
+  # the pushed commit alone, with a cell per tier and group, and a dispatch
+  # naming a `tier` times that tier alone the same way.
+  revs:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.grid.outputs.matrix }}
+      revs: ${{ steps.grid.outputs.revs }}
+      tiers: ${{ steps.grid.outputs.tiers }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1'
+
+      - uses: julia-actions/cache@v3
+
+      # benchpkg installs the package into its own temp project, where Pkg
+      # honours only the *active* project's `[sources]`. A dependency pinned
+      # there by git url/rev (not yet registered) cannot resolve in that temp
+      # project and fails with "has no known versions!". Register each
+      # such pin into a throwaway registry in this runner's depot instead:
+      # registries are depot-level, so the dependency then resolves by name
+      # in every environment on the runner. A package with no unregistered
+      # pins is a no-op.
+      #
+      # The scratch registry from an earlier run is stale (cached depot), so
+      # drop it first, before the guard: otherwise a package that has since
+      # dropped its pin is left with a registry still carrying the name,
+      # which fails the depot with a hash mismatch.
+      - name: Bootstrap registry for unregistered [sources] deps
+        run: |
+          rm -rf "${JULIA_DEPOT_PATH:-$HOME/.julia}/registries/EpiAwareScratch"
+          if ! grep -qE '^\[sources(\.|\])' Project.toml; then
+            echo "no [sources] section: nothing to register"
+            exit 0
+          fi
+          julia -e '
+            using Pkg
+            Pkg.activate(; temp = true)
+            Pkg.add([
+                Pkg.PackageSpec(name = "LocalRegistry"),
+                Pkg.PackageSpec(
+                    name = "EpiAwarePackageTools",
+                    url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "f0c0d3a398b7ee0f7f671c6525dd7221a3585f74")])
+            using EpiAwarePackageTools.Benchmarks: bootstrap_sources_registry
+            done = bootstrap_sources_registry(pwd())
+            println(isempty(done) ? "no unregistered [sources] deps" :
+                    "registered: " * join(done, ", "))'
+
+      # A cell's `tier` is the `BENCHMARK_TIER` it runs with, empty for the
+      # default tier. Its slug, and so its artifact, starts with the tier.
+      # Each tier lists its groups in a process of its own, as its suite may
+      # define other groups. `BENCHMARK_LIST_ONLY` tells a suite that honours
+      # it that only the group names are read, so it need not prepare its
+      # gradients.
+      - name: Collect revs (last tags + HEAD)
+        id: grid
+        env:
+          BENCHMARK_LIST_ONLY: 'true'
+          DISPATCH_TIER: ${{ inputs.tier }}
+        run: |
+          if [ -n "$DISPATCH_TIER" ]; then
+            if [ "$DISPATCH_TIER" = "default" ] ||
+               ! echo "$BENCHMARK_HISTORY_TIERS" | tr ',' '\n' |
+                 grep -qx -- "$DISPATCH_TIER"; then
+              echo "::error::tier '$DISPATCH_TIER' is not an extra tier" \
+                "($BENCHMARK_HISTORY_TIERS)"
+              exit 1
+            fi
+            echo "revs=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+            tiers="$DISPATCH_TIER"
+          elif [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+            echo "revs=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+            tiers=$(echo "$BENCHMARK_HISTORY_TIERS" | tr ',' '\n' |
+                    grep -vx default | paste -sd' ' -)
+          else
+            names=$(git tag --sort=-v:refname | head -n "$BENCHMARK_HISTORY_TAGS" |
+                    paste -sd, -)
+            if [ -n "$names" ]; then
+              echo "revs=${names},${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+            else
+              echo "revs=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+            fi
+            tiers=default
+          fi
+          echo "tiers=${tiers}" >> "$GITHUB_OUTPUT"
+          cells=""
+          for tier in $tiers; do
+            if [ "$tier" = "default" ]; then
+              export BENCHMARK_TIER="" prefix=""
+            else
+              export BENCHMARK_TIER="$tier" prefix="$tier-"
+            fi
+            if [ "$BENCHMARK_SPLIT" = "none" ]; then
+              tiercells="{\"group\":\"\",\"backend\":\"\",\"slug\":\"${prefix}all\",\"load\":true,\"tier\":\"${BENCHMARK_TIER}\"}"
+            else
+              export CELLS_FILE="$RUNNER_TEMP/cells-$tier"
+              julia --project=benchmark -e '
+                using Pkg
+                Pkg.develop(path = pwd())
+                Pkg.instantiate()
+                using BenchmarkTools
+                include("benchmark/benchmarks.jl")
+                # One cell per group, and one per backend in "AD gradients".
+                # The first cell also measures the load time, which no group
+                # owns.
+                tier = get(ENV, "BENCHMARK_TIER", "")
+                prefix = isempty(tier) ? "" : tier * "-"
+                slug(s) = prefix * replace(s, r"[^A-Za-z0-9]+" => "_")
+                cell(g, b, load) = "{\"group\":\"$(escape_string(g))\"," *
+                    "\"backend\":\"$(escape_string(b))\"," *
+                    "\"slug\":\"$(slug(isempty(b) ? g : g * "_" * b))\"," *
+                    "\"load\":$(load),\"tier\":\"$(tier)\"}"
+                cells = String[]
+                for k in keys(SUITE)
+                    g = string(k)
+                    bs = Set{String}()
+                    if g == "AD gradients"
+                        for scen in values(SUITE[k])
+                            scen isa BenchmarkGroup || continue
+                            union!(bs, string.(keys(scen)))
+                        end
+                    end
+                    for b in (isempty(bs) ? [""] : sort!(collect(bs)))
+                        push!(cells, cell(g, b, isempty(cells)))
+                    end
+                end
+                isempty(cells) && push!(cells,
+                    "{\"group\":\"\",\"backend\":\"\"," *
+                    "\"slug\":\"$(prefix)all\",\"load\":true," *
+                    "\"tier\":\"$(tier)\"}")
+                write(ENV["CELLS_FILE"], join(cells, ","))'
+              tiercells=$(cat "$CELLS_FILE")
+            fi
+            cells="${cells:+$cells,}${tiercells}"
+          done
+          echo "matrix={\"include\":[${cells}]}" >> "$GITHUB_OUTPUT"
+
+  # One group per job. The cache holds this group's per-revision results. It
+  # is keyed on the Julia version, threads and the suite and fixture sources,
+  # so a suite change starts over, and restored by prefix so a new push picks
+  # up the earlier tags' results. A revision with a result already is not run
+  # again. The pushed commit is always run, and revisions that have left the
+  # window are dropped before the cache is saved.
+  bench:
+    name: Benchmark (${{ matrix.slug }})
+    needs: revs
+    runs-on: ubuntu-latest
+    # Each revision prepares its whole AD gradient grid before measuring it,
+    # so a grid that outgrows the runner fails here rather than at GitHub's
+    # six-hour default.
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.revs.outputs.matrix) }}
+    steps:
+      # fetch-depth: 0 so all tags resolve; benchpkg checks out each rev from
+      # this working tree.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: julia-actions/setup-julia@v3
+        id: setup-julia
+        with:
+          version: '1'
+
+      - name: Restore cached results
+        uses: actions/cache@v4
+        with:
+          path: results
+          key: bench-${{ env.BENCHMARK_CACHE_EPOCH }}-${{ matrix.slug }}-${{ steps.setup-julia.outputs.julia-version }}-${{ env.JULIA_NUM_THREADS }}-${{ hashFiles('benchmark/**', 'test/ADFixtures/**') }}-${{ github.sha }}
+          restore-keys: |
+            bench-${{ env.BENCHMARK_CACHE_EPOCH }}-${{ matrix.slug }}-${{ steps.setup-julia.outputs.julia-version }}-${{ env.JULIA_NUM_THREADS }}-${{ hashFiles('benchmark/**', 'test/ADFixtures/**') }}-
+
+      - uses: julia-actions/cache@v3
+
+      - name: Install AirspeedVelocity
+        run: |
+          julia -e 'ENV["JULIA_PKG_PRECOMPILE_AUTO"]=0;
+                    import Pkg; Pkg.add("AirspeedVelocity");
+                    Pkg.build("AirspeedVelocity")'
+          echo "$HOME/.julia/bin" >> "$GITHUB_PATH"
+
+      # benchpkg installs the package into its own temp project, where Pkg
+      # honours only the *active* project's `[sources]`. A dependency pinned
+      # there by git url/rev (not yet registered) cannot resolve in that temp
+      # project and fails with "has no known versions!". Register each
+      # such pin into a throwaway registry in this runner's depot instead:
+      # registries are depot-level, so the dependency then resolves by name
+      # in every environment on the runner. A package with no unregistered
+      # pins is a no-op.
+      #
+      # The scratch registry from an earlier run is stale (cached depot), so
+      # drop it first, before the guard: otherwise a package that has since
+      # dropped its pin is left with a registry still carrying the name,
+      # which fails the depot with a hash mismatch.
+      - name: Bootstrap registry for unregistered [sources] deps
+        run: |
+          rm -rf "${JULIA_DEPOT_PATH:-$HOME/.julia}/registries/EpiAwareScratch"
+          if ! grep -qE '^\[sources(\.|\])' Project.toml; then
+            echo "no [sources] section: nothing to register"
+            exit 0
+          fi
+          julia -e '
+            using Pkg
+            Pkg.activate(; temp = true)
+            Pkg.add([
+                Pkg.PackageSpec(name = "LocalRegistry"),
+                Pkg.PackageSpec(
+                    name = "EpiAwarePackageTools",
+                    url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "f0c0d3a398b7ee0f7f671c6525dd7221a3585f74")])
+            using EpiAwarePackageTools.Benchmarks: bootstrap_sources_registry
+            done = bootstrap_sources_registry(pwd())
+            println(isempty(done) ? "no unregistered [sources] deps" :
+                    "registered: " * join(done, ", "))'
+
+      # benchpkg benchmarks each revision against benchmark/benchmarks.jl.
+      # --bench-on pins the benchmark script to HEAD so older revs are
+      # measured with the current suite definition, whose own parameters
+      # set the budget. --url points
+      # benchpkg at this repo directly so it resolves an unregistered
+      # package; harmless once registered. --filter keeps this job's
+      # group.
+      #
+      # benchmark/Project.toml declares ADFixtures as a path source at
+      # `../test/ADFixtures`. benchpkg copies that file into a `/tmp/`
+      # tempdir, where Pkg resolves the relative source to
+      # `/tmp/test/ADFixtures`, so stage it there. The fixtures come from
+      # the pushed commit, the same revision as the script, so the script
+      # never calls a fixture function an older tag lacks (#623). Fixtures
+      # that time older tags gate a scenario on the features that tag has.
+      # A no-op for a non-AD package (no `test/ADFixtures`).
+      - name: Run benchmarks
+        env:
+          REVS: ${{ needs.revs.outputs.revs }}
+          GROUP: ${{ matrix.group }}
+          LOAD: ${{ matrix.load }}
+          # The seeded suite prepares only this AD backend when it is set.
+          BENCHMARK_AD_BACKEND: ${{ matrix.backend }}
+          # Empty for the default tier, else the extra tier this cell times.
+          BENCHMARK_TIER: ${{ matrix.tier }}
+        run: |
+          mkdir -p results
+          rm -rf /tmp/test/ADFixtures
+          if git cat-file -e "$GITHUB_SHA:test/ADFixtures" 2>/dev/null; then
+            echo "staging test/ADFixtures from $GITHUB_SHA"
+            git archive "$GITHUB_SHA" test/ADFixtures | tar -x -C /tmp
+          else
+            echo "no test/ADFixtures to stage"
+          fi
+          for f in results/*.json; do
+            [ -f "$f" ] || continue
+            keep=""
+            for rev in ${REVS//,/ }; do
+              case "$f" in *"@$rev.json") keep=1 ;; esac
+            done
+            [ -n "$keep" ] || rm -f "$f"
+          done
+          for rev in ${REVS//,/ }; do
+            if [ "$rev" != "$GITHUB_SHA" ] &&
+               ls results/*"@$rev.json" >/dev/null 2>&1; then
+              echo "cached: $rev"
+              continue
+            fi
+            filter=""
+            if [ -n "$GROUP" ]; then
+              filter="/$GROUP/,/$GROUP"
+              if [ "$LOAD" = "true" ]; then
+                filter="$filter,time_to_load"
+              fi
+            fi
+            benchpkg CensoredDistributions \
+              --url="https://github.com/${{ github.repository }}" \
+              --rev="$rev" \
+              --bench-on="${{ github.sha }}" \
+              --output-dir=results \
+              ${filter:+--filter="$filter"}
+          done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bench-${{ matrix.slug }}
+          path: results
+
+  # Merge the groups of each revision, then plot and deploy exactly as a
+  # single job would have, so the published folder is unchanged.
+  history:
+    needs: [revs, bench]
+    # One failed cell must not cost every other backend its numbers: merge
+    # the cells that finished and warn about the rest below.
+    if: ${{ !cancelled() && needs.revs.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # Each revision has one result file per group, which are disjoint, so
+      # a deep merge of the JSON objects puts them back together.
+      #
+      # With `BENCHMARK_HISTORY_MAX_SAMPLES` above 0, a benchmark with more
+      # samples than that keeps that many order statistics, evenly spaced
+      # from the fastest to the slowest, in the order they ran and each with
+      # its own GC time. The minimum and maximum are exact and the quartiles
+      # close, and the file no longer grows with the samples taken (#624).
+      MERGE_FILTER: |
+        def thin($n):
+          (.times | length) as $len
+          | if $n < 1 or $len <= $n then .
+            else . as $t
+              | ([range(0; $len)] | sort_by($t.times[.])) as $order
+              | ([range(0; $n) as $k
+                  | $order[if $n == 1 then 0
+                           else ($k * ($len - 1) / ($n - 1) | floor) end]]
+                 | sort) as $keep
+              | .times = [$keep[] as $i | $t.times[$i]]
+              | if (.gctimes | type) == "array" and
+                   (.gctimes | length) == $len
+                then .gctimes = [$keep[] as $i | $t.gctimes[$i]]
+                else . end
+            end;
+        reduce .[] as $x ({}; . * $x)
+        | walk(if type == "object" and (.times | type) == "array"
+               then thin($max) else . end)
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1'
+
+      - uses: julia-actions/cache@v3
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: bench-*
+          path: cells
+
+      # A failed cell uploads nothing, so its numbers are missing from this
+      # run. Name each one rather than publish the gap silently.
+      - name: Warn about missing cells
+        env:
+          MATRIX: ${{ needs.revs.outputs.matrix }}
+        run: |
+          for slug in $(jq -r '.include[].slug' <<< "$MATRIX"); do
+            [ -d "cells/bench-$slug" ] ||
+              echo "::warning::benchmark cell $slug produced no results"
+          done
+
+      - name: Install AirspeedVelocity
+        run: |
+          julia -e 'ENV["JULIA_PKG_PRECOMPILE_AUTO"]=0;
+                    import Pkg; Pkg.add("AirspeedVelocity");
+                    Pkg.build("AirspeedVelocity")'
+          echo "$HOME/.julia/bin" >> "$GITHUB_PATH"
+
+      # `MERGE_FILTER` above merges the groups of each revision. `-c` keeps
+      # the output compact: pretty-printed, a large grid passes GitHub's
+      # 100 MB file limit (#624).
+      - name: Merge groups
+        if: ${{ !(github.event_name == 'schedule' || inputs.tier) }}
+        env:
+          REVS: ${{ needs.revs.outputs.revs }}
+        run: |
+          mkdir -p results
+          for rev in ${REVS//,/ }; do
+            files=(cells/*/*"@$rev.json")
+            [ -f "${files[0]}" ] || { echo "no results for $rev"; continue; }
+            jq -c -s --argjson max "$BENCHMARK_HISTORY_MAX_SAMPLES" \
+              "$MERGE_FILTER" "${files[@]}" \
+              > "results/$(basename "${files[0]}")"
+          done
+
+      # A run of the extra tiers merges each tier's groups the same way, into
+      # that tier's own folder, with `latest.json` the copy the AD comparison
+      # page reads when the package names the tier. Only the newest revision
+      # is kept, so the folder does not grow.
+      - name: Merge and publish extra tiers
+        if: ${{ github.event_name == 'schedule' || inputs.tier }}
+        env:
+          TIERS: ${{ needs.revs.outputs.tiers }}
+        run: |
+          for tier in $TIERS; do
+            files=(cells/bench-"$tier"-*/*"@$GITHUB_SHA.json")
+            [ -f "${files[0]}" ] ||
+              { echo "no results for tier $tier"; continue; }
+            out="public/tiers/$tier/results"
+            mkdir -p "$out"
+            jq -c -s --argjson max "$BENCHMARK_HISTORY_MAX_SAMPLES" \
+              "$MERGE_FILTER" "${files[@]}" \
+              > "$out/$(basename "${files[0]}")"
+            cp "$out/$(basename "${files[0]}")" "$out/latest.json"
+          done
+
+      # benchpkgplot auto-flattens the BenchmarkGroup into one PNG per
+      # leaf benchmark (SVG is unsupported). benchpkgtable emits a
+      # markdown ratio summary linked from the index.
+      - name: Plot timeline and table
+        if: ${{ !(github.event_name == 'schedule' || inputs.tier) }}
+        run: |
+          mkdir -p public
+          benchpkgplot CensoredDistributions \
+            --rev="${{ needs.revs.outputs.revs }}" \
+            --npart=20 --format=png \
+            --input-dir=results --output-dir=public
+          benchpkgtable CensoredDistributions \
+            --rev="${{ needs.revs.outputs.revs }}" \
+            --input-dir=results --ratio --mode time,memory \
+            > public/table.md
+
+      # Publish the raw per-revision result files alongside the plots. The
+      # AD-comparison docs page reads its per-(scenario, backend) gradient
+      # numbers out of these, so it renders measurements this run already took
+      # rather than repeating the whole grid in the docs process.
+      #
+      # `latest.json` copies the file for the revision this run was triggered
+      # for, named by content rather than by modification time, which a git
+      # checkout of the branch flattens. The file is matched on the revision
+      # alone, so benchpkg is free to change how it spells the rest of the
+      # name.
+      - name: Publish raw results
+        if: ${{ !(github.event_name == 'schedule' || inputs.tier) }}
+        run: |
+          cp -r results public/results
+          head_file=""
+          for f in results/*"${GITHUB_SHA}"*.json; do
+            [ -f "$f" ] || continue
+            head_file="$f"
+            break
+          done
+          if [ -n "$head_file" ]; then
+            cp "$head_file" public/results/latest.json
+          else
+            echo "no results for ${GITHUB_SHA}: publishing without latest"
+          fi
+
+      # Minimal index so the published folder lists the generated plots.
+      - name: Write index page
+        if: ${{ !(github.event_name == 'schedule' || inputs.tier) }}
+        run: |
+          {
+            echo "# CensoredDistributions.jl benchmark history"
+            echo
+            echo "Revisions: ${{ needs.revs.outputs.revs }}"
+            echo
+            echo "See \`table.md\` for the ratio summary and the PNG"
+            echo "files in this folder for per-benchmark timelines."
+            echo
+            echo "\`results/\` holds the raw per-revision benchmark data,"
+            echo "with \`latest.json\` the file for the newest revision."
+          } > public/README.md
+
+      # GitHub refuses a push with a file over 100 MiB and warns above
+      # 50 MiB. Check every file about to be deployed, so an oversized one
+      # fails here with its name and size rather than as a push error.
+      - name: Check published file sizes
+        run: |
+          [ -d public ] || exit 0
+          status=0
+          while IFS= read -r -d '' f; do
+            size=$(wc -c < "$f" | tr -d ' ')
+            mib=$(awk -v b="$size" 'BEGIN { printf "%.1f", b / 1048576 }')
+            if [ "$size" -gt 104857600 ]; then
+              echo "::error::$f is $mib MiB, over GitHub's" \
+                "100 MiB file limit. Cap the samples each benchmark keeps" \
+                "with the benchmark_history_max_samples scaffold option."
+              status=1
+            elif [ "$size" -gt 52428800 ]; then
+              echo "::warning::$f is $mib MiB, near GitHub's" \
+                "100 MiB file limit. The benchmark_history_max_samples" \
+                "scaffold option caps the samples each benchmark keeps."
+            fi
+          done < <(find public -type f -print0)
+          exit $status
+
+      # Deploy to a dedicated `benchmarks` branch, deliberately not
+      # gh-pages: Documenter force-pushes gh-pages on every docs build,
+      # which would clobber anything written there. `clean` drops revisions
+      # that have left the window, and keeps the extra tiers' folder, which
+      # only a run of the extra tiers writes.
+      - name: Deploy to benchmarks branch
+        if: ${{ !(github.event_name == 'schedule' || inputs.tier) }}
+        uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          branch: benchmarks
+          folder: public
+          target-folder: history
+          clean: true
+          clean-exclude: |
+            tiers/
+
+      # A scheduled run replaces the extra tiers' folder and nothing else. A
+      # dispatch naming one tier replaces that tier's folder alone, so the
+      # other tiers keep their results.
+      - name: Deploy extra tiers to benchmarks branch
+        if: ${{ (github.event_name == 'schedule' || inputs.tier) && hashFiles('public/tiers/**') != '' }}
+        uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          branch: benchmarks
+          folder: public/tiers${{ inputs.tier && format('/{0}', inputs.tier) || '' }}
+          target-folder: history/tiers${{ inputs.tier && format('/{0}', inputs.tier) || '' }}
+          clean: true
