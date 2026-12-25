@@ -3,7 +3,7 @@ md"""
 
 The time from symptom onset to hospital admission can depend on a person's age and on the hospital.
 Both dates are recorded to the day, and only people admitted by the date of the analysis are in the data.
-This tutorial fits all of that at once with [Wren](https://juliabayes.org/Wren.jl).
+This tutorial fits all of that at once with [Wren](https://juliabayes.org/Wren.jl/).
 The model is the one the R package [epidist](https://epidist.epinowcast.org) uses.
 """
 
@@ -130,6 +130,6 @@ draw(
 md"""
 ## Many people with the same record
 
-If several people share the same dates, age and hospital, score the record once with [`weight`](https://modifieddistributions.epiaware.org/stable/) from ModifiedDistributions.
+If several people share the same dates, age and hospital, score the record once with [`weight`](https://modifieddistributions.epiaware.org/dev/) from ModifiedDistributions.
 It helps with few groups and short delays, and hardly at all here, where almost every record is different.
 """
