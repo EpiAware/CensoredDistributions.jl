@@ -519,6 +519,25 @@ end
     @test cdf(total, 6) ≈ sum(pdf(total, k) for k in 0:6)
     @test mean(total) ≈ mean(first_) + mean(second)
 
-    @test eltype(first_) == Int
-    @test eltype(interval_censored(Gamma(2.0, 1.0), 0.5)) == Float64
+    @test pdf(convolved(total, first_), 4) ≈
+        sum(pdf(total, k) * pdf(first_, 4 - k) for k in 0:4)
+end
+
+@testitem "Draws of laws in whole days are floats" setup = [CensoringSetup] begin
+    using ConvolvedDistributions: convolved
+    using Random: Xoshiro, rand!
+
+    law, long = daily(), daily(LogNormal(40.0, 5.0))
+    @test eltype(law) == eltype(latent(law)) == Float64
+    @test rand(Xoshiro(1), law) isa Float64
+    @test rand!(Xoshiro(1), law, zeros(3)) == rand(Xoshiro(1), law, 3)
+    for draws in (
+            rand(law, 5), rand(law, 2, 2), rand(truncated(law; upper = 8), 5),
+            rand(censored(law; upper = 3), 5), rand(convolved(law, law), 5),
+            rand(product_distribution([law, law]), 5),
+            # These do not fit in an `Int`.
+            rand(product_distribution([long, long]), 5),
+        )
+        @test eltype(draws) == Float64
+    end
 end

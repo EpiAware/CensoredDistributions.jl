@@ -93,7 +93,7 @@ marginal(d::Latent) = d.dist
 marginal(d) = d
 
 Base.length(::Latent) = 2
-Base.eltype(::Type{<:Latent{D}}) where {D} = float(eltype(D))
+Base.eltype(::Type{<:Latent{D}}) where {D} = eltype(D)
 params(d::Latent) = params(d.dist)
 
 @doc "

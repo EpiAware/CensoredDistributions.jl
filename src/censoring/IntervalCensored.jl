@@ -304,9 +304,15 @@ function params(d::IntervalCensored)
 end
 
 Base.eltype(::Type{<:IntervalCensored{D, T}}) where {D, T} = _dist_eltype(D)
-# A whole-number width puts every value on a whole number, which tells
-# ConvolvedDistributions to add such laws exactly. Draws are still floats.
-Base.eltype(::Type{<:IntervalCensored{D, T}}) where {D, T <: Integer} = Int
+# A whole-number width puts every value on a whole number, so
+# ConvolvedDistributions can add such laws exactly. It reads this from a whole
+# number `eltype`, which would make arrays of draws integers too, and those
+# cannot hold a very long delay.
+function ConvolvedDistributions._component_support(
+        ::Type{<:IntervalCensored{D, T}}
+    ) where {D, T <: Integer}
+    return Discrete
+end
 function Distributions.partype(d::IntervalCensored)
     return promote_type(
         _partype(get_dist(d)), _numeric_partype(eltype(d.boundaries))
