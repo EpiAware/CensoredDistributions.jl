@@ -25,7 +25,7 @@ EpiAwareADTools = "908e2895-a690-4874-a954-ca006cb9734d"
 
 [sources]
 CensoredDistributions = {path = ".."}
-ComposedDistributions = {rev = "4718a99ae7759de403450f6dc2d900242aacd470", url = "https://github.com/EpiAware/ComposedDistributions.jl"}
+ComposedDistributions = {rev = "c1e526ec29c63bfa42104e6b72db2b49a2d095ab", url = "https://github.com/EpiAware/ComposedDistributions.jl"}
 ConvolvedDistributions = {rev = "50dd8aceaec2e9a1fd80be0920699bbb970940a7", url = "https://github.com/EpiAware/ConvolvedDistributions.jl"}
 EpiAwareADTools = {rev = "47c66224f70e08388ffecfef80064b6e1c9517c5", url = "https://github.com/EpiAware/EpiAwareADTools.jl"}
 EpiAwarePackageTools = {rev = "f0c0d3a398b7ee0f7f671c6525dd7221a3585f74", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
