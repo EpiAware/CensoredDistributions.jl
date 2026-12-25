@@ -15,9 +15,10 @@ using CensoredDistributions
 using ConvolvedDistributions: ConvolvedDistributions, logmass
 using ModifiedDistributions: weight, thin, affine, modify, gate,
     piecewise_effect, LogLink
-using Distributions: Distributions, MixtureModel, Gamma, LogNormal, Weibull,
-    Uniform, Normal, Pareto, Poisson, NegativeBinomial, Binomial, Exponential,
-    censored, truncated, pdf, logpdf, ccdf, logccdf, cdf, logcdf
+using Distributions: Distributions, MixtureModel, mean, var, Gamma, LogNormal,
+    Weibull, Uniform, Normal, Pareto, Poisson, NegativeBinomial, Binomial,
+    Exponential, censored, truncated, pdf, logpdf, ccdf, logccdf, cdf, logcdf,
+    quantile
 using ADTypes: ADTypes, AutoForwardDiff, AutoReverseDiff, AutoMooncake,
     AutoMooncakeForward, AutoEnzyme
 using DifferentiationInterface: DifferentiationInterface, Constant
@@ -1628,6 +1629,85 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             obs
         ),
         [2.0, 1.0], (Constant([0.0, 1.0, 3.0]),)
+    )
+    # The sum over days stops at a day that depends on the parameters.
+    _push!(
+        "IntervalCensored moments without an upper bound",
+        θ -> begin
+            d = double_interval_censored(
+                Gamma(θ[1], θ[2]), Uniform(0.0, 1.0); interval = 1
+            )
+            return mean(d) + var(d) / 5
+        end,
+        [2.0, 1.5], ()
+    )
+    _push!(
+        "IntervalCensored moments with a truncation and a fitted width",
+        θ -> begin
+            d = double_interval_censored(
+                LogNormal(θ[1], θ[2]), Uniform(0.0, 1.0);
+                upper = 15.0, interval = θ[3]
+            )
+            return mean(d) + var(d) / 5
+        end,
+        [1.5, 0.6, 0.7], ()
+    )
+    # A truncation selects on the primary event, and with no interval the
+    # moments of the observed time are integrals too.
+    _push!(
+        "Latent moments of truncated delays",
+        θ -> begin
+            moments(; kwargs...) = begin
+                d = CensoredDistributions.latent(
+                    double_interval_censored(
+                        Gamma(θ[1], θ[2]), Uniform(0.0, θ[3]); kwargs...
+                    )
+                )
+                return sum((1.0, 2.0) .* mean(d)) + sum((0.5, 0.2) .* var(d))
+            end
+            return moments(; lower = 2.0, upper = 6.0) +
+                moments(; upper = 8.0, interval = 1)
+        end,
+        [2.0, 1.2, 3.0], ()
+    )
+    _push!(
+        "Truncated PrimaryCensored quantile far in the tail",
+        θ -> begin
+            far = truncated(
+                primary_censored(Gamma(θ[1], θ[2]), Uniform(0.0, 1.0));
+                lower = 60.0
+            )
+            near = truncated(
+                primary_censored(Gamma(θ[1], θ[2]), Uniform(0.0, 1.0));
+                lower = 1.0, upper = 6.0
+            )
+            return quantile(far, θ[3]) + quantile(near, θ[3])
+        end,
+        [2.0, 1.5, 0.4], ()
+    )
+    _push!(
+        "PrimaryCensored mixture quantile",
+        θ -> quantile(
+            primary_censored(
+                MixtureModel(
+                    [Gamma(θ[1], 1.0), Gamma(θ[2], 1.5)], [0.4, 0.6]
+                ), Uniform(0.0, 1.0)
+            ), θ[3]
+        ),
+        [2.0, 4.0, 0.3], ()
+    )
+    _push!(
+        "Convolved daily delays",
+        (θ, obs) -> begin
+            daily(scale) = double_interval_censored(
+                Gamma(2.0, scale), Uniform(0.0, 1.0); interval = 1
+            )
+            total = CensoredDistributions.ConvolvedDistributions.convolved(
+                daily(θ[1]), daily(θ[2])
+            )
+            return sum(y -> logpdf(total, y), obs)
+        end,
+        [1.5, 0.8], (Constant([2.0, 4.0, 9.0]),)
     )
     # Infections counted by day under a hazard that changes daily, as in a
     # trial during an outbreak.

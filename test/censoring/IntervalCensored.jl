@@ -476,3 +476,68 @@ end
         @test eltype(f(d, x)) == Float64
     end
 end
+
+@testitem "Moments of an interval-censored law are sums over its intervals" setup = [
+    CensoringSetup,
+] begin
+    # The sums taken directly, further than any of these laws reaches.
+    function check(d, values)
+        masses = pdf(d, collect(values))
+        centre = sum(values .* masses)
+        @test mean(d) ≈ centre rtol = 1.0e-6
+        @test var(d) ≈ sum((values .- centre) .^ 2 .* masses) rtol = 1.0e-6
+        @test std(d) ≈ sqrt(var(d))
+    end
+    check(daily(Gamma(2.0, 1.0); upper = 15), 0:14)
+    check(daily(Gamma(2.0, 1.0); lower = 3), 3:100)
+    check(daily(), 0:100_000)
+    check(daily(LogNormal(5.5, 0.02)), 0:2_000)
+    check(daily(Normal(3, 2)), -100:100)
+    check(interval_censored(LogNormal(2.0, 0.5), 7), 0:7:7_000)
+    check(interval_censored(Gamma(2.0, 1.0), 0.5), 0:0.5:100)
+    check(interval_censored(Gamma(2.0, 1.0), [0.0, 2.0, 5.0]), [0.0, 2.0, 5.0])
+    # A small part of the mass sits far from the rest.
+    apart = MixtureModel([Normal(2, 0.1), Normal(5_000, 0.1)], [0.9999, 0.0001])
+    check(interval_censored(apart, 1), 0:6_000)
+    # All of it is in one interval.
+    @test mean(interval_censored(Normal(4.5, 0.01), 1)) ≈ 4
+    @test var(interval_censored(Normal(4.5, 0.01), 1)) ≈ 0 atol = 1.0e-12
+
+    # The mean is infinite.
+    @test_throws "too heavy" mean(interval_censored(Pareto(0.9, 1.0), 1))
+end
+
+@testitem "Laws in whole days add exactly" setup = [CensoringSetup] begin
+    using ConvolvedDistributions: convolved
+
+    first_, second = daily(Gamma(2.0, 1.0)), daily(LogNormal(1.0, 0.5))
+    total = convolved(first_, second)
+    for day in (0, 3, 10)
+        exact = sum(pdf(first_, k) * pdf(second, day - k) for k in 0:day)
+        @test pdf(total, day) ≈ exact
+    end
+    @test cdf(total, 6) ≈ sum(pdf(total, k) for k in 0:6)
+    @test mean(total) ≈ mean(first_) + mean(second)
+
+    @test pdf(convolved(total, first_), 4) ≈
+        sum(pdf(total, k) * pdf(first_, 4 - k) for k in 0:4)
+end
+
+@testitem "Draws of laws in whole days are floats" setup = [CensoringSetup] begin
+    using ConvolvedDistributions: convolved
+    using Random: Xoshiro, rand!
+
+    law, long = daily(), daily(LogNormal(40.0, 5.0))
+    @test eltype(law) == eltype(latent(law)) == Float64
+    @test rand(Xoshiro(1), law) isa Float64
+    @test rand!(Xoshiro(1), law, zeros(3)) == rand(Xoshiro(1), law, 3)
+    for draws in (
+            rand(law, 5), rand(law, 2, 2), rand(truncated(law; upper = 8), 5),
+            rand(censored(law; upper = 3), 5), rand(convolved(law, law), 5),
+            rand(product_distribution([law, law]), 5),
+            # These do not fit in an `Int`.
+            rand(product_distribution([long, long]), 5),
+        )
+        @test eltype(draws) == Float64
+    end
+end

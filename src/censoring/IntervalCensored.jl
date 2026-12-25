@@ -304,6 +304,15 @@ function params(d::IntervalCensored)
 end
 
 Base.eltype(::Type{<:IntervalCensored{D, T}}) where {D, T} = _dist_eltype(D)
+# A whole-number width puts every value on a whole number, so
+# ConvolvedDistributions can add such laws exactly. It reads this from a whole
+# number `eltype`, which would make arrays of draws integers too, and those
+# cannot hold a very long delay.
+function ConvolvedDistributions._component_support(
+        ::Type{<:IntervalCensored{D, T}}
+    ) where {D, T <: Integer}
+    return Discrete
+end
 function Distributions.partype(d::IntervalCensored)
     return promote_type(
         _partype(get_dist(d)), _numeric_partype(eltype(d.boundaries))
@@ -801,6 +810,94 @@ end
 
 # Sampler method for efficient sampling
 sampler(d::IntervalCensored) = d
+
+#### Moments
+
+@doc "
+
+The mean of the values recorded, which are the starts of the intervals.
+
+It is a sum over the intervals. A law with no upper or lower end is summed until
+what is left is about 1e-7 of the result, judged from how fast the last parts
+fall. A law that needs more than 262,144 intervals for that, such as one with an
+infinite mean, gives an error.
+
+See also: [`var`](@ref)
+"
+mean(d::IntervalCensored) = _score(_interval_mean, d)
+function _interval_mean(d)
+    values = _recorded_values(d, 1)
+    return sum(values .* pdf(d, values))
+end
+
+@doc "
+
+The variance of the values recorded, summed as for [`mean`](@ref).
+
+See also: [`mean`](@ref)
+"
+var(d::IntervalCensored) = _score(_interval_var, d)
+function _interval_var(d)
+    values = _recorded_values(d, 2)
+    masses = pdf(d, values)
+    centre = sum(values .* masses)
+    return sum(abs2.(values .- centre) .* masses)
+end
+
+# The values that a sum for the moment of this `order` runs over.
+_recorded_values(d::IntervalCensored, order) = d.boundaries
+function _recorded_values(d::IntervalCensored{D, <:Real}, order) where {D}
+    numbers = _summed_intervals(map_params(primal, d), order)
+    # Not a range, as Enzyme gives a range times a number the wrong gradient.
+    return [number * interval_width(d) for number in numbers]
+end
+
+const _MOST_INTERVALS = 2^18
+# Largest share of a moment left out, and of the law's mass.
+const _MOMENT_REST = 1.0e-7
+const _MASS_REST = 1.0e-8
+
+# Which intervals to sum over, numbered from zero. This does not vary with the
+# parameters, and is marked as constant for Mooncake and Enzyme.
+function _summed_intervals(d, order)
+    width = interval_width(d)
+    number(x) = round(Int, x / width)
+    middle = number(quantile(d, 0.5))
+    function last_one(step, stop)
+        most = isfinite(stop) ? abs(number(stop) - middle) : typemax(Int)
+        reach, size, sofar, before, fell = 0, 32, 0.0, Inf, 0.0
+        while reach < min(most, _MOST_INTERVALS)
+            offsets = (reach + 1):(reach + size)
+            values = (middle .+ step .* offsets) .* width
+            part = sum((offsets .* width) .^ order .* pdf(d, values))
+            reach, size, sofar = reach + size, 2 * size, sofar + part
+            edge = values[end]
+            beyond = step > 0 ? ccdf(d, edge) : cdf(d, edge)
+            # Each part covers twice the range of the last, so the parts of a
+            # power law fall by a steady factor.
+            fall = part == 0 ? 0.0 : part / before
+            scale = order == 1 ? sofar + abs(middle * width) : sofar
+            enough = _MOMENT_REST * scale
+            rest = fall < 1 ? part * fall / (1 - fall) : Inf
+            beyond <= _MASS_REST && rest <= enough &&
+                return middle + step * min(reach, most)
+            more = fall < 1 ? log(enough / rest) / log(fall) : Inf
+            steady = 0.95 * fell < fall < 1.05 * fell
+            steady && beyond < 0.01 && most > _MOST_INTERVALS &&
+                log2(reach) + more > log2(_MOST_INTERVALS) && break
+            before, fell = part, fall
+        end
+        reach >= most && return middle + step * most
+        throw(
+            ArgumentError(
+                "the tail is too heavy to sum this moment over " *
+                    "$_MOST_INTERVALS intervals; truncate the law, for " *
+                    "example with `upper`, or use wider intervals"
+            )
+        )
+    end
+    return last_one(-1, minimum(d)):last_one(1, maximum(d))
+end
 
 # The total mass of the interval-censored law is the underlying law's: one, or
 # the occurrence probability of a defective law.
