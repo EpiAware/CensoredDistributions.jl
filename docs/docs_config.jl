@@ -8,9 +8,16 @@ const LIGHT_TUTORIALS = [
     "analytical-primarycensored-cdfs.jl",
     "exponentially-tilted-primary-events.jl",
 ]
-const HEAVY_TUTORIALS = ["fitting-with-turing.jl"]
+const HEAVY_TUTORIALS = [
+    "fitting-with-turing.jl", "covariates-and-groups.jl",
+]
+const TUTORIAL_ENVIRONMENTS = [
+    # Turing and Wren need different versions of FlexiChains.
+    "covariates-and-groups.jl" => "environments/wren",
+]
 const TUTORIAL_STUBS = [
     "fitting-with-turing.md" => "# Fitting CensoredDistributions.jl modified distributions with Turing.jl\n\n## Fitting the same model in latent form",
+    "covariates-and-groups.md" => "# [Fitting a delay that varies between people](@id covariates-and-groups)",
 ]
 const HEAVY_BENCHMARKS = ["ad-comparison.jl"]
 const BENCHMARK_STUBS = [

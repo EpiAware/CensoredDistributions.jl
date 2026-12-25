@@ -25,6 +25,7 @@ docs/src/release-notes.md
 # The bibliography page, written by docs/make.jl when docs/src/refs.bib exists.
 docs/src/reference/references.md
 docs/src/tutorials/analytical-primarycensored-cdfs.md
+docs/src/tutorials/covariates-and-groups.md
 docs/src/tutorials/exponentially-tilted-primary-events.md
 docs/src/tutorials/fitting-with-turing.md
 docs/src/benchmarks/over-time.md

@@ -132,6 +132,7 @@ For more information on the package and its integration with other packages, see
 
 - **[Analytical CDF solutions](analytical-primarycensored-cdfs.md)**: Which delays have a formula, and the time it saves
 - **[Fitting with Turing.jl](fitting-with-turing.md)**: Fitting a delay, and what goes wrong without the correction
+- **[Covariates and groups](covariates-and-groups.md)**: Fitting a line list in which the delay depends on age and hospital
 - **[Exponentially tilted primary events](exponentially-tilted-primary-events.md)**: What a growing or shrinking epidemic does to recorded delays
 
 ### Methodological background
