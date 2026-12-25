@@ -157,5 +157,6 @@ md"""
 ## Where next
 
 - [Automatic differentiation backends](@ref ad-backends) compares the backends for these models.
+- [Covariates and groups](covariates-and-groups.md) lets the delay differ between people.
 - [Exponentially tilted primary events](exponentially-tilted-primary-events.md) covers infections that are not spread evenly over a window.
 """

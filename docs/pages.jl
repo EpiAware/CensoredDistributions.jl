@@ -4,6 +4,7 @@ tutorial_pages = [
     "Analytical CDF solutions" => "tutorials/analytical-primarycensored-cdfs.md",
     "Exponentially tilted primary events" => "tutorials/exponentially-tilted-primary-events.md",
     "Fitting with Turing.jl" => "tutorials/fitting-with-turing.md",
+    "Covariates and groups" => "tutorials/covariates-and-groups.md",
     "Julia" => "tutorials/julia.md",
     "FAQ" => "tutorials/faq.md",
 ]
