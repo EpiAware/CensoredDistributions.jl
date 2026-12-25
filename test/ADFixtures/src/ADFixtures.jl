@@ -122,18 +122,12 @@ Tolerance for every backend's gradient against the ForwardDiff reference.
 gradient_tolerance() = (; rtol = 1.0e-5, atol = 1.0e-6)
 
 # The functions that finite differences check these scenarios against. The first
-# two hold an impossible record, so their value is `-Inf` and a difference is
-# `NaN`. Their gradient should be that of the other records alone.
+# holds an impossible record, so its value is `-Inf` and a difference is `NaN`.
+# Its gradient should be that of the other record alone.
 function reference_function_overrides()
     return Dict{String, Function}(
-        "DoubleIntervalCensored Normal+Uniform zero mass" =>
-            (θ, obs) -> logpdf(
-            double_interval_censored(
-                Normal(θ[1], θ[2]), Uniform(0.0, 1.0); interval = 1.0
-            ), first(obs)
-        ),
-        "DoubleIntervalCensored Normal zero truncated mass" =>
-            (θ, obs) -> logpdf(Normal(θ[1], θ[2]), 999.0),
+        "DoubleIntervalCensored Pareto+Uniform zero mass" =>
+            (θ, obs) -> _daily_score(Pareto)(θ, first(obs)),
         # Moving a boundary past a value on it moves the value to another
         # interval, so the masses are written out with each value where it is.
         "IntervalCensored Gamma values on fitted boundaries" =>
@@ -151,6 +145,13 @@ end
 _day_score(::Type{D}) where {D} = (θ, obs) -> sum(
     x -> logpdf(primary_censored(D(θ[1], θ[2]), Uniform(0.0, 1.0)), x), obs
 )
+_daily_score(::Type{D}) where {D} = (θ, obs) -> sum(
+    x -> logpdf(
+        double_interval_censored(
+            D(θ[1], θ[2]), Uniform(0.0, 1.0); interval = 1.0
+        ), x
+    ), obs
+)
 
 @doc """
     replay_points()
@@ -159,11 +160,15 @@ Points at which to record and replay a compiled ReverseDiff tape, for the
 scenarios whose own point does not test the replay.
 """
 replay_points() = Dict(
-    # Impossible at the scenario's own point, and possible at these.
-    "DoubleIntervalCensored Normal+Uniform zero mass" =>
+    # About 1000 scales into a tail at the scenario's own point, and near the
+    # centre at these.
+    "DoubleIntervalCensored Normal+Uniform far record" =>
         [[500.0, 200.0], [300.0, 250.0]],
-    "DoubleIntervalCensored Normal zero truncated mass" =>
+    "DoubleIntervalCensored Normal far truncation" =>
         [[500.0, 200.0], [300.0, 250.0]],
+    # A record is impossible where the tape is recorded.
+    "DoubleIntervalCensored Pareto+Uniform zero mass" =>
+        [[1.5, 0.5], [2.5, 0.4]],
     # One component has no weight where the tape is recorded.
     "PrimaryCensored mixture+Uniform" =>
         [[2.0, 1.5, 1.2, 0.0], [2.0, 1.5, 1.2, 0.3]],
@@ -714,20 +719,17 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         sum(logpdf(interval_censored(Normal(θ[1], θ[2]), 1.0), obs)),
         [3.0, 1.0], (Constant(obs_underflow),)
     )
-    # A record with no mass at all adds nothing to the gradient, rather than
-    # making it NaN.
-    _push!(
-        "DoubleIntervalCensored Normal+Uniform zero mass",
-        (θ, obs) -> sum(
-            x -> logpdf(
-                double_interval_censored(
-                    Normal(θ[1], θ[2]), Uniform(0.0, 1.0); interval = 1.0
-                ), x
-            ),
-            obs
-        ),
-        [3.0, 1.0], (Constant([4.0, 1.0e3]),)
-    )
+    # A record far in the tail has a log mass though its mass underflows. One
+    # before the delay can end has none, and adds nothing to the gradient.
+    for (name, law, x, days) in (
+            ("Normal+Uniform far record", Normal, [3.0, 1.0], [4.0, 1.0e3]),
+            ("Pareto+Uniform zero mass", Pareto, [2.0, 3.0], [8.0, 1.0]),
+        )
+        _push!(
+            "DoubleIntervalCensored $name", _daily_score(law), x,
+            (Constant(days),)
+        )
+    end
     # Truncated from below where the CDF has rounded to one.
     for (suffix, interval, upper) in (
             ("continuous", nothing, nothing), ("daily", 1.0, nothing),
@@ -799,10 +801,9 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         ),
         [3.0, 1.5], (Constant([0.0, 1.0, 2.0]),)
     )
-    # A truncation that keeps no mass, next to a possible record so the
-    # reference gradient is not all zero.
+    # A truncation that keeps a mass too small for a number.
     _push!(
-        "DoubleIntervalCensored Normal zero truncated mass",
+        "DoubleIntervalCensored Normal far truncation",
         (θ, obs) -> logpdf(Normal(θ[1], θ[2]), 999.0) + sum(
             logpdf(
                 double_interval_censored(

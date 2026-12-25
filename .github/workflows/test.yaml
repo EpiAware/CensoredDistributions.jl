@@ -3,16 +3,15 @@ name: Test
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   merge_group:
 
 concurrency:
-  # A new push cancels the older run on the same pull request or on `dev`, so
-  # superseded runs do not queue. Every other run (each merge to `main`, a tag,
-  # a release) gets its own group and completes.
-  group: ${{ github.workflow }}-${{ (github.event_name == 'pull_request' || github.ref == 'refs/heads/dev') && github.ref || github.run_id }}
+  # A new push cancels the older run on the same pull request. Every other run
+  # (each merge to `main`, a tag, a release) gets its own group and completes.
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -34,5 +33,15 @@ jobs:
       # with silently missing coverage; that is org policy and is left at
       # the default rather than restated here.
       upload_coverage: true
+    secrets:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+  # The oldest Julia that `[compat] julia` allows, read from Project.toml, on
+  # Linux only.
+  minimum:
+    uses: EpiAware/.github/.github/workflows/tests.yml@f5b2ea1b475b9927bd37cfdefb20b4dfe7f6c594
+    with:
+      julia_versions: '["min"]'
+      os: '["ubuntu-latest"]'
+      os_pull_request: ''
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}

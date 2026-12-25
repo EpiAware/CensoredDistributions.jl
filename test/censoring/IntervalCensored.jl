@@ -136,10 +136,12 @@ end
     @test logpdf(kept, 60.0) ≈ upper - logccdf(d, 5)
     @test only(logpdf(kept, [60.0])) ≈ upper - logccdf(d, 5)
 
-    # The survival of a primary-censored law underflows as well.
+    # The survival of a primary-censored law underflows as well. The value is
+    # from Simpson's rule with 256 bits.
+    exact = -496022.7264360725
     dic = double_interval_censored(d, Uniform(0, 1); interval = 1)
-    @test logpdf(dic, 1.0e3) == -Inf
-    @test logpdf(dic, [1.0e3]) == [-Inf]
+    @test logpdf(dic, 1.0e3) ≈ exact
+    @test logpdf(dic, [1.0e3]) ≈ [exact]
 end
 
 @testitem "A day's score is never more than the mass a truncation keeps" begin

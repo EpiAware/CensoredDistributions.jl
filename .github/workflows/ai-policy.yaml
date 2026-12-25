@@ -6,8 +6,8 @@
 # the workflow posts one comment, updated on later edits, and closes the pull
 # request.
 #
-# Only the package's own code owners and a fixed list of service bots are
-# exempt. The code owners are read from CODEOWNERS (`.github/`, the root or
+# Only the package's own code owners and a fixed list of the organisation's bot
+# accounts are exempt. The code owners are read from CODEOWNERS (`.github/`, the root or
 # `docs/`) at the base branch. Membership of the organisation does not exempt
 # anyone, since members contribute to packages they do not maintain. When
 # CODEOWNERS cannot be read the workflow comments that the check could not run
@@ -49,6 +49,7 @@ jobs:
             // package.
             const EXEMPT_BOTS = [
               'dependabot[bot]', 'github-actions[bot]', 'epiaware-agent[bot]',
+              'seabbs-bot',
             ];
             const OWNERS_PATHS = [
               '.github/CODEOWNERS', 'CODEOWNERS', 'docs/CODEOWNERS',

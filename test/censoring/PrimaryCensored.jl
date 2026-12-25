@@ -338,6 +338,43 @@ end
     end
 end
 
+@testitem "Masses of narrow and wide delays match the tails at both ends" begin
+    using Distributions
+    using ConvolvedDistributions: logmass, mass
+
+    # From a spread of 0.3% of the mean to three times it, with intervals that
+    # start far down one tail and end in the other.
+    laws(m, c) = (
+        Gamma(1 / c^2, m * c^2), truncated(Gamma(1 / c^2, m * c^2); upper = 6),
+        LogNormal(log(m), c), Weibull(1.1 / c, m), Normal(m, m * c),
+        InverseGamma(2 + 1 / c^2, m * (1 + 1 / c^2)),
+    )
+    events = (
+        Uniform(0, 1), Uniform(0, 7), Uniform(2, 2.5),
+        ExponentiallyTilted(0.0, 1.0, 1.2),
+    )
+    levels = (1.0e-10, 0.01, 0.5, 0.99, 1 - 1.0e-10)
+    wrong = String[]
+    for m in (1.0, 5.0), c in (0.003, 0.01, 0.03, 0.1, 0.3, 3.0),
+            law in laws(m, c), event in events
+
+        d = primary_censored(law, event)
+        starts = [quantile(law, level) for level in levels]
+        for a in [starts; starts .- maximum(event); starts .+ 1; 0.05],
+                width in (0.1, 1.0, 7.0)
+
+            b = a + width
+            share = cdf(d, b) < 0.5 ? cdf(d, b) - cdf(d, a) :
+                ccdf(d, a) - ccdf(d, b)
+            got = mass(d, a, b)
+            right = isapprox(got, share; atol = 1.0e-6) && 0 <= got <= 1 &&
+                logmass(d, a, b) <= 0
+            right || push!(wrong, "$law, $event, $a to $b: $got, not $share")
+        end
+    end
+    @test wrong == String[]
+end
+
 @testitem "Quantiles of truncated delays are right in both tails" setup = [
     CensoringSetup,
 ] begin
