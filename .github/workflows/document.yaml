@@ -3,7 +3,7 @@ name: Documenter
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main]
     tags: '*'
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -12,10 +12,10 @@ on:
     types: [published]
   workflow_dispatch:
 
-# A new push cancels an older pull request build. A push to `dev` or `main`
-# is never cancelled while it runs, so a build in progress finishes and the
-# newest push builds next. Cancelling it would leave the branch's docs unbuilt
-# whenever merges arrive faster than a build takes.
+# A new push cancels an older pull request build. A push to `main` is never
+# cancelled while it runs, so a build in progress finishes and the newest push
+# builds next. Cancelling it would leave the branch's docs unbuilt whenever
+# merges arrive faster than a build takes.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

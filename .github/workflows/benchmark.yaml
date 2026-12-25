@@ -140,7 +140,7 @@ jobs:
                 Pkg.PackageSpec(name = "LocalRegistry"),
                 Pkg.PackageSpec(
                     name = "EpiAwarePackageTools",
-                    url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "43dd5ea7923df7d62a46c454f5115eef3b0e62bd")])
+                    url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "f0c0d3a398b7ee0f7f671c6525dd7221a3585f74")])
             using EpiAwarePackageTools.Benchmarks: bootstrap_sources_registry
             done = bootstrap_sources_registry(pwd())
             println(isempty(done) ? "no unregistered [sources] deps" :
@@ -233,7 +233,7 @@ jobs:
                 Pkg.PackageSpec(name = "LocalRegistry"),
                 Pkg.PackageSpec(
                     name = "EpiAwarePackageTools",
-                    url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "43dd5ea7923df7d62a46c454f5115eef3b0e62bd")])
+                    url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "f0c0d3a398b7ee0f7f671c6525dd7221a3585f74")])
             using EpiAwarePackageTools.Benchmarks: bootstrap_sources_registry
             done = bootstrap_sources_registry(pwd())
             println(isempty(done) ? "no unregistered [sources] deps" :
@@ -344,7 +344,7 @@ jobs:
             Pkg.add([
                 Pkg.PackageSpec(
                     name = "EpiAwarePackageTools",
-                    url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "43dd5ea7923df7d62a46c454f5115eef3b0e62bd"),
+                    url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "f0c0d3a398b7ee0f7f671c6525dd7221a3585f74"),
                 Pkg.PackageSpec(name = "BenchmarkTools")])
             using EpiAwarePackageTools.Benchmarks: min_merge
             for rev in ("pr", "main")
