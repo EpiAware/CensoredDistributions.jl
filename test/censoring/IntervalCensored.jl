@@ -521,6 +521,12 @@ end
     @test cdf(total, 6) ≈ sum(pdf(total, k) for k in 0:6)
     @test mean(total) ≈ mean(first_) + mean(second)
 
+    both = MixtureModel([first_, second], [0.3, 0.7])
+    cut = truncated(interval_censored(Gamma(2.0, 1.0), 1); upper = 6)
+    for law in (both, cut, MixtureModel([cut, cut]))
+        @test pdf(convolved(law, second), 4) ≈
+            sum(pdf(law, k) * pdf(second, 4 - k) for k in 0:4)
+    end
     @test pdf(convolved(total, first_), 4) ≈
         sum(pdf(total, k) * pdf(first_, 4 - k) for k in 0:4)
 end
@@ -541,5 +547,19 @@ end
             rand(product_distribution([long, long]), 5),
         )
         @test eltype(draws) == Float64
+    end
+
+    # A mixture draws what its components would, in floats.
+    half = interval_censored(LogNormal(1.5, 0.75), 0.5)
+    whole = interval_censored(LogNormal(1.5, 0.75), 1)
+    for parts in (
+            [law, law], [whole, law], [whole, half], [long, long],
+            fill(truncated(whole; upper = 9), 2),
+            fill(censored(whole; upper = 9), 2),
+        )
+        mixture, rng = MixtureModel(parts), Xoshiro(1)
+        draws = rand(Xoshiro(1), mixture, 50)
+        @test eltype(draws) == Float64
+        @test draws == [rand(rng, mixture) for _ in 1:50]
     end
 end

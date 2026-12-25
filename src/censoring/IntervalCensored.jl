@@ -304,13 +304,29 @@ function params(d::IntervalCensored)
 end
 
 Base.eltype(::Type{<:IntervalCensored{D, T}}) where {D, T} = _dist_eltype(D)
+# A mixture has no `eltype` of its own, and Distributions.jl reads that of any
+# discrete law as `Int`, which cannot hold a half day or a very long delay.
+function Base.eltype(
+        ::Type{<:UnivariateMixture{Discrete, D}}
+    ) where {
+        D <: Union{
+            IntervalCensored, Truncated{<:IntervalCensored},
+            Distributions.Censored{<:IntervalCensored},
+        },
+    }
+    return isconcretetype(D) ? eltype(D) : Float64
+end
 # A whole-number width puts every value on a whole number, so
 # ConvolvedDistributions can add such laws exactly. It reads this from a whole
-# number `eltype`, which would make arrays of draws integers too, and those
-# cannot hold a very long delay.
+# number `eltype`, which these laws do not have for the reason above.
+const _WholeNumbers = Union{
+    IntervalCensored{<:Any, <:Integer},
+    Truncated{<:IntervalCensored{<:Any, <:Integer}},
+}
+ConvolvedDistributions._component_support(::Type{<:_WholeNumbers}) = Discrete
 function ConvolvedDistributions._component_support(
-        ::Type{<:IntervalCensored{D, T}}
-    ) where {D, T <: Integer}
+        ::Type{<:UnivariateMixture{Discrete, <:_WholeNumbers}}
+    )
     return Discrete
 end
 function Distributions.partype(d::IntervalCensored)
