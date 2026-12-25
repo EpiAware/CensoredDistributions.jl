@@ -274,21 +274,34 @@ end
     @test std(bare) ≈ sqrt.(var(bare))
     @test median(bare) ≈ [median(DAY), median(marginal(bare))]
 
-    # A recorded law estimates these from draws with a fixed seed.
+    # The observed moments are sums over the days.
     d = daily(; upper = 10)
     ld = latent(d)
     masses = pdf(d, 0.0:9.0)
     exact_mean = sum((0:9) .* masses)
-    @test mean(ld)[2] ≈ exact_mean rtol = 3.0e-2
-    @test var(ld)[2] ≈ sum((0:9) .^ 2 .* masses) - exact_mean^2 rtol = 5.0e-2
+    @test mean(ld)[2] ≈ exact_mean
+    @test var(ld)[2] ≈ sum((0:9) .^ 2 .* masses) - exact_mean^2
     @test median(ld)[2] ≈ median(d)
-    @test mean(ld) == mean(ld)
+    @test median(ld) == median(ld)
 
     # Tight bounds favour an early primary.
     window = Uniform(0.0, 3.0)
     tight = latent(daily(LogNormal(1.0, 0.5), window; lower = 2.0, upper = 5.0))
     @test mean(tight)[1] < mean(window) - 0.1
     @test median(tight)[1] < median(window) - 0.1
+
+    # With no interval, and far in the tail, against closed forms. The delay
+    # past the bound is exponential, and weights a primary at `p` by `exp(p)`.
+    far = latent(double_interval_censored(Exponential(1.0), DAY; lower = 40))
+    @test mean(far) ≈ [1 / (exp(1) - 1), 41]
+    @test var(far)[2] ≈ 1
+
+    # Boundaries leave out no mass, so they do not favour any primary.
+    cut = latent(interval_censored(primary_censored(DELAY, window), [2, 4, 8]))
+    @test mean(cut) ≈ [mean(window), mean(marginal(cut))]
+    draws = rand(Xoshiro(1), tight, 20_000)
+    @test mean(first.(draws)) ≈ mean(tight)[1] atol = 0.03
+    @test mean(last.(draws)) ≈ mean(tight)[2] atol = 0.03
 end
 
 @testitem "latent forms refuse laws without a primary event" setup = [

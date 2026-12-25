@@ -4,8 +4,15 @@
 
 ## Scope
 
-This extension adds one AD rule for Mooncake.
-It gives `_sorted_unique_positions`, which finds the order of the interval boundaries for a vector of values, a zero derivative.
-Positions are whole numbers, so they carry no gradient.
-The boundaries themselves do when they are fitted.
+This extension gives these functions a zero derivative for Mooncake.
+
+- `_sorted_unique_positions` finds the order of the interval boundaries for a vector of values.
+- `_summed_intervals` picks the intervals that a mean or variance sums over.
+- `_primary_cuts` and `_total_cuts` split the range of an integral for the moments of a latent delay.
+- `_quantile_and_density` searches for a quantile.
+
+Orders, ranges and splits do not depend on the parameters in a way that has a gradient.
+A quantile does, and its gradient is added after the search, from the CDF and the density there.
+Interval boundaries carry a gradient when they are fitted.
+
 The rules for the gamma CDF that CensoredDistributions uses come from EpiAwareADTools.
