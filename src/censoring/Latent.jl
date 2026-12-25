@@ -93,7 +93,7 @@ marginal(d::Latent) = d.dist
 marginal(d) = d
 
 Base.length(::Latent) = 2
-Base.eltype(::Type{<:Latent{D}}) where {D} = eltype(D)
+Base.eltype(::Type{<:Latent{D}}) where {D} = float(eltype(D))
 params(d::Latent) = params(d.dist)
 
 @doc "
@@ -111,7 +111,7 @@ function Base.rand(rng::AbstractRNG, d::Latent)
 end
 
 function _rand_latent(rng::AbstractRNG, meta)
-    if _has_joint_selection(meta)
+    if _is_truncated(meta)
         for _ in 1:10_000
             p = rand(rng, meta.primary_event)
             total = p + rand(rng, meta.delay)
@@ -207,67 +207,114 @@ function insupport(d::Latent, x::NamedTuple)
         insupport(PrimaryConditional(d, x.primary), x.observed)
 end
 
-# With an interval or a truncation the joint moments have no closed form, so
-# they come from a Monte Carlo sample of `d`. The fixed seed keeps `mean`,
-# `var` and `std` deterministic.
-const _MOMENT_MC_SEED = 20260706
-const _MOMENT_MC_SAMPLES = 100_000
-function _has_joint_selection(meta)
-    return isfinite(meta.lower) || isfinite(meta.upper) ||
-        meta.interval isa AbstractVector
-end
-function _joint_moment_samples(meta)
-    rng = Xoshiro(_MOMENT_MC_SEED)
-    samples = [_rand_latent(rng, meta) for _ in 1:_MOMENT_MC_SAMPLES]
-    return ([r.primary for r in samples], [r.observed for r in samples])
-end
+_is_truncated(meta) = isfinite(meta.lower) || isfinite(meta.upper)
 
 @doc "
 
 Moments of a [`latent`](@ref) distribution as the length-2 vector over its
 `[primary, observed]` marginals, covering `mean`, `var`, `std` and `median`.
 
-For bare primary-censored delays (no secondary interval or truncation),
-`mean` and `var` are closed-form sums over the independent primary and delay
-components. When interval-censored or truncated, numeric moments are estimated
-from a fixed-seed [`rand`](@ref) sample of `d` (using exact primary moments
-unless truncation or arbitrary interval boundaries select on the primary). The
-observed `median` uses the numeric marginal quantile. `std` is the elementwise
-square root of `var`.
+Bare primary-censored delays have closed forms, and the moments of an
+interval-censored observed time are sums over its intervals. A truncation
+favours some primary event times over others, so their moments, and those of a
+truncated observed time with no intervals, are found by quadrature. The `median`
+of the primary event under a truncation comes from a fixed-seed
+[`rand`](@ref) sample of `d` and has no gradient. The observed `median` uses the
+numeric marginal quantile. `std` is the elementwise square root of `var`.
 
 Conditional on a known primary, use [`PrimaryConditional`](@ref)`(d, p)`.
 
 See also: [`quantile`](@ref), [`marginal`](@ref)
 "
-function mean(d::Latent)
+mean(d::Latent) = _latent_moments(mean, d)
+var(d::Latent) = _latent_moments(var, d)
+
+function _latent_moments(moment::F, d) where {F}
     meta = _unwrap_primary_censored(d.dist)
-    if !_has_joint_selection(meta) && isnothing(meta.interval)
-        pm = mean(meta.primary_event)
-        return [pm, pm + mean(meta.delay)]
+    if isnothing(meta.interval) && !_is_truncated(meta)
+        primary = moment(meta.primary_event)
+        return [primary, primary + moment(meta.delay)]
     end
-    prim, obs = _joint_moment_samples(meta)
-    p_mean = _has_joint_selection(meta) ? mean(prim) : mean(meta.primary_event)
-    return [p_mean, mean(obs)]
+    primary = _is_truncated(meta) ?
+        _score(_kept_primary_moment, d.dist, moment) :
+        moment(meta.primary_event)
+    observed = isnothing(meta.interval) ?
+        _score(_kept_moment, d.dist, moment) : moment(d.dist)
+    return [primary, observed]
 end
 
-function var(d::Latent)
-    meta = _unwrap_primary_censored(d.dist)
-    if !_has_joint_selection(meta) && isnothing(meta.interval)
-        pv = var(meta.primary_event)
-        return [pv, pv + var(meta.delay)]
+# A moment of the primary event time, given that the total falls in the bounds.
+function _kept_primary_moment(d, moment::F) where {F}
+    (; delay, primary_event, lower, upper) = _unwrap_primary_censored(d)
+    log_kept(p) = logpdf(primary_event, p) +
+        logmass(delay, lower - p, upper - p)
+    cuts = _primary_cuts(map_params(primal, d))
+    from, to = minimum(primary_event), maximum(primary_event)
+    return _moment_over(log_kept, moment, from, cuts, to)
+end
+# A moment of the total time inside the bounds.
+function _kept_moment(d, moment::F) where {F}
+    cuts = _total_cuts(map_params(primal, d))
+    from = isfinite(minimum(d)) ? minimum(d) : first(cuts)
+    to = isfinite(maximum(d)) ? maximum(d) : last(cuts)
+    return _moment_over(y -> logpdf(d, y), moment, from, cuts, to)
+end
+# The mean or variance of the law with this log density, up to a constant, by
+# quadrature between the cuts.
+function _moment_over(log_density::L, moment::F, from, cuts, to) where {L, F}
+    top = maximum(cut -> primal(log_density(cut)), cuts)
+    density(x) = exp(log_density(x) - top)
+    total = _integral(density, from, cuts, to)
+    centre = _integral(x -> x * density(x), from, cuts, to) / total
+    moment === mean && return centre
+    return _integral(x -> (x - centre)^2 * density(x), from, cuts, to) / total
+end
+function _integral(f::F, from, cuts, to) where {F}
+    solver = ConvolvedDistributions.GaussLegendre(; n = 16)
+    piece(a, b) = ConvolvedDistributions.integrate(solver, f, a, b)
+    total = piece(from, first(cuts)) + piece(last(cuts), to)
+    for i in 2:length(cuts)
+        total += piece(cuts[i - 1], cuts[i])
     end
-    prim, obs = _joint_moment_samples(meta)
-    p_var = _has_joint_selection(meta) ? var(prim) : var(meta.primary_event)
-    return [p_var, var(obs)]
+    return total
+end
+
+# Where to split the integrals: the law's own quantiles, close together in its
+# tails, and its corners. The answer does not vary with where they are, so they
+# are plain numbers, marked as constant for Mooncake and Enzyme.
+const _CUT_LEVELS = (
+    1.0e-14, 1.0e-11, 1.0e-8, 1.0e-6, 1.0e-4, 1.0e-3, 0.01, 0.05, 0.2, 0.5,
+    0.8, 0.95, 0.99, 1 - 1.0e-3, 1 - 1.0e-4, 1 - 1.0e-6, 1 - 1.0e-8,
+    1 - 1.0e-11, 1 - 1.0e-14,
+)
+_quantiles(d) = Float64[_quantile(d, level) for level in _CUT_LEVELS]
+function _primary_cuts(d)
+    (; delay, primary_event, lower, upper) = _unwrap_primary_censored(d)
+    from, to = minimum(primary_event), maximum(primary_event)
+    # The mass kept changes fastest where a bound less the delay is in the
+    # window.
+    xs = [_quantiles(delay); minimum(delay)]
+    cuts = [
+        range(from, to; length = 17); _quantiles(primary_event);
+        lower .- xs; upper .- xs
+    ]
+    return sort!(filter!(cut -> from < cut < to, cuts))
+end
+function _total_cuts(d)
+    corners = ConvolvedDistributions.density_breaks(d.untruncated)
+    cuts = Float64[_quantiles(d); corners...]
+    return sort!(filter!(cut -> minimum(d) < cut < maximum(d), cuts))
 end
 
 std(d::Latent) = sqrt.(var(d))
 
+const _MEDIAN_SEED = 20260706
+const _MEDIAN_SAMPLES = 100_000
 function median(d::Latent)
     meta = _unwrap_primary_censored(d.dist)
-    p_med = if _has_joint_selection(meta)
-        prim, _ = _joint_moment_samples(meta)
-        median(prim)
+    p_med = if _is_truncated(meta)
+        rng = Xoshiro(_MEDIAN_SEED)
+        median(_rand_latent(rng, meta).primary for _ in 1:_MEDIAN_SAMPLES)
     else
         median(meta.primary_event)
     end

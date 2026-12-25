@@ -337,3 +337,22 @@ end
         end
     end
 end
+
+@testitem "Quantiles of truncated delays are right in both tails" setup = [
+    CensoringSetup,
+] begin
+    # Past a bound far in its tail an exponential delay starts again.
+    far = truncated(primary_censored(Exponential(1.0), DAY); lower = 40)
+    for p in (0.001, 0.5, 0.999)
+        @test quantile(far, p) ≈ 40 - log1p(-p)
+    end
+    @test (quantile(far, 0), quantile(far, 1)) == (40, Inf)
+    @test_throws ArgumentError quantile(far, 1.5)
+
+    for (lower, upper) in ((nothing, 9), (1, 9), (4, nothing), (30, 32))
+        d = truncated(primary_censored(Gamma(2.0, 1.5), DAY), lower, upper)
+        for p in (1.0e-6, 0.1, 0.5, 0.9, 1 - 1.0e-6)
+            @test cdf(d, quantile(d, p)) ≈ p atol = 1.0e-10
+        end
+    end
+end

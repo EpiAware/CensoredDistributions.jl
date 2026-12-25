@@ -249,7 +249,10 @@ end
 
 quantile(d::PrimaryCensored, p::Real) = quantile(_convolved(d), p)
 # The search uses the `cdf` above, which cannot miss a narrow component.
-quantile(d::_MixturePrimaryCensored, p::Real) = cdf_bracket_quantile(d, p)
+function quantile(d::_MixturePrimaryCensored, p::Real)
+    0 < p < 1 || return cdf_bracket_quantile(d, p)
+    return _score(_solved_quantile, d, p)
+end
 
 Base.rand(rng::AbstractRNG, d::PrimaryCensored) = rand(rng, _convolved(d))
 
@@ -354,16 +357,46 @@ const _REJECTION_MASS = 1.0e-3
 # Invert the log CDF, or above the median the log survival function, at a
 # uniform share of the kept mass.
 function _solve_truncated_draw(rng::AbstractRNG, d::Truncated)
+    log_share = -randexp(rng)
+    return _kept_quantile(d, log_share, log_share)
+end
+# The value with these shares of the kept mass below and above it, by the tail
+# that keeps its digits.
+function _kept_quantile(d::Truncated, log_below, log_above)
     d0 = d.untruncated
-    log_share = d.logtp - randexp(rng)
     x = if d.lcdf > 0.5
         beyond = d.upper === nothing ? -Inf : logccdf(d0, d.upper)
-        cdf_bracket_quantile(d0, logaddexp(beyond, log_share); tail = :logccdf)
+        target = logaddexp(beyond, d.logtp + log_above)
+        cdf_bracket_quantile(d0, target; tail = :logccdf)
     else
-        below = logaddexp(d.loglcdf, log_share)
-        cdf_bracket_quantile(d0, below; tail = :logcdf)
+        target = logaddexp(d.loglcdf, d.logtp + log_below)
+        cdf_bracket_quantile(d0, target; tail = :logcdf)
     end
     return clamp(x, minimum(d), maximum(d))
+end
+function quantile(d::Truncated{<:PrimaryCensored}, p::Real)
+    0 <= p <= 1 ||
+        throw(ArgumentError("quantile requires p in [0, 1]; got $(p)"))
+    p == 0 && return minimum(d)
+    p == 1 && return maximum(d)
+    return _score(_solved_quantile, d, p)
+end
+# The search has no derivative. From `cdf(d, x) = p` it is `(dp - dF) / f`, with
+# `f` the density at `x` and `dF` the change of the `cdf` there, and the step
+# that carries it is zero in value.
+function _solved_quantile(d, p)
+    x, density = _quantile_and_density(map_params(primal, d), primal(p))
+    miss = p - cdf(d, x)
+    return x + (miss - primal(miss)) / density
+end
+function _quantile_and_density(d, p)
+    x = float(_kept_quantile(d, log(p), log1p(-p)))
+    return x, max(pdf(d, x), floatmin(x))
+end
+# A mixture, whose own `quantile` is the search alone.
+function _quantile_and_density(d::_MixturePrimaryCensored, p)
+    x = float(cdf_bracket_quantile(d, p))
+    return x, max(pdf(d, x), floatmin(x))
 end
 
 # A defective delay draws `missing` when the event never occurs: above any
