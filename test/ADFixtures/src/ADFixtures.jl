@@ -154,6 +154,28 @@ _daily_score(::Type{D}) where {D} = (θ, obs) -> sum(
 )
 
 @doc """
+    benchmark_scenario_names()
+
+The scenarios that the docs page on AD backends measures, one for each main
+kind of model.
+Measuring every scenario takes longer than a docs build is allowed.
+"""
+benchmark_scenario_names() = [
+    # One censored event, by its formula and by quadrature.
+    "PrimaryCensored LogNormal+Uniform analytical",
+    "PrimaryCensored Gamma+Uniform numerical",
+    # Both events censored, for one record and for many.
+    "DoubleIntervalCensored LogNormal",
+    "DoubleIntervalCensored LogNormal batched logpdf",
+    # An upper bound for every record, and one for each.
+    "DoubleIntervalCensored Gamma+Uniform truncated batched grid",
+    "DoubleIntervalCensored Gamma per-record upper",
+    # A fitted window, and the latent form.
+    "DoubleIntervalCensored Gamma+Uniform fitted window batched",
+    "Latent double_interval_censored LogNormal batched logpdf",
+]
+
+@doc """
     replay_points()
 
 Points at which to record and replay a compiled ReverseDiff tape, for the
