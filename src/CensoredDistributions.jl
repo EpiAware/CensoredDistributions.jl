@@ -47,6 +47,8 @@ using PrecompileTools: @setup_workload, @compile_workload
 
 using LogExpFunctions: logaddexp
 
+using FillArrays: Fill
+
 # Shared AD-safety machinery from EpiAwareADTools: the AD-safe cdf/logcdf hooks,
 # which route a `Gamma` through the gamma CDF whose per-backend rules the
 # analytical Weibull/Gamma path relies on.

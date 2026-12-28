@@ -7,7 +7,7 @@
     @test CensoredDistributions.interval_width(ic) == 0.5
 
     bounds = [0, 18, 65, 100]
-    ic_arb = interval_censored(Normal(40, 20), bounds)
+    ic_arb = interval_censored(Gamma(4, 10), bounds)
     @test !CensoredDistributions.is_regular_intervals(ic_arb)
     @test support(ic_arb) == bounds
 
