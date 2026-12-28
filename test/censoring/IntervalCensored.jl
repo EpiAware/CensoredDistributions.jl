@@ -40,9 +40,8 @@ end
             @test sum(pdf(ic, support(ic))) ≈ 1
         end
         above = isfinite(start) ? nextfloat(start) : -1.0e3
-        @test_throws ["[-Inf; boundaries]", "truncated(", "logmass(dist, a, b)"] begin
-            interval_censored(law, [above, 6.0, 8.0])
-        end
+        remedies = ["[-Inf; boundaries]", "truncated(", "logmass(dist, a, b)"]
+        @test_throws remedies interval_censored(law, [above, 6.0, 8.0])
     end
 end
 
