@@ -464,16 +464,16 @@ _massless(dist::Truncated) = primal(dist.logtp) == -Inf
 
 # The log CDF and log survival at a point inside the support. For a truncated
 # law they come from the untruncated one, as its masses do.
-_log_mass_below(dist, u) = _logcdf_ad_safe(dist, u)
+_log_mass_below(dist, u) = logcdf_ad_safe(dist, u)
 function _log_mass_below(dist::Truncated, u)
     law = dist.untruncated
-    dist.lower === nothing && return _logcdf_ad_safe(law, u) - dist.logtp
+    dist.lower === nothing && return logcdf_ad_safe(law, u) - dist.logtp
     return logmass(law, _below(law, dist.lower), u) - dist.logtp
 end
-_log_mass_above(dist, u) = _logccdf_ad_safe(dist, u)
+_log_mass_above(dist, u) = logccdf_ad_safe(dist, u)
 function _log_mass_above(dist::Truncated, u)
     law = dist.untruncated
-    dist.upper === nothing && return _logccdf_ad_safe(law, u) - dist.logtp
+    dist.upper === nothing && return logccdf_ad_safe(law, u) - dist.logtp
     return logmass(law, u, dist.upper) - dist.logtp
 end
 
@@ -559,11 +559,11 @@ A primary-censored law is evaluated in one batched call, which can share work
 between the points.
 """
 function _batched_cdf(dist, xs::AbstractVector)
-    v1 = _cdf_ad_safe(dist, xs[1])
+    v1 = cdf_ad_safe(dist, xs[1])
     out = Vector{typeof(v1)}(undef, length(xs))
     out[1] = v1
     for i in 2:length(xs)
-        out[i] = _cdf_ad_safe(dist, xs[i])
+        out[i] = cdf_ad_safe(dist, xs[i])
     end
     return out
 end

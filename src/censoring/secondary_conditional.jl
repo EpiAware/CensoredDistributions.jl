@@ -289,5 +289,5 @@ function _delay_cdf(delay, x)
     T = promote_type(typeof(float(x)), _partype(delay))
     x <= minimum(delay) && return zero(T)
     x >= maximum(delay) && return zero(T) + _total_mass(delay)
-    return _cdf_ad_safe(delay, x)
+    return cdf_ad_safe(delay, x)
 end

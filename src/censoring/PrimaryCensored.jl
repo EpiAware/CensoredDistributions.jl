@@ -269,10 +269,10 @@ function _truncate_above(d, l, u)
             "the lower bound must not be above the upper bound, got $l and $u"
         )
     )
-    log_below = _logcdf_ad_safe(d, l)
+    log_below = logcdf_ad_safe(d, l)
     top, log_kept = u === nothing ?
-        (one(log_below), _logccdf_ad_safe(d, l)) :
-        (_cdf_ad_safe(d, u), logmass(d, l, u))
+        (one(log_below), logccdf_ad_safe(d, l)) :
+        (cdf_ad_safe(d, u), logmass(d, l, u))
     fields = (log_below, exp(log_below), top, exp(log_kept), log_kept)
     u === nothing || return Truncated(d, promote(l, u, fields...)...)
     bound, rest... = promote(l, fields...)
