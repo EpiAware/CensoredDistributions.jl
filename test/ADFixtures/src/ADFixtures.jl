@@ -469,14 +469,22 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         ),
         [2.0, 1.5, 1.5, 4.0], (Constant([0.0, 2.0, 4.5]),)
     )
-    # Every value is on a fitted boundary.
+    # Every value is on a fitted boundary, the first at the delay's lower end.
     _push!(
         "IntervalCensored Gamma values on fitted boundaries",
         (θ, obs) -> begin
             d = interval_censored(Gamma(θ[1], θ[2]), [θ[3], θ[4], θ[5]])
             sum(logpdf(d, obs)) + logpdf(d, obs[2])
         end,
-        [2.0, 1.5, 1.0, 3.0, 8.0], (Constant([1.0, 3.0, 8.0]),)
+        [2.0, 1.5, 0.0, 3.0, 8.0], (Constant([0.0, 3.0, 8.0]),)
+    )
+    _push!(
+        "IntervalCensored Normal boundaries from -Inf",
+        (θ, obs) -> begin
+            d = interval_censored(Normal(θ[1], θ[2]), [-Inf, -5.0, 0.0, 9.0])
+            sum(logpdf(d, obs)) + logpdf(d, obs[1])
+        end,
+        [1.5, 4.0], (Constant([-Inf, -5.0, 0.0, 9.0]),)
     )
     _push!(
         "DoubleIntervalCensored Gamma+Uniform fitted width batched",
@@ -1365,7 +1373,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             [2.0, 1.5], (Constant(3.0),)
         )
 
-        # Records in the upper tail, and mass outside the end boundaries.
+        # Records in the upper tail, and mass past the last boundary.
         _push!(
             "PrimaryConditional LogNormal upper tail",
             (θ, y) -> logpdf(
@@ -1396,11 +1404,11 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                     interval_censored(
                         primary_censored(
                             Gamma(θ[1], θ[2]), Uniform(0.0, 1.0)
-                        ), [2.0, 4.0, 8.0]
+                        ), [0.0, 4.0, 8.0]
                     ), [θ[3], θ[4]]
                 ), y
             ),
-            [2.0, 1.5, 0.3, 0.8], (Constant([2.0, 8.0]),)
+            [2.0, 1.5, 0.3, 0.8], (Constant([0.0, 8.0]),)
         )
 
         # A fitted primary time for a record on the first, a middle and the
@@ -1411,7 +1419,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                     primary_censored(
                         LogNormal(θ[1], θ[2]), Uniform(0.0, 1.0)
                     ); upper
-                ), [2.0, 4.0, 6.0]
+                ), [0.0, 4.0, 6.0]
             )
             _push!(
                 "PrimaryConditional fitted primary at each boundary" * label,
@@ -1423,7 +1431,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                     end
                     return total
                 end,
-                [1.4, 0.5, 0.3, 0.6, 0.8], (Constant([2.0, 4.0, 6.0]),)
+                [1.4, 0.5, 0.3, 0.6, 0.8], (Constant([0.0, 4.0, 6.0]),)
             )
         end
 

@@ -298,10 +298,10 @@ end
     @test sum(pdf.(truncated(ic; upper = 4.0), 0:4)) ≈ 1
     @test sum(pdf.(truncated(ic; lower = 2.0), 0:80)) ≈ 1
 
-    # With boundaries, the tails are on the first and last.
+    # With boundaries, the upper tail is on the last.
     b = [0.0, 2.0, 5.0, 8.0]
-    d = interval_censored(Normal(4, 2), b)
-    @test pdf(d, b) ≈ diff([0; cdf.(Normal(4, 2), [2.0, 5.0, 8.0]); 1])
+    d = interval_censored(Gamma(2.0, 2.0), b)
+    @test pdf(d, b) ≈ diff([0; cdf.(Gamma(2.0, 2.0), [2.0, 5.0, 8.0]); 1])
     @test cdf.(d, b) ≈ cumsum(pdf.(d, b))
 end
 
