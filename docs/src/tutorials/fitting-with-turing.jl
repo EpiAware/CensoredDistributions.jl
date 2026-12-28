@@ -118,6 +118,9 @@ The model above averages over when in its window each infection happened.
 The latent form estimates each infection time as well.
 Use it when you want those times, because it is slower.
 Only the last two lines of the model change.
+Everyone fitted here has the same three-day infection window, so [`PrimaryEvent`](@ref) takes one distribution and the number of people.
+This is much faster than a vector of distributions.
+If the windows had different widths, `u ~ filldist(Uniform(0, 1), length(dists))` would give each infection's position in its window, and `u .* records.pwindow` its time.
 """
 
 @model function latent_model(delays, records)
@@ -126,7 +129,7 @@ Only the last two lines of the model change.
     dists = recorded_delay.(
         LogNormal(mu, sigma), records.pwindow, records.swindow, records.followup
     )
-    infected ~ PrimaryEvent(dists)
+    infected ~ PrimaryEvent(first(dists), length(dists))
     delays ~ PrimaryConditional(dists, infected)
 end
 
