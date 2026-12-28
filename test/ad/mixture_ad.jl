@@ -39,3 +39,43 @@
         @test g ≈ reference rtol = 1.0e-5
     end
 end
+
+# Enzyme is run with runtime activity as well, which treats a component with
+# nothing fitted differently from the others.
+@testitem "Gradients of a mixture with a fixed component" tags = [
+    :ad, :forwarddiff,
+] setup = [ADHelpers] begin
+    using ADTypes: AutoEnzyme
+    using CensoredDistributions, Distributions
+    using Enzyme: Enzyme
+
+    const window = Uniform(0.0, 1.0)
+    const fixed = LogNormal(1.0, 0.5)
+    daily(d) = double_interval_censored(d, window; interval = 1.0)
+    cut(d) = double_interval_censored(d, window; upper = 9.0, interval = 1.0)
+
+    first_fixed(θ) = MixtureModel([fixed, Gamma(θ[1], 1.3)], [1 - θ[2], θ[2]])
+    last_fixed(θ) = MixtureModel([Gamma(θ[1], 1.3), fixed], [θ[2], 1 - θ[2]])
+
+    density(d) = logpdf(primary_censored(d, window), 0.7)
+    probability(d) = cdf(primary_censored(d, window), 0.7)
+    day(d) = logpdf(daily(d), 1.0)
+    cut_days(d) = sum(logpdf(cut(d), [0.0, 1.0, 1.0]))
+
+    runtime = [
+        (
+            "$mode, runtime activity",
+            AutoEnzyme(; mode = Enzyme.set_runtime_activity(mode)),
+        ) for mode in (Enzyme.Reverse, Enzyme.Forward)
+    ]
+    θ = [2.0, 0.4]
+    @testset "$name $score $mixture" for
+        (name, backend) in [ADFixtures.working_backends()..., runtime...],
+            mixture in (first_fixed, last_fixed),
+            score in (density, probability, day, cut_days)
+
+        f = score ∘ mixture
+        reference = ForwardDiff.gradient(f, θ)
+        @test DifferentiationInterface.gradient(f, backend, θ) ≈ reference
+    end
+end

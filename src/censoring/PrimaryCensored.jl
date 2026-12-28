@@ -188,72 +188,11 @@ var(d::PrimaryCensored) = var(_convolved(d))
 for f in (:cdf, :logcdf, :ccdf, :logccdf, :pdf, :logpdf)
     @eval $f(d::PrimaryCensored, x::Real) = $f(_convolved(d), x)
 end
-for f in (:mass, :logmass)
-    @eval $f(d::PrimaryCensored, from::Real, to::Real) =
-        $f(_convolved(d), from, to)
-end
-
-# A mixture delay is the same mixture of its censored components. Evaluated one
-# at a time they keep their closed forms, and quadrature cannot miss a narrow
-# one.
-const _MixturePrimaryCensored = PrimaryCensored{<:UnivariateMixture}
-
-function _component(d::_MixturePrimaryCensored, k)
-    return Convolved((d.primary_event, component(d.dist, k)), d.method)
-end
-
-for f in (:cdf, :ccdf, :pdf)
-    @eval $f(d::_MixturePrimaryCensored, x::Real) = _over_components($f, d, x)
-end
-function mass(d::_MixturePrimaryCensored, from::Real, to::Real)
-    return _over_components(mass, d, from, to)
-end
-function _over_components(f::F, d, x::Vararg{Real, N}) where {F, N}
-    p = probs(d.dist)
-    total = p[1] * f(_component(d, 1), x...)
-    for k in 2:length(p)
-        total += p[k] * f(_component(d, k), x...)
-    end
-    return total
-end
-
-for f in (:logcdf, :logccdf, :logpdf)
-    @eval function $f(d::_MixturePrimaryCensored, x::Real)
-        return _log_over_components($f, d, x)
-    end
-end
-function logmass(d::_MixturePrimaryCensored, from::Real, to::Real)
-    return _log_over_components(logmass, d, from, to)
-end
-function _log_over_components(f::F, d, x::Vararg{Real, N}) where {F, N}
-    _on_tape(d, x...) &&
-        return forward_differentiated(_add_components, d, f, x...)
-    return _add_components(d, f, x...)
-end
-# In a function of its own, as Enzyme cannot compile a call that comes back to
-# itself through a node. A tape would keep the choice of components made here.
-function _add_components(d, f::F, x::Vararg{Real, N}) where {F, N}
-    p = probs(d.dist)
-    total = float(_partype(d))(-Inf)
-    for k in eachindex(p)
-        part = _component(d, k)
-        # The density of a component that cannot give `x` has a `NaN` gradient
-        # in reverse mode, so it is not evaluated.
-        f === logpdf && !insupport(part, only(x)) && continue
-        term = log(p[k]) + f(part, x...)
-        primal(term) == -Inf && continue
-        total = primal(total) == -Inf ? term : logaddexp(total, term)
-    end
-    return total
-end
+mass(d::PrimaryCensored, from::Real, to::Real) = mass(_convolved(d), from, to)
+logmass(d::PrimaryCensored, from::Real, to::Real) =
+    logmass(_convolved(d), from, to)
 
 quantile(d::PrimaryCensored, p::Real) = quantile(_convolved(d), p)
-# The search uses the `cdf` above, which cannot miss a narrow component.
-function quantile(d::_MixturePrimaryCensored, p::Real)
-    0 < p < 1 || return cdf_bracket_quantile(d, p)
-    return _score(_solved_quantile, d, p)
-end
-
 Base.rand(rng::AbstractRNG, d::PrimaryCensored) = rand(rng, _convolved(d))
 
 # Distributions takes the mass above a lower bound as one minus the CDF there,
@@ -391,11 +330,6 @@ end
 _level_miss(x, d, p) = p - cdf(d, x)
 function _quantile_and_density(d, p)
     x = float(_kept_quantile(d, log(p), log1p(-p)))
-    return x, max(pdf(d, x), floatmin(x))
-end
-# A mixture, whose own `quantile` is the search alone.
-function _quantile_and_density(d::_MixturePrimaryCensored, p)
-    x = float(cdf_bracket_quantile(d, p))
     return x, max(pdf(d, x), floatmin(x))
 end
 

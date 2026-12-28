@@ -41,8 +41,7 @@ using Distributions: Distributions, Distribution, UnivariateDistribution,
     ValueSupport, Discrete, DiscreteUnivariateDistribution, Truncated,
     Product,
     product_distribution, Exponential, Gamma, LogNormal, Uniform, Weibull,
-    UnivariateMixture, component, components, probs,
-    _in_closed_interval
+    UnivariateMixture, components, _in_closed_interval
 
 using PrecompileTools: @setup_workload, @compile_workload
 

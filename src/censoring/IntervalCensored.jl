@@ -570,9 +570,6 @@ function _batched_cdf(dist, xs::AbstractVector)
 end
 _batched_cdf(dist::PrimaryCensored, xs::AbstractVector) =
     cdf(_convolved(dist), xs)
-# A mixture takes its components one at a time at each point.
-_batched_cdf(dist::_MixturePrimaryCensored, xs::AbstractVector) =
-    [cdf(dist, x) for x in xs]
 
 @doc """
     _each_share(share, outside, d, x)
