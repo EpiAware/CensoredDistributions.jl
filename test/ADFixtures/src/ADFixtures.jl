@@ -1772,7 +1772,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             ),
             obs
         ),
-        [2.0, 0.5], (Constant([0.0, 4.0, 6.0]),)
+        [2.0, 0.5], (Constant([2.0, 4.0, 6.0]),)
     )
     # The first delay's density has a corner at the end of its window.
     _push!(
@@ -1788,7 +1788,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             ),
             obs
         ),
-        [2.0, 0.5], (Constant([0.0, 4.0, 6.0]),)
+        [2.0, 0.5], (Constant([2.0, 4.0, 6.0]),)
     )
     # Window masses, including the defective upper tail
     # `log(occ - F(lower))`.
