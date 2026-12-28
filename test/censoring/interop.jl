@@ -174,6 +174,7 @@ end
 @testitem "primary_event_on re-supports a primary event on a window" setup = [
     InteropHelpers,
 ] begin
+    using ConvolvedDistributions: ExponentiallyTilted
     using CensoredDistributions: primary_event_on
     u = primary_event_on(Uniform(0.0, 1.0), 2.0, 5.0)
     @test u == Uniform(2.0, 5.0)
@@ -304,8 +305,25 @@ end
     @test cdf.(d, b) ≈ cumsum(pdf.(d, b))
 end
 
+@testitem "a delay after a censored mixture finds its narrow parts" begin
+    using ConvolvedDistributions: convolved
+    using Distributions
+
+    window, later = Uniform(0, 1), Gamma(2.0, 1.0)
+    parts, weights = [Normal(3.0, 0.01), Normal(9.0, 0.01)], [0.4, 0.6]
+    total = convolved(
+        primary_censored(MixtureModel(parts, weights), window), later
+    )
+    for t in (4.0, 6.0, 9.5, 12.0)
+        exact = sum(zip(weights, parts)) do (weight, part)
+            weight * cdf(convolved(primary_censored(part, window), later), t)
+        end
+        @test cdf(total, t) ≈ exact rtol = 1.0e-8
+    end
+end
+
 @testitem "a delay after a censored one keeps its accuracy" begin
-    using ConvolvedDistributions: convolved, density_breaks
+    using ConvolvedDistributions: ExponentiallyTilted, convolved, density_breaks
     using Distributions
     using QuadGK: quadgk
 

@@ -4,8 +4,8 @@ The primary event law `pe` re-supported on the window `[lower, upper]`.
 
 Use it when each record carries its own primary window: build the
 primary-censored law with `primary_event_on(pe, lower, upper)` in place of
-`pe`. A `Uniform` becomes `Uniform(lower, upper)`, and an
-[`ExponentiallyTilted`](@ref) keeps its growth rate on the new window. Other
+`pe`. A `Uniform` becomes `Uniform(lower, upper)`, and an `ExponentiallyTilted`
+from ConvolvedDistributions keeps its growth rate on the new window. Other
 primary event laws throw an `ArgumentError`.
 
 # Arguments
@@ -22,6 +22,8 @@ julia> u = primary_event_on(Uniform(0, 1), 2.0, 5.0);
 
 julia> (minimum(u), maximum(u))
 (2.0, 5.0)
+
+julia> using ConvolvedDistributions: ExponentiallyTilted
 
 julia> pe = primary_event_on(ExponentiallyTilted(0.0, 1.0, 1.5), 2.0, 3.0);
 

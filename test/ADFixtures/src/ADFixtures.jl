@@ -12,7 +12,8 @@ module ADFixtures
 __precompile__(false)
 
 using CensoredDistributions
-using ConvolvedDistributions: ConvolvedDistributions, logmass
+using ConvolvedDistributions: ConvolvedDistributions, ExponentiallyTilted,
+    logmass
 using ModifiedDistributions: weight, thin, affine, modify, gate,
     piecewise_effect, LogLink
 using Distributions: Distributions, MixtureModel, mean, var, Gamma, LogNormal,
@@ -200,9 +201,6 @@ replay_points() = Dict(
     # second point.
     "PrimaryCensored LogNormal+truncNormal numerical" =>
         [[1.0, 0.75, 0.5], [10.0, 7.5, 5.0]],
-    # A series near zero tilt and a closed form away from it.
-    "ExponentiallyTilted logpdf and logcdf at zero tilt" => [[0.0], [2.5]],
-    "ExponentiallyTilted logpdf wrt r" => [[0.05], [1.7]],
 )
 
 @doc """
@@ -681,17 +679,6 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         [2.0, 1.5, 0.5], (Constant(obs),)
     )
 
-    # The tilted law itself at zero tilt, where its closed forms cancel.
-    _push!(
-        "ExponentiallyTilted logpdf and logcdf at zero tilt",
-        (θ, xs) -> sum(
-            x -> logpdf(ExponentiallyTilted(0.0, 1.0, θ[1]), x) +
-                logcdf(ExponentiallyTilted(0.0, 1.0, θ[1]), x),
-            xs
-        ),
-        [0.0], (Constant([0.2, 0.5, 0.9]),)
-    )
-
     # Far upper tail of a tilted primary: interval masses there
     # difference survival functions, as the CDFs round to one. The batched
     # form runs the cached-boundary path.
@@ -1111,17 +1098,6 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             obs
         ),
         [1.0, 0.75], (Constant(obs_ccdf),)
-    )
-
-    # Standalone ExponentiallyTilted logpdf w.r.t. its rate `r` (θ[1]).
-    # Observations must lie inside [min, max] = [0, 1].
-    obs_et = [0.2, 0.4, 0.6, 0.8]
-    _push!(
-        "ExponentiallyTilted logpdf wrt r",
-        (θ, obs) -> sum(
-            x -> logpdf(ExponentiallyTilted(0.0, 1.0, θ[1]), x), obs
-        ),
-        [0.5], (Constant(obs_et),)
     )
 
     # IntervalCensored with regular intervals for Gamma and Weibull (only

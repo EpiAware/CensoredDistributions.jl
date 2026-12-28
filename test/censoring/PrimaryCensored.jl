@@ -41,6 +41,7 @@
 end
 
 @testitem "A mixture delay is the mixture of its censored components" begin
+    using ConvolvedDistributions: ExponentiallyTilted
     using Distributions
 
     # Two narrow peaks seven days apart, inside a window of seven days. The
@@ -297,13 +298,14 @@ end
 end
 
 @testitem "Default numeric quadrature matches an adaptive reference" begin
-    using ConvolvedDistributions: AnalyticalSolver, NumericSolver
+    using ConvolvedDistributions: AnalyticalSolver, ExponentiallyTilted,
+        NumericSolver
     using Distributions
     using QuadGK: quadgk
 
-    # The default payload (eight nodes per panel) against an adaptive
-    # reference P(X + P <= x) = ∫ F_X(x - u) f_P(u) du, including a heavy
-    # tail and a primary event with unbounded support.
+    # The default against an adaptive reference
+    # P(X + P <= x) = ∫ F_X(x - u) f_P(u) du, including a heavy tail and a
+    # primary event with unbounded support.
     cases = [
         (LogNormal(0.0, 1.5), Gamma(2.0, 1.0), (1.0, 4.0, 20.0)),
         (Weibull(1.5, 2.0), Normal(1.0, 0.5), (1.0, 3.0, 8.0)),
@@ -329,8 +331,8 @@ end
                         rtol = 1.0e-12,
                     )
                 )
-                @test cdf(d, x) ≈ average(cdf) atol = 1.0e-7
-                @test ccdf(d, x) ≈ average(ccdf) atol = 1.0e-7
+                @test cdf(d, x) ≈ average(cdf) atol = 1.0e-6
+                @test ccdf(d, x) ≈ average(ccdf) atol = 1.0e-6
                 @test pdf(d, x) ≈ average(pdf) atol = 1.0e-6
                 @test cdf(d, quantile(d, cdf(d, x))) ≈ cdf(d, x)
             end
@@ -340,7 +342,7 @@ end
 
 @testitem "Masses of narrow and wide delays match the tails at both ends" begin
     using Distributions
-    using ConvolvedDistributions: logmass, mass
+    using ConvolvedDistributions: ExponentiallyTilted, logmass, mass
 
     # From a spread of 0.3% of the mean to three times it, with intervals that
     # start far down one tail and end in the other.

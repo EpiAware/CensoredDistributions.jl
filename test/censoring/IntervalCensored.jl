@@ -231,7 +231,7 @@ end
 
 @testitem "Batched boundary CDFs match the scalar evaluations" begin
     using Distributions
-    using ConvolvedDistributions: NumericSolver
+    using ConvolvedDistributions: ExponentiallyTilted, NumericSolver
 
     pcs = (
         primary_censored(Gamma(2.0, 1.5), Uniform(0.0, 1.0)),

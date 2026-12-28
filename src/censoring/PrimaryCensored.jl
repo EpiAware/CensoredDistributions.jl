@@ -419,6 +419,14 @@ function ConvolvedDistributions.occurrence_probability(d::PrimaryCensored)
     return ConvolvedDistributions.occurrence_probability(_convolved(d))
 end
 
+# A mixture delay is the mixture of its censored parts, so that a sum with this
+# law takes each part by itself and cannot miss a narrow one.
+function ConvolvedDistributions.mixture_parts(d::PrimaryCensored)
+    return map(ConvolvedDistributions.mixture_parts(d.dist)) do (weight, delay)
+        (weight, PrimaryCensored(delay, d.primary_event, d.method))
+    end
+end
+
 # The density has a corner where an end or a break of the delay meets one of the
 # primary event, such as the end of a uniform window. A quadrature over the law
 # ends a panel at each.

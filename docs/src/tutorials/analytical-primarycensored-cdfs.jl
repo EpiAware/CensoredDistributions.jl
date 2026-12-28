@@ -7,6 +7,8 @@ This page shows which pairs have one, and how much time it saves.
 
 ## Pairs with a formula
 
+`ExponentiallyTilted` comes from ConvolvedDistributions.
+
 | Primary event | Delays with a closed form |
 |:--|:--|
 | `Uniform` | Gamma, LogNormal, Weibull, Exponential, Normal, Beta, Erlang, Chisq, Pareto, InverseGamma |
