@@ -70,12 +70,14 @@ end
         interval_censored(Exponential(1), 2.0),
         interval_censored(truncated(Exponential(1.0), 0.0, 10.0), 0.5),
         interval_censored(truncated(Normal(0, 1), -2, 2), 0.25),
-        interval_censored(Normal(0, 1), [0.0, 2.0, 5.0]),
-        interval_censored(Normal(5, 2), [2.0, 4.0]),
-        interval_censored(Normal(0, 2), [-5.0, -2.0, 1.0, 4.0]),
+        interval_censored(truncated(Normal(0, 1); lower = 0), [0.0, 2.0, 5.0]),
+        interval_censored(truncated(Normal(5, 2); lower = 2), [2.0, 4.0]),
+        interval_censored(
+            truncated(Normal(0, 2); lower = -5), [-5.0, -2.0, 1.0, 4.0]
+        ),
         interval_censored(Gamma(2, 1), [0.0, 1.0, 3.0, 6.0]),
         interval_censored(Exponential(0.5), [-1.0, 1.0, 4.0]),
-        interval_censored(truncated(Normal(0, 1), -3, 3), [-2.0, 0.0, 2.0]),
+        interval_censored(truncated(Normal(0, 1), -2, 3), [-2.0, 0.0, 2.0]),
         interval_censored(
             primary_censored(Weibull(2.0, 1.5), Uniform(0, 0.5)),
             [0.0, 1.0, 2.5, 5.0, 10.0]

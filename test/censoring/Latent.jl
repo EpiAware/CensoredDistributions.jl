@@ -297,7 +297,7 @@ end
     @test var(far)[2] ≈ 1
 
     # Boundaries leave out no mass, so they do not favour any primary.
-    cut = latent(interval_censored(primary_censored(DELAY, window), [2, 4, 8]))
+    cut = latent(interval_censored(primary_censored(DELAY, window), [0, 4, 8]))
     @test mean(cut) ≈ [mean(window), mean(marginal(cut))]
     draws = rand(Xoshiro(1), tight, 20_000)
     @test mean(first.(draws)) ≈ mean(tight)[1] atol = 0.03

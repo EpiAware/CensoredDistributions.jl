@@ -10,8 +10,8 @@
     @test interval_width(regular) == 0.5
 
     b = [0.0, 2.0, 5.0, 10.0]
-    arbitrary = interval_censored(law, b)
-    @test params(arbitrary) == (5.0, 2.0, b)
+    arbitrary = interval_censored(Gamma(2.0, 1.5), b)
+    @test params(arbitrary) == (2.0, 1.5, b)
     @test !is_regular_intervals(arbitrary)
     @test support(arbitrary) == b
 
@@ -24,28 +24,66 @@
     end
 end
 
+@testitem "the boundaries start at or below the law" begin
+    using Distributions
+
+    delay = Gamma(2.0, 1.5)
+    starts = (
+        delay => 0.0, truncated(delay; lower = 3) => 3.0,
+        primary_censored(delay, Uniform(1, 2)) => 1.0,
+        Normal(3, 2) => -Inf, Poisson(4.0) => 0.0,
+    )
+    for (law, start) in starts
+        for first_boundary in (start, start - 1)
+            ic = interval_censored(law, [first_boundary, 6.0, 8.0])
+            @test pdf(ic, first_boundary) ≈ cdf(law, prevfloat(6.0))
+            @test sum(pdf(ic, support(ic))) ≈ 1
+        end
+        above = isfinite(start) ? nextfloat(start) : -1.0e3
+        remedies = ["[-Inf; boundaries]", "truncated(", "logmass(dist, a, b)"]
+        @test_throws remedies interval_censored(law, [above, 6.0, 8.0])
+    end
+end
+
+@testitem "boundaries from -Inf record the lowest values there" setup = [
+    CensoringSetup,
+] begin
+    for law in (Normal(1.5, 4.0), primary_censored(Normal(1.5, 4.0), DAY))
+        d = interval_censored(law, [-Inf; -5:20])
+        @test pdf(d, -Inf) ≈ cdf(law, -5)
+        @test pdf(d, -Inf) == pdf(d, -7.0)
+        @test cdf(d, -5) ≈ cdf(law, -4)
+        @test sum(pdf(d, support(d))) ≈ 1
+        @test minimum(d) == quantile(d, 0.01) == -Inf
+        draws = rand(Xoshiro(1), d, 5_000)
+        share = count(==(-Inf), draws) / 5_000
+        @test share ≈ cdf(law, -5) atol = 0.015
+    end
+end
+
 @testitem "an interval holds the mass of the law between its ends" setup = [
     CensoringSetup,
 ] begin
-    # The interval that holds each value. The first and last boundaries also
-    # hold the tails, so those intervals reach to infinity.
+    # The interval that holds each value. The last boundary also holds the mass
+    # past it, so that interval reaches to infinity.
+    above(d, lower) = truncated(d; lower)
     spread = [-5.0, -2.0, 1.0, 4.0]
     narrow = [2.0, 2.0001, 4.0, 4.0001]
     cases = (
         (Normal(5, 2), 1.0, 5.0, (5, 6)), (Normal(5, 2), 1.0, 5.9, (5, 6)),
         (Normal(5, 2), 1.0, 6.0, (6, 7)), (Normal(0, 1), 0.5, -1.3, (-1.5, -1)),
-        (Normal(5, 2), [2.0, 4.0], 2.0, (-Inf, 4)),
-        (Normal(5, 2), [2.0, 4.0], 4.0, (4, Inf)),
-        (Normal(0, 2), spread, -5.0, (-Inf, -2)),
-        (Normal(0, 2), spread, -2.0, (-2, 1)),
-        (Normal(0, 2), spread, prevfloat(-2.0), (-Inf, -2)),
-        (Normal(0, 2), spread, 0.0, (-2, 1)),
-        (Normal(0, 2), spread, 3.9, (1, 4)),
-        (Normal(0, 2), spread, 4.0, (4, Inf)),
-        (Normal(0, 2), spread, 9.0, (4, Inf)),
-        (Normal(5, 2), narrow, 2.0, (-Inf, 2.0001)),
-        (Normal(5, 2), narrow, 3.0, (2.0001, 4)),
-        (Normal(5, 2), narrow, 4.0, (4, 4.0001)),
+        (above(Normal(5, 2), 2), [2.0, 4.0], 2.0, (2, 4)),
+        (above(Normal(5, 2), 2), [2.0, 4.0], 4.0, (4, Inf)),
+        (above(Normal(0, 2), -5), spread, -5.0, (-5, -2)),
+        (above(Normal(0, 2), -5), spread, -2.0, (-2, 1)),
+        (above(Normal(0, 2), -5), spread, prevfloat(-2.0), (-5, -2)),
+        (above(Normal(0, 2), -5), spread, 0.0, (-2, 1)),
+        (above(Normal(0, 2), -5), spread, 3.9, (1, 4)),
+        (above(Normal(0, 2), -5), spread, 4.0, (4, Inf)),
+        (above(Normal(0, 2), -5), spread, 9.0, (4, Inf)),
+        (above(Normal(5, 2), 2), narrow, 2.0, (2, 2.0001)),
+        (above(Normal(5, 2), 2), narrow, 3.0, (2.0001, 4)),
+        (above(Normal(5, 2), 2), narrow, 4.0, (4, 4.0001)),
     )
     for (law, intervals, x, (lower, upper)) in cases
         ic = interval_censored(law, intervals)
@@ -59,7 +97,8 @@ end
 
     # No interval holds these, or the law has no mass in the one that does.
     outside = (
-        (Normal(0, 2), spread, prevfloat(-5.0)), (Exponential(1), 1.0, -1.0),
+        (above(Normal(0, 2), -5), spread, prevfloat(-5.0)),
+        (Exponential(1), 1.0, -1.0),
         (truncated(Exponential(1.0); upper = 10.0), 0.5, 15.0),
         (Normal(5, 2), 1.0, Inf), (LogNormal(1, 0.5), 0.5, Inf),
     )
@@ -96,13 +135,13 @@ end
     struct Counted <: ContinuousUnivariateDistribution
         asked::Vector{Float64}
     end
-    Distributions.minimum(::Counted) = -Inf
+    Distributions.minimum(::Counted) = 0.0
     Distributions.maximum(::Counted) = Inf
     Distributions.params(::Counted) = (3.0, 1.0)
     Distributions.cdf(d::Counted, x::Real) =
-        (push!(d.asked, x); cdf(Normal(3.0, 1.0), x))
-    Distributions.logcdf(d::Counted, x::Real) = logcdf(Normal(3.0, 1.0), x)
-    Distributions.logccdf(d::Counted, x::Real) = logccdf(Normal(3.0, 1.0), x)
+        (push!(d.asked, x); cdf(Gamma(3.0, 1.0), x))
+    Distributions.logcdf(d::Counted, x::Real) = logcdf(Gamma(3.0, 1.0), x)
+    Distributions.logccdf(d::Counted, x::Real) = logccdf(Gamma(3.0, 1.0), x)
 
     law = Counted(Float64[])
     for (intervals, ends) in (
@@ -112,7 +151,7 @@ end
         xs = [3.2, 2.0, 2.3, 2.7, 3.0]
         masses = pdf(interval_censored(law, intervals), xs)
         @test sort(law.asked) == ends
-        @test masses ≈ pdf.(interval_censored(Normal(3.0, 1.0), intervals), xs)
+        @test masses ≈ pdf.(interval_censored(Gamma(3.0, 1.0), intervals), xs)
     end
 end
 
@@ -222,7 +261,7 @@ end
     @test quantile.(d, u) == floor.(quantile.(Ref(get_dist(d)), u))
 
     b = [0.0, 2.0, 5.0, 8.0]
-    law = Normal(4, 2)
+    law = Gamma(2.0, 2.0)
     ic = interval_censored(law, b)
     for p in (0.1, 0.5, 0.9)
         @test quantile(ic, p) == b[searchsortedlast(b, quantile(law, p))]
@@ -325,10 +364,10 @@ end
         @test cdf(ic, collect(starts)) ≈ cdf.(ic, starts)
         @test ccdf.(ic, starts) ≈ [ccdf(d, a + w - 1) for a in starts]
     end
-    # Arbitrary boundaries keep the mass outside them at the ends.
+    # The last boundary keeps the mass past it.
     d = Poisson(9.0)
-    ic = interval_censored(d, [5, 9, 12])
-    @test pdf(ic, [5, 9, 12]) ≈ [mass(d, 0, 9), mass(d, 9, 12), ccdf(d, 11)]
+    ic = interval_censored(d, [0, 9, 12])
+    @test pdf(ic, [0, 9, 12]) ≈ [mass(d, 0, 9), mass(d, 9, 12), ccdf(d, 11)]
 end
 
 @testitem "Interval censoring a discrete law agrees with its draws" begin
@@ -368,7 +407,7 @@ end
 @testitem "Integer interval boundaries score in batches" begin
     using Distributions
 
-    d = interval_censored(Normal(3, 2), [0, 2, 5])
+    d = interval_censored(Gamma(2.0, 1.5), [0, 2, 5])
     x = [0, 2, 3, 5, 7]
     @test pdf(d, x) ≈ pdf.(d, x)
     @test logpdf(d, x) ≈ logpdf.(d, x)
@@ -442,8 +481,7 @@ end
             @test only(logpdf(d, [s])) ≈ log(mass) rtol = 1.0e-9
         end
     end
-    # Boundaries that do not start at zero, with a gap below.
-    d = interval_censored(Poisson(9.0), [4, 6, 11, 20])
+    d = interval_censored(Poisson(9.0), [0, 6, 11, 20])
     @test pdf(d, 6) ≈ exact(Poisson(9.0), 6:10)
     @test pdf(interval_censored(Poisson(3.0), 1), 0) ≈ exp(-3)
 end

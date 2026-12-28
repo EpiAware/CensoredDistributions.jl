@@ -34,9 +34,9 @@ end
     CensoringSetup,
 ] begin
     primary = primary_censored(DELAY, DAY)
-    bounds = [2, 4, 8]
+    bounds = [0, 4, 8]
     laws = (
-        # The end boundaries hold the mass outside them.
+        # The last boundary holds the mass past it.
         (interval_censored(primary, bounds), bounds),
         (
             interval_censored(
@@ -58,10 +58,10 @@ end
     end
 end
 
-@testitem "Latent draws past the boundaries are recorded on the end ones" setup = [
+@testitem "Latent draws past the last boundary are recorded on it" setup = [
     CensoringSetup,
 ] begin
-    bounds = [2, 4, 8]
+    bounds = [0, 4, 8]
     d = interval_censored(primary_censored(DELAY, DAY), bounds)
     pc = PrimaryConditional(d, 0.5)
     n = 20_000
@@ -114,13 +114,6 @@ end
 
     # A primary past the last boundary leaves only the final boundary.
     @test minimum(PrimaryConditional(d, 12.0)) == 10.0
-
-    # A bounded delay that ends below the first boundary falls back to it.
-    d_low = interval_censored(
-        primary_censored(truncated(Gamma(2.0, 1.5); upper = 1.0), pe),
-        [2.0, 3.0, 5.0]
-    )
-    @test maximum(PrimaryConditional(d_low, 0.0)) == 2.0
 end
 
 @testitem "PrimaryConditional on a truncated pipeline: shifted delay" begin

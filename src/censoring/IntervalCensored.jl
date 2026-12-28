@@ -36,6 +36,7 @@ struct IntervalCensored{D, T} <:
             throw(
             ArgumentError("Interval boundaries must be strictly increasing")
         )
+        _check_first_boundary(dist, first(boundaries))
 
         # Own the boundaries: a caller's constant array stored next to an
         # active `dist` breaks strict Enzyme activity analysis.
@@ -45,6 +46,22 @@ struct IntervalCensored{D, T} <:
     # A law already checked, with its numbers replaced.
     global _rebuilt(dist::D, boundaries::T) where {D, T} =
         new{D, T}(dist, boundaries)
+end
+
+# Mass below the first boundary is in no interval. Derivatives are left out, as
+# ForwardDiff orders equal numbers by them.
+function _check_first_boundary(dist, first_boundary)
+    primal(minimum(dist)) < primal(first_boundary) && throw(
+        ArgumentError(
+            "the distribution can give values below the first interval " *
+                "boundary. To record them at `-Inf`, use the boundaries " *
+                "`[-Inf; boundaries]`. If the data cannot hold them, use " *
+                "`truncated(dist; lower = first(boundaries))`. For one value " *
+                "known to lie between `a` and `b`, score " *
+                "`ConvolvedDistributions.logmass(dist, a, b)`"
+        )
+    )
+    return
 end
 
 # `Distributions.censored` puts mass on its bounds, which differencing the CDF
@@ -116,17 +133,17 @@ defined by the boundaries. For example, with `boundaries=[0, 2, 5, 10]`,
 observations fall into [0,2), [2,5), or [5,10), each recorded at its interval's
 start.
 
-Mass outside the boundaries is kept rather than dropped: values below the first
-boundary are recorded at the first boundary, and values at or above the last
-boundary at the last boundary. With `[0, 2, 5, 10]` the masses sit on 0, 2, 5
-and 10 and sum to one (to the occurrence probability for a defective law), and
-`pdf`, `cdf`, `rand` and `quantile` all use this convention.
+The boundaries must start at or below the smallest value `dist` can give.
+Values at or above the last boundary are recorded at the last boundary, so its
+own probability is the chance of being past it. With `[0, 2, 5, 10]` the masses
+sit on 0, 2, 5 and 10 and sum to one (to the occurrence probability for a
+defective law), and `pdf`, `cdf`, `rand` and `quantile` all use this convention.
 
 # Arguments
 - `dist`: The underlying distribution. A discrete one, such as a `Poisson`, is
   grouped into the intervals.
 - `boundaries`: Vector of interval boundaries (must be sorted and strictly
-  increasing, minimum length 2)
+  increasing, minimum length 2, and start at or below `minimum(dist)`)
 
 # Examples
 ```jldoctest
@@ -134,10 +151,48 @@ julia> using CensoredDistributions, Distributions
 
 julia> age_groups = [0, 18, 65, 100];
 
-julia> age_dist = interval_censored(Normal(40, 20), age_groups);
+julia> age = truncated(Normal(40, 20); lower = 0);
+
+julia> age_dist = interval_censored(age, age_groups);
 
 julia> quantile(age_dist, 0.75)  # 75th percentile, a boundary value
 18
+
+julia> pdf(age_dist, 100) ≈ ccdf(age, 100)  # 100 or older
+true
+```
+
+A law with no lower end needs a choice about values below the first boundary.
+Start at `-Inf` to record them there, or truncate if the data cannot hold them:
+
+```jldoctest
+julia> using CensoredDistributions, Distributions
+
+julia> serial_interval = Normal(3, 4);
+
+julia> recorded = interval_censored(serial_interval, [-Inf; -5:20]);
+
+julia> pdf(recorded, -Inf) ≈ cdf(serial_interval, -5)  # below -5
+true
+
+julia> kept = truncated(serial_interval; lower = -5);
+
+julia> minimum(interval_censored(kept, -5:20))
+-5
+```
+
+One person whose value is known to lie between two times needs no intervals.
+Score the probability of that window:
+
+```jldoctest
+julia> using Distributions
+
+julia> using ConvolvedDistributions: logmass
+
+julia> delay = Gamma(2.0, 1.5);
+
+julia> logmass(delay, 3, 5) ≈ log(cdf(delay, 5) - cdf(delay, 3))
+true
 ```
 "
 function interval_censored(
@@ -189,16 +244,16 @@ interval_width(d::IntervalCensored{D, <:Real}) where {D} = d.boundaries
 The support of an interval-censored law with arbitrary boundaries: the
 boundaries themselves.
 
-Each interval's mass sits on its start, and the mass below the first and above
-the last boundary sits on those boundaries, so the atoms are exactly the
-boundary vector passed to [`interval_censored`](@ref). For regular intervals
-use [`interval_width`](@ref).
+Each interval's mass sits on its start, and the mass at or above the last
+boundary sits on that boundary, so the atoms are exactly the boundary vector
+passed to [`interval_censored`](@ref). For regular intervals use
+[`interval_width`](@ref).
 
 # Examples
 ```jldoctest
 julia> using CensoredDistributions, Distributions
 
-julia> d = interval_censored(Normal(40, 20), [0, 18, 65, 100]);
+julia> d = interval_censored(Gamma(4, 10), [0, 18, 65, 100]);
 
 julia> support(d)
 4-element Vector{Int64}:
@@ -256,19 +311,10 @@ function _interval_bounds(width::Real, x::Real)
     n = _interval_number(x, width)
     return (n * width, (n + 1) * width)
 end
-function _interval_bounds(boundaries::AbstractVector, x::Real)
-    idx = _find_interval_index(x, boundaries)
-    if idx == 0 || idx == length(boundaries)
-        T = float(promote_type(typeof(x), eltype(boundaries)))
-        return (T(NaN), T(NaN))
-    end
-    return (boundaries[idx], boundaries[idx + 1])
-end
 
 # The range of the underlying law whose mass is recorded at `x`'s interval
-# start. With arbitrary boundaries the mass below the second boundary sits on
-# the first, and the mass at or above the last boundary sits on the last,
-# matching where `rand` puts draws that fall outside the boundaries.
+# start. With arbitrary boundaries the mass at or above the last one sits on it,
+# matching where `rand` puts draws past it.
 function _get_interval_bounds(d::IntervalCensored, x::Real)
     lower, upper = _mass_bounds(d.boundaries, x)
     return _below(d.dist, lower), _below(d.dist, upper)
@@ -293,7 +339,6 @@ function _mass_bounds(boundaries::AbstractVector, x::Real)
     isnan(x) && return (T(NaN), T(NaN))
     idx = _find_interval_index(x, boundaries)
     idx == 0 && return (T(NaN), T(NaN))
-    idx == 1 && return (T(-Inf), T(boundaries[2]))
     idx >= length(boundaries) && return (T(boundaries[end]), T(Inf))
     return (T(boundaries[idx]), T(boundaries[idx + 1]))
 end
@@ -340,9 +385,7 @@ function minimum(d::IntervalCensored)
     if is_regular_intervals(d)
         return _floor_to_interval(cont_min, interval_width(d))
     else
-        # Find first interval that could contain values
-        idx = _find_interval_index(cont_min, d.boundaries)
-        return idx > 0 ? d.boundaries[idx] : d.boundaries[1]
+        return d.boundaries[_find_interval_index(cont_min, d.boundaries)]
     end
 end
 
@@ -354,7 +397,7 @@ function maximum(d::IntervalCensored)
         # The start of the interval containing the top of the support; mass at
         # or above the last boundary sits on the last boundary.
         idx = _find_interval_index(cont_max, d.boundaries)
-        return idx == 0 ? d.boundaries[1] : d.boundaries[idx]
+        return d.boundaries[idx]
     end
 end
 
