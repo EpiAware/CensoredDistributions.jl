@@ -1359,6 +1359,19 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             ),
             [0.4, 1.7], ()
         )
+        _push!(
+            "PrimaryEvent prior shared by all primaries",
+            (θ) -> logpdf(
+                CensoredDistributions.PrimaryEvent(
+                    double_interval_censored(
+                        LogNormal(1.5, 0.75),
+                        ExponentiallyTilted(0.0, 3.0, -0.3);
+                        upper = 12.0, interval = 3.0
+                    ), 2
+                ), θ
+            ),
+            [0.4, 1.7], ()
+        )
 
         # The weights stop the `cdf` and `ccdf` gradients from cancelling.
         _push!(

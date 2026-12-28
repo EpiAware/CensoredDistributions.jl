@@ -1,24 +1,28 @@
 # Batched latent-form observation distributions: `PrimaryEvent` (the per-record
 # primary prior) and `PrimaryConditional` (observed delays given the primaries).
 
-@doc "
+@doc raw"
 
-Prior over the within-window primary event time(s) of a latent fit, extracted
-from the censored distribution(s) with [`get_primary_event`](@ref) so the user
-feeds the delay distribution and `PrimaryEvent` pulls out the primary.
+Prior over the primary event times of a latent fit, read from the censored
+distributions with [`get_primary_event`](@ref).
 
-- `PrimaryEvent(d)` (scalar): the single record's primary prior,
-  `get_primary_event(d)`; `rand(PrimaryEvent(d))` draws its one primary.
-- `PrimaryEvent(dists)` (vector): the product of the per-record primary priors,
-  so the per-record windows may differ and `rand(PrimaryEvent(dists))` draws
-  one primary per record. The product form is a
-  `Distributions.product_distribution`, which links natively when used as a
-  prior in a probabilistic program.
+- `PrimaryEvent(d, n)`: `n` independent records that share the window of `d`,
+  such as when every primary event is known to the day. The records can differ
+  in other ways, such as their follow-up.
+- `PrimaryEvent(d)`: one record, `get_primary_event(d)`.
+- `PrimaryEvent(dists)`: one record for each distribution in a vector, for
+  windows that differ in kind.
+
+The type of `PrimaryEvent(d, n)` says that the records share a prior, so Turing
+and Wren transform them together, which is many times faster to differentiate
+than a vector. Where uniform windows differ only in width, draw each position
+in the window from `Uniform(0, 1)` and multiply it by the width.
 
 # Arguments
 - `d` / `dists`: a censored distribution or a vector of them (for example
   [`double_interval_censored`](@ref) distributions, optionally
   [`latent`](@ref)-wrapped).
+- `n`: the number of records.
 
 # Examples
 ```jldoctest
@@ -26,27 +30,27 @@ julia> using CensoredDistributions, Distributions
 
 julia> delay = LogNormal(1.5, 0.75);
 
-julia> d1 = double_interval_censored(
+julia> daily = double_interval_censored(
            delay, Uniform(0, 1); upper = 8, interval = 1
        );
 
-julia> d2 = double_interval_censored(
-           delay, Uniform(0, 3); upper = 12, interval = 3
-       );
+julia> length(rand(PrimaryEvent(daily, 5)))  # one primary per record
+5
 
-julia> prior = PrimaryEvent([d1, d2]);  # product over per-record priors
-
-julia> length(rand(prior))  # one primary per record
-2
-
-julia> logpdf(prior, [0.5, 1.5]) ≈ log(1 / 3)  # a plain distribution
-true
-
-julia> PrimaryEvent(d1)  # scalar: one record's primary prior
+julia> PrimaryEvent(daily)
 Uniform distribution
 Parameters:
   a = 0.0
   b = 1.0
+
+julia> early = double_interval_censored(
+           delay, Beta(1, 3); upper = 8, interval = 1
+       );
+
+julia> prior = PrimaryEvent([daily, early]);
+
+julia> logpdf(prior, [0.5, 0.2]) ≈ logpdf(Beta(1, 3), 0.2)
+true
 ```
 
 # See also
@@ -56,7 +60,10 @@ Parameters:
 "
 PrimaryEvent(d) = get_primary_event(d)
 function PrimaryEvent(dists::AbstractVector)
-    return product_distribution([get_primary_event(d) for d in dists])
+    return product_distribution(map(get_primary_event, dists))
+end
+function PrimaryEvent(d, n::Integer)
+    return product_distribution(Fill(get_primary_event(d), n))
 end
 
 @doc """
