@@ -1355,7 +1355,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                 ),
                 obs
             ),
-            vcat(0.8, 0.6, [0.3, 1.1, 0.7]), (Constant([0.0, 4.0, 6.0]),)
+            vcat(0.8, 0.6, [0.3, 1.1, 0.7]), (Constant([2.0, 4.0, 6.0]),)
         )
 
         # The delay parameters do not enter the prior on the primary events, and
