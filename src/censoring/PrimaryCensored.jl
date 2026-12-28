@@ -198,8 +198,18 @@ end
 # one.
 const _MixturePrimaryCensored = PrimaryCensored{<:UnivariateMixture}
 
-function _component(d::_MixturePrimaryCensored, k)
-    return Convolved((d.primary_event, component(d.dist, k)), d.method)
+# The censored component is built behind this call, where its type is known.
+# With runtime activity, Enzyme differentiates a law built from parts of unknown
+# type wrongly when one of them holds nothing fitted.
+function _of_component(f::F, d, k, x::Vararg{Real, N}) where {F, N}
+    return _of_censored(
+        f, component(d.dist, k), d.primary_event, d.method, x...
+    )
+end
+function _of_censored(
+        f::F, delay, primary_event, method, x::Vararg{Real, N}
+    ) where {F, N}
+    return f(Convolved((primary_event, delay), method), x...)
 end
 
 for f in (:cdf, :ccdf, :pdf)
@@ -210,9 +220,9 @@ function mass(d::_MixturePrimaryCensored, from::Real, to::Real)
 end
 function _over_components(f::F, d, x::Vararg{Real, N}) where {F, N}
     p = probs(d.dist)
-    total = p[1] * f(_component(d, 1), x...)
+    total = p[1] * _of_component(f, d, 1, x...)
     for k in 2:length(p)
-        total += p[k] * f(_component(d, k), x...)
+        total += p[k] * _of_component(f, d, k, x...)
     end
     return total
 end
@@ -236,11 +246,10 @@ function _add_components(d, f::F, x::Vararg{Real, N}) where {F, N}
     p = probs(d.dist)
     total = float(_partype(d))(-Inf)
     for k in eachindex(p)
-        part = _component(d, k)
         # The density of a component that cannot give `x` has a `NaN` gradient
         # in reverse mode, so it is not evaluated.
-        f === logpdf && !insupport(part, only(x)) && continue
-        term = log(p[k]) + f(part, x...)
+        f === logpdf && !_of_component(insupport, d, k, x...) && continue
+        term = log(p[k]) + _of_component(f, d, k, x...)
         primal(term) == -Inf && continue
         total = primal(total) == -Inf ? term : logaddexp(total, term)
     end
