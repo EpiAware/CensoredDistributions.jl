@@ -61,6 +61,10 @@ end
     probability(d) = cdf(primary_censored(d, window), 0.7)
     day(d) = logpdf(daily(d), 1.0)
     cut_days(d) = sum(logpdf(cut(d), [0.0, 1.0, 1.0]))
+    days(d) = sum(logpdf(daily(d), [0.0, 1.0, 4.0]))
+    # With no primary event.
+    bare_day(d) = logpdf(interval_censored(d, 1.0), 2.0)
+    bare_days(d) = sum(logpdf(interval_censored(d, 1.0), [0.0, 1.0, 4.0]))
 
     runtime = [
         (
@@ -72,7 +76,9 @@ end
     @testset "$name $score $mixture" for
         (name, backend) in [ADFixtures.working_backends()..., runtime...],
             mixture in (first_fixed, last_fixed),
-            score in (density, probability, day, cut_days)
+            score in (
+                density, probability, day, cut_days, days, bare_day, bare_days,
+            )
 
         f = score ∘ mixture
         reference = ForwardDiff.gradient(f, θ)
