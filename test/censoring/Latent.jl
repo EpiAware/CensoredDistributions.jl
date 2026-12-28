@@ -234,6 +234,22 @@ end
     @test length(PrimaryEvent(ds[1:1])) == 1
 end
 
+@testitem "PrimaryEvent of one law and a number of records" setup = [
+    CensoringSetup,
+] begin
+    for window in (Uniform(0, 3), ExponentiallyTilted(0.0, 3.0, 0.8))
+        d = daily(DELAY, window; upper = 12)
+        ps = [0.4, 1.7, 2.9]
+        shared = @inferred PrimaryEvent(d, 3)
+        @test logpdf(shared, ps) ≈ logpdf(PrimaryEvent([d, d, d]), ps)
+        @test logpdf(shared, [0.4, 1.7, 3.1]) == -Inf
+        @test PrimaryEvent(latent(d), 3) == shared
+        @test all(p -> 0 <= p <= 3, rand(Xoshiro(1), shared))
+        # The type says that the records share a law, which samplers use.
+        @test typeof(shared) != typeof(PrimaryEvent([d, d, d]))
+    end
+end
+
 @testitem "latent draws are labelled and follow the marginal" setup = [
     CensoringSetup, LatentLaws,
 ] begin

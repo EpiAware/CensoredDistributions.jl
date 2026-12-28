@@ -9,16 +9,25 @@ feeds the delay distribution and `PrimaryEvent` pulls out the primary.
 
 - `PrimaryEvent(d)` (scalar): the single record's primary prior,
   `get_primary_event(d)`; `rand(PrimaryEvent(d))` draws its one primary.
+- `PrimaryEvent(d, n)`: `n` independent records that all have the primary prior
+  of `d`, such as when every primary event is known to the day.
 - `PrimaryEvent(dists)` (vector): the product of the per-record primary priors,
   so the per-record windows may differ and `rand(PrimaryEvent(dists))` draws
   one primary per record. The product form is a
   `Distributions.product_distribution`, which links natively when used as a
   prior in a probabilistic program.
 
+Use `PrimaryEvent(d, n)` where one window stands for all records, even if the
+records differ in other ways. Its type says that the records share a prior, so
+Turing and Wren transform them together, which is many times faster to
+differentiate. Where uniform windows differ only in width, draw each position in
+the window from `Uniform(0, 1)` and multiply it by the width.
+
 # Arguments
 - `d` / `dists`: a censored distribution or a vector of them (for example
   [`double_interval_censored`](@ref) distributions, optionally
   [`latent`](@ref)-wrapped).
+- `n`: the number of records.
 
 # Examples
 ```jldoctest
@@ -42,6 +51,9 @@ julia> length(rand(prior))  # one primary per record
 julia> logpdf(prior, [0.5, 1.5]) ≈ log(1 / 3)  # a plain distribution
 true
 
+julia> length(rand(PrimaryEvent(d1, 5)))  # five records with the prior of d1
+5
+
 julia> PrimaryEvent(d1)  # scalar: one record's primary prior
 Uniform distribution
 Parameters:
@@ -56,7 +68,10 @@ Parameters:
 "
 PrimaryEvent(d) = get_primary_event(d)
 function PrimaryEvent(dists::AbstractVector)
-    return product_distribution([get_primary_event(d) for d in dists])
+    return product_distribution(map(get_primary_event, dists))
+end
+function PrimaryEvent(d, n::Integer)
+    return product_distribution(Fill(get_primary_event(d), n))
 end
 
 @doc """
