@@ -12,7 +12,7 @@
 
 Fit delay distributions when event times are only known to within a window and recent cases are still missing.
 
-## Why CensoredDistributions.jl?
+## Why CensoredDistributions?
 
 - Fitting observed delays as if they were exact biases the estimate, because the initial event is usually known only to within a window and the longest delays are missing wherever observation stopped.
 - `double_interval_censored` adds primary event censoring, interval censoring and right truncation to any `Distributions.jl` distribution, in the order that keeps the likelihood correct.
