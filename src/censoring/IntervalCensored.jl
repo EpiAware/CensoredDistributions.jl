@@ -319,13 +319,14 @@ end
 # A whole-number width puts every value on a whole number, so
 # ConvolvedDistributions can add such laws exactly. It reads this from a whole
 # number `eltype`, which these laws do not have for the reason above.
-const _WholeNumbers = Union{
-    IntervalCensored{<:Any, <:Integer},
-    Truncated{<:IntervalCensored{<:Any, <:Integer}},
-}
-ConvolvedDistributions._component_support(::Type{<:_WholeNumbers}) = Discrete
-function ConvolvedDistributions._component_support(
-        ::Type{<:UnivariateMixture{Discrete, <:_WholeNumbers}}
+const _WholeNumbers = IntervalCensored{<:Any, <:Integer}
+ConvolvedDistributions.support_kind(::Type{<:_WholeNumbers}) = Discrete
+function ConvolvedDistributions.support_kind(
+        ::Type{
+            <:UnivariateMixture{
+                Discrete, <:Union{_WholeNumbers, Truncated{<:_WholeNumbers}},
+            },
+        }
     )
     return Discrete
 end
