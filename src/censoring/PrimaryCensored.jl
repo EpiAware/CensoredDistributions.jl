@@ -381,14 +381,14 @@ function quantile(d::Truncated{<:PrimaryCensored}, p::Real)
     p == 1 && return maximum(d)
     return _score(_solved_quantile, d, p)
 end
-# The search has no derivative. From `cdf(d, x) = p` it is `(dp - dF) / f`, with
-# `f` the density at `x` and `dF` the change of the `cdf` there, and the step
-# that carries it is zero in value.
+# The search has no derivative, so the root is given those of the `cdf` there.
 function _solved_quantile(d, p)
     x, density = _quantile_and_density(map_params(primal, d), primal(p))
-    miss = p - cdf(d, x)
-    return x + (miss - primal(miss)) / density
+    return ConvolvedDistributions.root_with_derivatives(
+        _level_miss, x, density, d, p
+    )
 end
+_level_miss(x, d, p) = p - cdf(d, x)
 function _quantile_and_density(d, p)
     x = float(_kept_quantile(d, log(p), log1p(-p)))
     return x, max(pdf(d, x), floatmin(x))
