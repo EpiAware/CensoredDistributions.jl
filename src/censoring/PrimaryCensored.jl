@@ -144,7 +144,15 @@ struct PrimaryCensored{D1, D2, M <: AbstractSolverMethod} <:
     end
 end
 
-_convolved(d::PrimaryCensored) = Convolved((d.primary_event, d.dist), d.method)
+# `convolved` knows the sums with a discrete law that have a form of their own,
+# such as a shift for a `Dirac` delay. The types decide, as in the constructor.
+function _convolved(d::PrimaryCensored)
+    parts = (d.primary_event, d.dist)
+    if _is_discrete(d.dist) || _is_discrete(d.primary_event)
+        return convolved(parts; method = d.method)
+    end
+    return Convolved(parts, d.method)
+end
 
 params(d::PrimaryCensored) = (_params(d.dist)..., _params(d.primary_event)...)
 
