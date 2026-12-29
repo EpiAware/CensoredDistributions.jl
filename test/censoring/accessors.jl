@@ -10,6 +10,7 @@
     ic_arb = interval_censored(Gamma(4, 10), bounds)
     @test !CensoredDistributions.is_regular_intervals(ic_arb)
     @test support(ic_arb) == bounds
+    @test support(truncated(ic_arb; lower = 10, upper = 70)) == [18, 65]
 
     pe = Uniform(0, 1)
     pc = primary_censored(LogNormal(1.5, 0.75), pe)
@@ -69,4 +70,20 @@ end
     end
     small = primary_censored(Gamma(2.0f0, 1.0f0), Uniform(0.0f0, 1.0f0))
     @test Distributions.partype(small) == Float32
+end
+
+@testitem "support lists the values a law can record" setup = [
+    CensoringSetup,
+] begin
+    for (width, upper) in ((1, 10), (2, 14), (7, 14), (0.5, 5), (0.1, 2.05))
+        d = double_interval_censored(DELAY, DAY; upper, interval = width)
+        @test support(d) ≈ 0:width:upper
+        @test sum(pdf(d, support(d))) ≈ 1
+        cut = truncated(d; lower = 0.7, upper = 1.9)
+        width > 1.9 && continue
+        @test all(0.7 .<= support(cut) .<= 1.9)
+        @test sum(pdf.(cut, support(cut))) ≈ 1
+    end
+    @test support(daily(; upper = 10)) === 0:1:10
+    @test_throws "cannot be listed" support(daily())
 end

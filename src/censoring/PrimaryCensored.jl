@@ -86,6 +86,15 @@ function primary_censored(dist, primary_event; method = _DEFAULT_SOLVER)
     )
     return PrimaryCensored(dist, primary_event, method)
 end
+primary_censored(dist; kwargs...) = _throw_no_window(primary_censored)
+function _throw_no_window(f)
+    throw(
+        ArgumentError(
+            "`$f` needs the window of the primary event as its second " *
+                "argument, such as `Uniform(0, 1)` for an event known to the day"
+        )
+    )
+end
 
 @doc raw"""
 

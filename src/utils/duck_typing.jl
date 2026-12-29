@@ -6,13 +6,19 @@ Validate that `d` is a distribution-like object rather than a scalar
 `Base` or `Statistics` fallbacks.
 """
 function _check_dist(d, name::AbstractString = "dist")
-    if d isa Number || d isa AbstractArray
-        throw(
-            ArgumentError(
-                "$name must be a distribution-like object (not $(typeof(d)))"
-            )
+    d isa Number && throw(
+        ArgumentError(
+            "`$name` must be a distribution, such as `Uniform(0, 1)`, but is " *
+                "the number $d"
         )
-    end
+    )
+    d isa AbstractArray && throw(
+        ArgumentError(
+            "`$name` must be one distribution, but is an array. For a law " *
+                "for each element, call the function with a dot, as in " *
+                "`primary_censored.(dists, primary_event)`"
+        )
+    )
     return d
 end
 

@@ -241,13 +241,12 @@ interval_width(d::IntervalCensored{D, <:Real}) where {D} = d.boundaries
 
 @doc raw"""
 
-The support of an interval-censored law with arbitrary boundaries: the
-boundaries themselves.
+The values that an interval-censored law can record: the starts of its
+intervals.
 
-Each interval's mass sits on its start, and the mass at or above the last
-boundary sits on that boundary, so the atoms are exactly the boundary vector
-passed to [`interval_censored`](@ref). For regular intervals use
-[`interval_width`](@ref).
+With boundaries these are the boundaries themselves, as the mass at or above the
+last one sits on it. With a width they are its multiples, and a law with no
+upper or lower end gives an error, as its values cannot be listed.
 
 # Examples
 ```jldoctest
@@ -261,12 +260,42 @@ julia> support(d)
   18
   65
  100
+
+julia> fortnights = interval_censored(truncated(Gamma(4, 10); upper = 60), 14);
+
+julia> support(fortnights)
+0:14:56
 ```
 """
 function Distributions.support(
         d::IntervalCensored{D, <:AbstractVector}
     ) where {D}
     return d.boundaries
+end
+Distributions.support(d::IntervalCensored{D, <:Real}) where {D} =
+    _recorded_between(d.boundaries, minimum(d), maximum(d))
+Distributions.support(
+    d::Truncated{<:IntervalCensored{D, <:Real}}
+) where {D} =
+    _recorded_between(d.untruncated.boundaries, minimum(d), maximum(d))
+function Distributions.support(
+        d::Truncated{<:IntervalCensored{D, <:AbstractVector}}
+    ) where {D}
+    return filter(x -> minimum(d) <= x <= maximum(d), d.untruncated.boundaries)
+end
+function _recorded_between(width, lowest, highest)
+    isfinite(lowest) && isfinite(highest) || throw(
+        ArgumentError(
+            "the values of a law with no upper or lower end cannot be " *
+                "listed. Give the ones to use, such as `0:20`, or give the " *
+                "law bounds"
+        )
+    )
+    start = _floor_to_interval(lowest, width)
+    start < lowest && (start += width)
+    stop = _floor_to_interval(highest, width)
+    width isa Integer && return Int(start):Int(width):Int(stop)
+    return start:width:stop
 end
 
 # The number of the interval holding `x`. A decimal width such as 0.1 divides
