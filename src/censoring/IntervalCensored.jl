@@ -298,7 +298,7 @@ function _recorded_between(width::Real, lowest, highest)
 end
 
 # `pdf` gives the mass of the interval holding `x`, even if `x` does not start
-# it. Distributions reads that as the mass on `x` alone at a bound, so bounds are
+# it. Distributions reads that as the mass on `x` alone at a bound, so they are
 # dealt with here. A lower one moves up to the first value recorded.
 function truncated(d::IntervalCensored, l::Real, u::Nothing)
     first_y = _first_recorded(d.boundaries, l)
@@ -341,6 +341,14 @@ function _first_recorded(boundaries::AbstractVector, x)
     i = searchsortedfirst(boundaries, x)
     return i <= length(boundaries) ? boundaries[i] : x
 end
+# An upper bound stays where it is, as `pdf` answers for any value in the last
+# interval kept, but a quantile is a value recorded.
+function quantile(d::Truncated{<:IntervalCensored}, p::Real)
+    x = quantile(d.untruncated, d.lcdf + p * d.tp)
+    highest = _floor_observed(d.untruncated.boundaries, maximum(d))
+    return clamp(x, minimum(d), highest)
+end
+
 # The mass on an upper bound is that recorded at it or later, which is right
 # only for a bound that is itself recorded.
 function censored(d::IntervalCensored, l::Nothing, u::Real)
@@ -354,10 +362,15 @@ function censored(d::IntervalCensored, l::T, u::T) where {T <: Real}
     return invoke(censored, Tuple{UnivariateDistribution, T, T}, d, l, u)
 end
 function _check_recorded(boundaries, u)
-    return isinf(u) || first(_mass_bounds(boundaries, u)) ≈ u || throw(
+    lower, upper = _mass_bounds(boundaries, u)
+    (isinf(u) || lower ≈ u) && return nothing
+    instead = isnan(lower) ? "$(first(boundaries))" :
+        isfinite(upper) ? "$lower or $upper" : "$lower"
+    throw(
         ArgumentError(
-            "the upper bound of `censored` must be a value that the law can " *
-                "record, which is the start of an interval, but is $u"
+            "the upper bound of `censored` must be a value that the law " *
+                "records, which is the start of an interval. Use $instead in " *
+                "place of $u"
         )
     )
 end

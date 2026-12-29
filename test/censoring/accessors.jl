@@ -85,44 +85,72 @@ end
     @test_throws "cannot be listed" support(daily())
 end
 
-@testitem "a bound between the values a law records" setup = [
+@testitem "bounds on, between and outside the values a law records" setup = [
     CensoringSetup,
 ] begin
     using CensoredDistributions.EpiAwareADTools: truncated_ad_safe
 
+    in_steps(interval) =
+        double_interval_censored(DELAY, DAY; upper = 28, interval)
     laws = (
-        daily(; upper = 20), daily(),
-        double_interval_censored(DELAY, DAY; upper = 20, interval = 0.5),
-        double_interval_censored(DELAY, DAY; upper = 20, interval = 0.1),
+        in_steps(1), in_steps(2), in_steps(7), in_steps(0.5), in_steps(0.1),
+        daily(),
         interval_censored(primary_censored(DELAY, DAY), [0, 1, 5, 9]),
         interval_censored(primary_censored(Normal(1, 2), DAY), 2),
     )
-    for d in laws, (l, u) in ((0.7, 4.2), (0.3, 6), (1, 5.5), (0.7, nothing)),
+    bounds = (
+        # On recorded values, between them, and outside them.
+        (0, nothing), (7, nothing), (0.7, nothing), (-30.5, nothing),
+        (nothing, 7), (nothing, 8.5), (nothing, 900.5),
+        (0, 7), (7, 7), (0.7, 7), (0.3, 6), (1, 5.5), (0.7, 8.5), (-30, 900),
+    )
+    for d in laws, (lower, upper) in bounds,
             cut in (truncated, truncated_ad_safe)
 
-        law = cut(d; lower = l, upper = u)
-        top = something(u, 2000)
-        every = d.boundaries isa Real ? (-20:d.boundaries:2000) : d.boundaries
-        ys = [y for y in every if l - 1.0e-9 <= y <= top + 1.0e-9]
+        law = cut(d; lower, upper)
+        l, u = something(lower, -30), something(upper, 2000)
+        every = d.boundaries isa Real ? (-28:d.boundaries:2000) : d.boundaries
+        ys = [y for y in every if l - 1.0e-9 <= y <= u + 1.0e-9]
+        isempty(ys) && continue
         chances = pdf.(d, ys) ./ sum(pdf.(d, ys))
+        below = cumsum(chances)
         @test pdf.(law, ys) ≈ chances rtol = 1.0e-6
         @test exp.(logpdf.(law, ys)) ≈ chances rtol = 1.0e-6
-        @test cdf(law, l - 0.01) == 0
-        @test cdf.(law, ys) ≈ cumsum(chances) rtol = 1.0e-6
+        @test cdf.(law, ys) ≈ below rtol = 1.0e-6
+        @test cdf(law, first(ys) - 0.01) < 1.0e-12
+        for p in (0.05, 0.5, 0.95)
+            i = findfirst(>=(p), below)
+            abs(below[i] - p) > 1.0e-6 && @test quantile(law, p) ≈ ys[i]
+        end
+        draws = rand(Xoshiro(1), law, 2_000)
+        @test all(x -> any(≈(x; atol = 1.0e-9), ys), unique(draws))
+        middle, spread = sum(ys .* chances), sum(ys .^ 2 .* chances)
+        @test mean(draws) ≈ middle atol = 0.2 * sqrt(spread) + 1.0e-9
     end
 
+    # No value is recorded between the bounds.
+    @test all(iszero, pdf.(truncated(daily(); lower = 0.3, upper = 0.7), 0:3))
+    @test_throws "must not be above" truncated(daily(), 3.0, 2.0)
+end
+
+@testitem "a law is censored at a value it records" setup = [
+    CensoringSetup,
+] begin
     # What is recorded at the bound or later sits on it.
+    for (interval, u) in ((1, 5), (2, 6), (7, 7))
+        d = double_interval_censored(DELAY, DAY; upper = 28, interval)
+        law = censored(d; upper = u)
+        @test pdf(law, u) ≈ sum(pdf(d, u:interval:28))
+        @test sum(pdf.(law, 0:interval:u)) ≈ 1
+        @test sum(exp.(logpdf.(law, 0:interval:u))) ≈ 1
+    end
     d = daily(; upper = 20)
-    law = censored(d; upper = 5)
-    @test pdf(law, 5) ≈ sum(pdf(d, 5:20))
-    @test sum(pdf.(law, 0:5)) ≈ 1
     @test pdf(censored(d; lower = 1.5), 1.5) ≈ cdf(d, 1)
     @test censored(d; lower = 1, upper = Inf) isa Distributions.Censored
     for bounds in ((; upper = 5.5), (; lower = 1, upper = 5.5))
-        @test_throws "can record" censored(d; bounds...)
+        @test_throws "Use 5.0 or 6.0 in place of 5.5" censored(d; bounds...)
     end
-
-    # No value is recorded between the bounds, or above the lower one.
-    @test all(iszero, pdf.(truncated(d; lower = 0.3, upper = 0.7), 0:3))
-    @test_throws "must not be above" truncated(d, 3.0, 2.0)
+    ages = interval_censored(DELAY, [0, 5, 9])
+    @test_throws "Use 9.0 in place of 12" censored(ages; upper = 12)
+    @test_throws "Use 0 in place of -1" censored(ages; upper = -1)
 end
