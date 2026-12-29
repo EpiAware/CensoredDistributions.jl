@@ -537,7 +537,11 @@ end
 # The ends of the support to compare with, which carry no derivative. Going
 # back through the end `s * Inf` of a scaled law would give `NaN`, so this is
 # marked as constant for Mooncake and Enzyme.
-_support_ends(dist) = (primal(minimum(dist)), primal(maximum(dist)))
+function _support_ends(dist)
+    # One type for both ends: a count law starts at an integer and has no top,
+    # and Enzyme cannot type a tuple that mixes the two.
+    return promote(float(primal(minimum(dist))), float(primal(maximum(dist))))
+end
 
 #### Probability functions
 
