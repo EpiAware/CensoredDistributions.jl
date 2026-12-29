@@ -13,7 +13,7 @@
     @test params(default) == (1.5, 0.75, 1.0, 2.0)
     # Both ways to build the law have the same default, and an explicit solver
     # is kept as given.
-    @test solver_method(default) === AnalyticalSolver(GaussLegendre(; n = 8))
+    @test solver_method(default) === AnalyticalSolver()
     @test solver_method(PrimaryCensored(DELAY, primary)) ===
         solver_method(default)
     for method in (AnalyticalSolver(), NumericSolver(GaussLegendre(; n = 32)))

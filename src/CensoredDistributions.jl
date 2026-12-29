@@ -61,7 +61,7 @@ using EpiAwareADTools: EpiAwareADTools, cdf_ad_safe, logcdf_ad_safe,
 # of the primary event and the delay, so its evaluation, solver methods and
 # quantile inversion come from ConvolvedDistributions too.
 using ConvolvedDistributions: ConvolvedDistributions, Convolved, convolved,
-    AbstractSolverMethod, AnalyticalSolver, NumericSolver, GaussLegendre,
+    AbstractSolverMethod, AnalyticalSolver, NumericSolver,
     ExponentiallyTilted, cdf_bracket_quantile
 import ConvolvedDistributions: get_dist, mass, logmass
 

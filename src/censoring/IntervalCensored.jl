@@ -530,8 +530,14 @@ function insupport(d::IntervalCensored, x::Real)
     (isnan(lower) || isnan(upper)) && return false
     return _meets_support(get_dist(d), lower, upper)
 end
-_meets_support(dist, lower, upper) =
-    upper > minimum(dist) && lower <= maximum(dist)
+function _meets_support(dist, lower, upper)
+    lo, hi = _support_ends(dist)
+    return upper > lo && lower <= hi
+end
+# The ends of the support to compare with, which carry no derivative. Going
+# back through the end `s * Inf` of a scaled law would give `NaN`, so this is
+# marked as constant for Mooncake and Enzyme.
+_support_ends(dist) = (primal(minimum(dist)), primal(maximum(dist)))
 
 #### Probability functions
 
@@ -672,7 +678,7 @@ function _cdf_at_ends(d::IntervalCensored, ends::AbstractVector)
     dist = get_dist(d)
     positions, places = _sorted_unique_positions(ends)
     first_in, last_in = _positions_inside(
-        ends, positions, minimum(dist), maximum(dist)
+        ends, positions, _support_ends(dist)...
     )
     bottom, top = _bottom_cdf(dist), _top_cdf(dist)
     values = first_in > last_in ? typeof(top)[] :
@@ -693,10 +699,10 @@ _cdf_type(cdfs) = promote_type(typeof(cdfs.top), eltype(cdfs.values))
 function _positions_inside(values, order, lo, hi)
     value(i) = primal(values[order[i]])
     first_in, last_in = 1, length(order)
-    while first_in <= last_in && value(first_in) <= primal(lo)
+    while first_in <= last_in && value(first_in) <= lo
         first_in += 1
     end
-    while last_in >= first_in && value(last_in) >= primal(hi)
+    while last_in >= first_in && value(last_in) >= hi
         last_in -= 1
     end
     return first_in, last_in
@@ -799,17 +805,19 @@ end
 # probability.
 _total_mass(dist) = ConvolvedDistributions.occurrence_probability(dist)
 
-# Internal function for efficient cdf/logcdf computation
+_cdf_at_value(d, x) = _interval_cdf(d, x, cdf)
+_logcdf_at_value(d, x) = _interval_cdf(d, x, logcdf)
 function _interval_cdf(d::IntervalCensored, x::Real, f::Function)
     T = float(_partype(d))
     below = T(f === logcdf ? -Inf : 0)
     dist = get_dist(d)
     u = _interval_upper(d, x)
     u === nothing && return below
-    u <= minimum(dist) && return below
+    lo, hi = _support_ends(dist)
+    u <= lo && return below
     # At or past the top of the support the CDF is the inner law's total
     # mass: one, or the occurrence probability of a defective law.
-    if u >= maximum(dist)
+    if u >= hi
         total = _total_mass(dist)
         return zero(T) + (f === logcdf ? log(total) : total)
     end
@@ -828,7 +836,7 @@ CDF at the end of the interval containing `x`. It agrees with the sum of
 [`pdf`](@ref) over the interval starts up to `x`.
 "
 function cdf(d::IntervalCensored, x::Real)
-    return _interval_cdf(d, x, cdf)
+    return _score(_cdf_at_value, d, x)
 end
 
 function cdf(d::IntervalCensored, x::AbstractVector{<:Real})
@@ -849,11 +857,12 @@ function _cdf_at_values(d, x)
     cdfs = _cdf_at_ends(d, ends)
     T = promote_type(eltype(ends), _cdf_type(cdfs), typeof(_kept_mass(dist)))
     out = Vector{T}(undef, length(x))
+    lo, hi = _support_ends(dist)
     for i in eachindex(ends)
         u = ends[i]
-        out[i] = if u <= minimum(dist)
+        out[i] = if u <= lo
             zero(T)
-        elseif u >= maximum(dist)
+        elseif u >= hi
             zero(T) + _total_mass(dist)
         else
             _share_from_cdfs(
@@ -865,7 +874,7 @@ function _cdf_at_values(d, x)
 end
 
 function logcdf(d::IntervalCensored, x::Real)
-    return _interval_cdf(d, x, logcdf)
+    return _score(_logcdf_at_value, d, x)
 end
 
 # The survival functions read the underlying law's log survival, since
@@ -874,11 +883,16 @@ end
 ccdf(d::IntervalCensored, x::Real) = exp(logccdf(d, x))
 
 function logccdf(d::IntervalCensored, x::Real)
+    return _score(_logccdf_at_value, d, x)
+end
+function _logccdf_at_value(d, x)
     dist = get_dist(d)
     u = _interval_upper(d, x)
     z = zero(_partype(dist))
-    (u === nothing || u <= minimum(dist)) && return z
-    u >= maximum(dist) && return z + log1p(-_total_mass(dist))
+    u === nothing && return z
+    lo, hi = _support_ends(dist)
+    u <= lo && return z
+    u >= hi && return z + log1p(-_total_mass(dist))
     return _log_mass_above(dist, u)
 end
 

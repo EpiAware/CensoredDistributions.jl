@@ -432,3 +432,61 @@ end
     # It is stored as it was given.
     @test get_dist(primary_censored(held, DAY)) === held
 end
+
+@testitem "a delay of your own scores by its closed form" setup = [
+    CensoringSetup,
+] begin
+    using ConvolvedDistributions: ConvolvedDistributions as CD,
+        ExponentiallyTilted, convolved
+    using QuadGK
+
+    struct Lomax{T <: Real} <: ContinuousUnivariateDistribution
+        shape::T
+        scale::T
+    end
+    Distributions.partype(::Lomax{T}) where {T} = T
+    Distributions.params(d::Lomax) = (d.shape, d.scale)
+    Distributions.minimum(d::Lomax) = zero(d.scale)
+    Distributions.maximum(d::Lomax) = oftype(d.scale, Inf)
+    function Distributions.logpdf(d::Lomax, x::Real)
+        x < 0 && return oftype(d.scale, -Inf)
+        return log(d.shape / d.scale) - (d.shape + 1) * log1p(x / d.scale)
+    end
+    Distributions.pdf(d::Lomax, x::Real) = exp(logpdf(d, x))
+    Distributions.logccdf(d::Lomax, x::Real) =
+        -d.shape * log1p(max(x, 0) / d.scale)
+    Distributions.ccdf(d::Lomax, x::Real) = exp(logccdf(d, x))
+    Distributions.cdf(d::Lomax, x::Real) = -expm1(logccdf(d, x))
+    Distributions.logcdf(d::Lomax, x::Real) = log(cdf(d, x))
+    Distributions.quantile(d::Lomax, p::Real) =
+        d.scale * expm1(-log1p(-p) / d.shape)
+
+    delay = Lomax(3.0, 6.0)
+    tilted = ExponentiallyTilted(0.0, 1.0, 0.3)
+    score(θ) = logpdf(daily(Lomax(θ[1], θ[2]); upper = 30.0), 3.0)
+    by_integral = score([3.0, 6.0])
+    below(t) = quadgk(u -> cdf(delay, t - u), 0, 1; rtol = 1.0e-12)[1]
+    @test by_integral ≈ log((below(4.0) - below(3.0)) / below(30.0))
+
+    function CD.upper_partial_expectation(d::Lomax)
+        return function (t)
+            s = max(t, 0)
+            return (s + (d.scale + s) / (d.shape - 1)) * ccdf(d, s)
+        end
+    end
+    function CD.partial_expectation(d::Lomax)
+        above = CD.upper_partial_expectation(d)
+        return t -> above(0) - above(t)
+    end
+    @test score([3.0, 6.0]) ≈ by_integral rtol = 1.0e-12
+
+    # The default solver takes the same route as a plain sum.
+    for (law, event) in (
+            (delay, DAY), (delay, tilted), (LogNormal(1.2, 0.5), tilted),
+        )
+        for f in (cdf, logccdf, logpdf)
+            @test f(primary_censored(law, event), 3.7) ==
+                f(convolved(event, law), 3.7)
+        end
+    end
+end

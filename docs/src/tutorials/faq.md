@@ -116,20 +116,20 @@ The other backends are not affected.
 
 ### Q: How accurate are the closed forms and the numerical fallback?
 
-**A:** The default solver uses a closed form where one exists and Gauss–Legendre quadrature (eight nodes per panel) otherwise.
-`method = NumericSolver()` forces quadrature everywhere, with ConvolvedDistributions' own default rule.
+**A:** The default solver uses a closed form where one exists and Gauss–Legendre quadrature otherwise.
+`method = NumericSolver()` forces quadrature everywhere.
 Against an adaptive quadrature reference (QuadGK, `rtol = 1e-13`), the largest CDF error over delays 0.05 to 30 was:
 
 | Delay and primary event | Default | `NumericSolver()` |
 |:--|:--|:--|
-| `Gamma(2, 1.5)`, `Uniform(0, 1)` | 4e-15 | 3e-16 |
-| `LogNormal(1.5, 0.75)`, `Uniform(0, 1)` | 6e-15 | 3e-16 |
-| `Weibull(1.5, 3)`, `Uniform(0, 1)` | 6e-15 | 2e-16 |
-| `Gamma(2, 1.5)`, `ExponentiallyTilted(0, 1, 1.5)` | 6e-16 | 6e-16 |
-| `LogNormal(1.5, 0.75)`, `ExponentiallyTilted(0, 1, 1.5)` | 3e-12 | 6e-16 |
-| `Weibull(0.8, 3)`, `ExponentiallyTilted(0, 1, 1.5)` | 2e-14 | 2e-14 |
+| `Gamma(2, 1.5)`, `Uniform(0, 1)` | 2e-14 | 2e-16 |
+| `LogNormal(1.5, 0.75)`, `Uniform(0, 1)` | 4e-15 | 5e-16 |
+| `Weibull(1.5, 3)`, `Uniform(0, 1)` | 2e-10 | 2e-16 |
+| `Gamma(2, 1.5)`, `ExponentiallyTilted(0, 1, 1.5)` | 2e-13 | 2e-16 |
+| `LogNormal(1.5, 0.75)`, `ExponentiallyTilted(0, 1, 1.5)` | 3e-14 | 3e-14 |
+| `Weibull(0.8, 3)`, `ExponentiallyTilted(0, 1, 1.5)` | 5e-16 | 5e-16 |
 
-The tilted closed forms are used where their error is small, and the general convolution path elsewhere.
+Beside a tilted primary event, a closed form is used where its error is small, and a short integral elsewhere.
 Interval-censored masses in the upper tail are differenced on the survival side, so they keep their relative accuracy.
 The test suite checks far-tail log masses of a double interval censored Gamma against a `BigFloat` reference to a relative tolerance of `1e-10`.
 
