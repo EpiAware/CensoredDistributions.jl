@@ -72,7 +72,21 @@ weekly_expected = Convolution(weekly_delay; lags = 7, width = 7)(infections)
 
 ### Q: How do I fit censored distributions to data?
 
-**A:** See the Fitting with Turing.jl tutorial in the [tutorials](@ref tutorials) section for Bayesian inference examples using Turing.jl.
+**A:** For maximum likelihood, give the negative log likelihood to an optimiser.
+Here [Optim.jl](https://julianlsolvers.github.io/Optim.jl/stable/) recovers the shape and scale behind 1,000 simulated delays, on the log scale so that they stay positive:
+
+```@example faq
+using Optim, Random
+
+recorded(shape, scale) = double_interval_censored(
+    Gamma(shape, scale), Uniform(0, 1); upper = 15, interval = 1
+)
+delays = rand(Xoshiro(1), recorded(2, 3), 1_000)
+fit = optimize(θ -> -sum(logpdf(recorded(exp.(θ)...), delays)), zeros(2))
+exp.(Optim.minimizer(fit))
+```
+
+For Bayesian inference, see [Fitting with Turing.jl](fitting-with-turing.md), and [Covariates and groups](covariates-and-groups.md) for a delay that differs between people.
 
 ### Q: Which distributions have analytical solutions for better performance?
 
