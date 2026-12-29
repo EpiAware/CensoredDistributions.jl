@@ -107,11 +107,11 @@ end
     for d in laws, (lower, upper) in bounds,
             cut in (truncated, truncated_ad_safe)
 
-        law = cut(d; lower, upper)
         l, u = something(lower, -30), something(upper, 2000)
         every = d.boundaries isa Real ? (-28:d.boundaries:2000) : d.boundaries
         ys = [y for y in every if l - 1.0e-9 <= y <= u + 1.0e-9]
         isempty(ys) && continue
+        law = cut(d; lower, upper)
         chances = pdf.(d, ys) ./ sum(pdf.(d, ys))
         below = cumsum(chances)
         @test pdf.(law, ys) ≈ chances rtol = 1.0e-6
@@ -128,9 +128,22 @@ end
         @test mean(draws) ≈ middle atol = 0.2 * sqrt(spread) + 1.0e-9
     end
 
-    # No value is recorded between the bounds.
-    @test all(iszero, pdf.(truncated(daily(); lower = 0.3, upper = 0.7), 0:3))
-    @test_throws "must not be above" truncated(daily(), 3.0, 2.0)
+    # A range that holds no value keeps nothing, not the interval around it.
+    uneven = interval_censored(primary_censored(DELAY, DAY), [0, 1, 5, 9])
+    for cut in (truncated, truncated_ad_safe)
+        for (d, l, u) in (
+                (daily(), 0.2, 0.7), (daily(), 3.1, 3.9), (in_steps(7), 1, 6),
+                (uneven, 0.2, 0.7), (uneven, 1.2, 4.7),
+            )
+            @test_throws "records no value from $l to $u" cut(d, l, u)
+        end
+        for u in (nothing, 15)
+            @test_throws "records no value at or above 12" cut(uneven, 12, u)
+        end
+        @test_throws "must not be above" cut(daily(), 3.0, 2.0)
+        # A bound within rounding of a recorded value holds it.
+        @test pdf(cut(in_steps(0.1), 0.25, 0.3), 0.3) ≈ 1
+    end
 end
 
 @testitem "a law is censored at a value it records" setup = [
