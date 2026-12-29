@@ -104,11 +104,12 @@ end
     batched(law) = sum(logpdf(law, days))
     below(law) = sum(cdf(law, days))
     above(law) = sum(x -> logccdf(law, x), days)
+    below_each(law) = sum(x -> cdf(law, x) + logcdf(law, x), days)
 
     @testset "$name $score $law" for
         (name, backend) in ADFixtures.working_backends(),
             law in (d -> interval_censored(d, 1.0), daily),
-            score in (each, batched, below, above)
+            score in (each, batched, below, below_each, above)
 
         reference = ForwardDiff.gradient(θ -> score(law(native(θ[1]))), [1.3])
         f = θ -> score(law(scaled(θ[1])))

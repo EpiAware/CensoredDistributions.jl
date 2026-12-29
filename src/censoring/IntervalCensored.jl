@@ -829,7 +829,8 @@ end
 # probability.
 _total_mass(dist) = ConvolvedDistributions.occurrence_probability(dist)
 
-# Internal function for efficient cdf/logcdf computation
+_cdf_at_value(d, x) = _interval_cdf(d, x, cdf)
+_logcdf_at_value(d, x) = _interval_cdf(d, x, logcdf)
 function _interval_cdf(d::IntervalCensored, x::Real, f::Function)
     T = float(_partype(d))
     below = T(f === logcdf ? -Inf : 0)
@@ -861,7 +862,7 @@ CDF at the end of the interval containing `x`. It agrees with the sum of
 See also: [`logcdf`](@ref)
 "
 function cdf(d::IntervalCensored, x::Real)
-    return _interval_cdf(d, x, cdf)
+    return _score(_cdf_at_value, d, x)
 end
 
 @doc "
@@ -917,7 +918,7 @@ Compute the log cumulative distribution function.
 See also: [`cdf`](@ref)
 "
 function logcdf(d::IntervalCensored, x::Real)
-    return _interval_cdf(d, x, logcdf)
+    return _score(_logcdf_at_value, d, x)
 end
 
 # The survival functions read the underlying law's log survival, since
@@ -926,6 +927,9 @@ end
 ccdf(d::IntervalCensored, x::Real) = exp(logccdf(d, x))
 
 function logccdf(d::IntervalCensored, x::Real)
+    return _score(_logccdf_at_value, d, x)
+end
+function _logccdf_at_value(d, x)
     dist = get_dist(d)
     u = _interval_upper(d, x)
     z = zero(_partype(dist))
