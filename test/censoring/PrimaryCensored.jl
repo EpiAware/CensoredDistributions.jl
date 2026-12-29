@@ -247,6 +247,8 @@ end
 @testitem "PrimaryCensored moments match its density" setup = [
     CensoringSetup,
 ] begin
+    using ConvolvedDistributions: cumulants
+
     # Each law, with the kinks of its density.
     laws = (
         (primary_censored(Gamma(2.0, 1.5), DAY), (0, 1, Inf)),
@@ -258,6 +260,12 @@ end
         @test mean(d) ≈ moment(1)
         @test var(d) ≈ moment(2) - moment(1)^2
         @test std(d) ≈ sqrt(var(d))
+        scaled(k) = first(
+            quadgk(x -> ((x - mean(d)) / std(d))^k * pdf(d, x), breaks...)
+        )
+        @test skewness(d) ≈ scaled(3) atol = 1.0e-7
+        @test kurtosis(d) ≈ scaled(4) - 3 atol = 1.0e-7
+        @test cumulants(d)[3] ≈ skewness(d) * std(d)^3
     end
 end
 
