@@ -85,3 +85,34 @@ end
         @test DifferentiationInterface.gradient(f, backend, θ) ≈ reference
     end
 end
+
+# The end of the support is `s * Inf`, which has no derivative in `s`.
+@testitem "Gradients in the scale of a mixture" tags = [
+    :ad, :forwarddiff,
+] setup = [ADHelpers] begin
+    using CensoredDistributions, Distributions
+
+    scaled(s) = s * MixtureModel(
+        [Gamma(2.0, 1.5), LogNormal(1.0, 0.5)], [0.4, 0.6]
+    )
+    native(s) = MixtureModel(
+        [Gamma(2.0, 1.5 * s), LogNormal(1.0 + log(s), 0.5)], [0.4, 0.6]
+    )
+    days = [0.0, 1.0, 3.0, 9.0]
+    daily(d) = double_interval_censored(d, Uniform(0.0, 1.0); interval = 1.0)
+    each(law) = sum(x -> logpdf(law, x), days)
+    batched(law) = sum(logpdf(law, days))
+    below(law) = sum(cdf(law, days))
+    above(law) = sum(x -> logccdf(law, x), days)
+
+    @testset "$name $score $law" for
+        (name, backend) in ADFixtures.working_backends(),
+            law in (d -> interval_censored(d, 1.0), daily),
+            score in (each, batched, below, above)
+
+        reference = ForwardDiff.gradient(θ -> score(law(native(θ[1]))), [1.3])
+        f = θ -> score(law(scaled(θ[1])))
+        g = DifferentiationInterface.gradient(f, backend, [1.3])
+        @test g ≈ reference
+    end
+end
