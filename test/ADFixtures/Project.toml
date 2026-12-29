@@ -25,4 +25,5 @@ ModifiedDistributions = {rev = "70eed284236bbe6534b4a545ea520c3d573122fc", url =
 
 [compat]
 ConvolvedDistributions = "0.5"
+Enzyme = "0.13.239"
 EpiAwareADTools = "0.2.5"
