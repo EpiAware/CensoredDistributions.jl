@@ -301,18 +301,13 @@ end
 # it. Distributions reads that as the mass on `x` alone at a bound, so they are
 # dealt with here. A lower one moves up to the first value recorded.
 function truncated(d::IntervalCensored, l::Real, u::Nothing)
-    first_y = _first_recorded(d.boundaries, l)
     return invoke(
-        truncated, Tuple{UnivariateDistribution, Real, Nothing}, d, first_y, u
+        truncated, Tuple{UnivariateDistribution, Real, Nothing}, d,
+        _first_kept(d.boundaries, l, u), u
     )
 end
 function truncated(d::IntervalCensored, l::T, u::T) where {T <: Real}
-    l <= u || throw(
-        ArgumentError(
-            "the lower bound must not be above the upper bound, got $l and $u"
-        )
-    )
-    bounds = promote(min(_first_recorded(d.boundaries, l), u), u)
+    bounds = promote(_first_kept(d.boundaries, l, u), u)
     return invoke(
         truncated, Tuple{UnivariateDistribution, typeof.(bounds)...}, d,
         bounds...
@@ -321,16 +316,33 @@ end
 function EpiAwareADTools.truncated_ad_safe(
         d::IntervalCensored, l::Real, u::Union{Real, Nothing}
     )
-    first_y = _first_recorded(d.boundaries, l)
-    u === nothing || l > u || (first_y = min(first_y, u))
     return invoke(
         EpiAwareADTools.truncated_ad_safe,
         Tuple{
             UnivariateDistribution, Union{Real, Nothing}, Union{Real, Nothing},
-        }, d, first_y, u
+        }, d, _first_kept(d.boundaries, l, u), u
     )
 end
-# The first value recorded at or above `x`, or `x` if there is none.
+# The first value recorded from `l` to `u`. With none there would be no mass to
+# keep, and `rand` would draw for ever.
+function _first_kept(boundaries, l, u)
+    u === nothing || primal(l) <= primal(u) || throw(
+        ArgumentError(
+            "the lower bound must not be above the upper bound, got $l and $u"
+        )
+    )
+    y = _first_recorded(boundaries, l)
+    y === nothing && _throw_none_recorded("at or above $l")
+    u === nothing && return y
+    primal(y) <= primal(u) || y ≈ u || _throw_none_recorded("from $l to $u")
+    return min(y, u)
+end
+_throw_none_recorded(range) = throw(
+    ArgumentError(
+        "the law records no value $range, so truncating it there keeps nothing"
+    )
+)
+# The first value recorded at or above `x`, or `nothing`.
 function _first_recorded(width::Real, x)
     isfinite(x) || return x
     y = -_interval_number(-x, width) * width
@@ -338,9 +350,10 @@ function _first_recorded(width::Real, x)
     return y ≈ x ? min(x, y) : y
 end
 function _first_recorded(boundaries::AbstractVector, x)
-    i = searchsortedfirst(boundaries, x)
-    return i <= length(boundaries) ? boundaries[i] : x
+    i = searchsortedfirst(boundaries, x; by = primal)
+    return i <= length(boundaries) ? boundaries[i] : nothing
 end
+
 # An upper bound stays where it is, as `pdf` answers for any value in the last
 # interval kept, but a quantile is a value recorded.
 function quantile(d::Truncated{<:IntervalCensored}, p::Real)
