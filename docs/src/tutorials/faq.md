@@ -87,6 +87,12 @@ exp.(Optim.minimizer(fit))
 
 For Bayesian inference, see [Fitting with Turing.jl](fitting-with-turing.md), and [Covariates and groups](covariates-and-groups.md) for a delay that differs between people.
 
+### Q: Can my data have `missing` values?
+
+**A:** No, scoring a `missing` delay is an error.
+If the delay was not recorded, drop the record, along with its `upper` and `lower`.
+If the event had not happened by the end of day `t`, the record still counts: score it with `logccdf(d, t)`, where `d` has no `upper`.
+
 ### Q: Which distributions have analytical solutions for better performance?
 
 **A:** See the Analytical CDF Solutions tutorial in the [tutorials](@ref tutorials) section for details on which distribution combinations have closed forms.
