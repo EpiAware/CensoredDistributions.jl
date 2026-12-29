@@ -556,6 +556,22 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         ),
         [2.0, 1.5], (Constant([1.0, 3.0, 7.0]),)
     )
+    # Day 0 left out by a bound between two days.
+    for (label, cut) in (
+            ("truncated", truncated), ("truncated_ad_safe", truncated_ad_safe),
+        )
+        _push!(
+            "DoubleIntervalCensored Gamma days kept by $label",
+            (θ, obs) -> begin
+                law = double_interval_censored(
+                    Gamma(θ[1], θ[2]), Uniform(0.0, 1.0); interval = 1
+                )
+                kept = cut(law, 0.5, nothing)
+                return sum(x -> logpdf(kept, x), obs)
+            end,
+            [2.0, 1.5], (Constant([1.0, 3.0, 7.0]),)
+        )
+    end
     # A delay with mass on its bounds.
     _push!(
         "DoubleIntervalCensored censored LogNormal",
