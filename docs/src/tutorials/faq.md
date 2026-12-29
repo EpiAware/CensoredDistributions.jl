@@ -89,8 +89,8 @@ For Bayesian inference, see [Fitting with Turing.jl](fitting-with-turing.md), an
 
 ### Q: Can my data have `missing` values?
 
-**A:** No, scoring a `missing` delay is an error.
-If the delay was not recorded, drop the record, along with its `upper` and `lower`.
+**A:** Scoring a `missing` delay raises an error, so remove those records first, along with their `upper` and `lower`.
+A column of a table may still be typed to hold `missing` when none is left; `Float64.(delays)` converts it.
 If the event had not happened by the end of day `t`, the record still counts: score it with `logccdf(d, t)`, where `d` has no `upper`.
 
 ### Q: Which distributions have analytical solutions for better performance?
