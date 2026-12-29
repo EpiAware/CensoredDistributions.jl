@@ -58,12 +58,11 @@ _conditional(d, p) = _throw_unsupported_conditional(d)
 function _throw_unsupported_conditional(d)
     throw(
         ArgumentError(
-            "conditioning a latent observation on its primary event is not " *
-                "defined for $(typeof(d)); supported inner distributions are " *
-                "PrimaryCensored, IntervalCensored, Truncated (and their " *
-                "combinations). A wrapper that changes the delay density has " *
-                "no defined primary-conditional — use the marginal form or " *
-                "unwrap it."
+            "the primary event of a `$(nameof(typeof(d)))` is not known. " *
+                "Build the law with `primary_censored` or " *
+                "`double_interval_censored` first. A wrapper that changes " *
+                "the density of such a law, such as a weight, has no latent " *
+                "form: use the marginal form, or put the wrapper on the delay"
         )
     )
 end
