@@ -363,3 +363,72 @@ end
     julia = `$(Base.julia_cmd()) --project=$(Base.active_project())`
     @test readchomp(`$julia -e $script`) == "Float64 Vector{Float64}"
 end
+
+@testitem "a fixed delay moves the primary event" setup = [
+    CensoringSetup,
+] begin
+    using ConvolvedDistributions: ExponentiallyTilted
+
+    for a in (2, 2.5), window in (DAY, ExponentiallyTilted(0.0, 1.0, 0.8))
+        d = primary_censored(Dirac(a), window)
+        for x in (a - 0.1, a + 0.4, a + 1.1)
+            @test pdf(d, x) ≈ pdf(window, x - a)
+            @test cdf(d, x) ≈ cdf(window, x - a) atol = 1.0e-14
+        end
+        @test mean(d) ≈ a + mean(window)
+        @test quantile(d, 0.3) ≈ a + quantile(window, 0.3)
+
+        # The part of the window that puts the event on each day.
+        chances(a) = [cdf(window, n + 1 - a) - cdf(window, n - a) for n in 0:4]
+        for law in (daily(Dirac(a), window), daily(Dirac(a), window; upper = 6))
+            @test pdf(law, 0:4) ≈ chances(a) atol = 1.0e-14
+            @test pdf.(law, 0:4) ≈ chances(a) atol = 1.0e-14
+        end
+        mix = daily(MixtureModel([Dirac(a), Dirac(a + 1)], [0.3, 0.7]), window)
+        both = 0.3 .* chances(a) .+ 0.7 .* chances(a + 1)
+        @test pdf(mix, 0:4) ≈ both atol = 1.0e-14
+    end
+end
+
+@testitem "a law held by other parameters is scored as the family" setup = [
+    CensoringSetup,
+] begin
+    using ConvolvedDistributions: ConvolvedDistributions, NumericSolver
+
+    struct GammaByMean{T} <: ContinuousUnivariateDistribution
+        mean::T
+    end
+    Distributions.params(d::GammaByMean) = (d.mean,)
+    Distributions.minimum(::GammaByMean) = 0.0
+    Distributions.maximum(::GammaByMean) = Inf
+    family(d::GammaByMean) = Gamma(2.0, d.mean / 2)
+    for f in (:pdf, :logpdf, :cdf, :logcdf, :ccdf, :logccdf)
+        @eval Distributions.$f(d::GammaByMean, x::Real) = $f(family(d), x)
+    end
+    Distributions.quantile(d::GammaByMean, p::Real) = quantile(family(d), p)
+    ConvolvedDistributions.has_native_law(d::GammaByMean) = d.mean > 0
+    ConvolvedDistributions.native_law(d::GammaByMean) = family(d)
+
+    held, native = GammaByMean(3.0), Gamma(2.0, 1.5)
+    other = LogNormal(1.0, 0.5)
+    mix(d) = MixtureModel([d, other], [0.4, 0.6])
+    days = 0.0:14.0
+    for form in (identity, mix, d -> truncated(d; upper = 12.0))
+        for bounds in ((;), (; upper = 15.0), (; lower = 1.0, upper = 15.0))
+            law = daily(form(held); bounds...)
+            exact = daily(form(native); bounds...)
+            # The closed form gives the same numbers, and an integral would not.
+            @test logpdf(law, days) == logpdf(exact, days)
+            @test logpdf.(law, days) ≈ logpdf.(exact, days) rtol = 1.0e-13
+        end
+        law = primary_censored(form(held), DAY)
+        exact = primary_censored(form(native), DAY)
+        @test logpdf(law, 3.7) == logpdf(exact, 3.7)
+        @test cdf(law, 3.7) == cdf(exact, 3.7)
+    end
+    integral = primary_censored(native, DAY; method = NumericSolver())
+    @test cdf(integral, 3.7) != cdf(primary_censored(native, DAY), 3.7)
+
+    # It is stored as it was given.
+    @test get_dist(primary_censored(held, DAY)) === held
+end

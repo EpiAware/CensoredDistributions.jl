@@ -18,8 +18,8 @@ using ModifiedDistributions: weight, thin, affine, modify, gate,
     piecewise_effect, LogLink
 using Distributions: Distributions, MixtureModel, mean, var, Gamma, LogNormal,
     Weibull, Uniform, Normal, Pareto, Poisson, NegativeBinomial, Binomial,
-    Exponential, censored, truncated, pdf, logpdf, ccdf, logccdf, cdf, logcdf,
-    quantile
+    Exponential, Dirac, censored, truncated, pdf, logpdf, ccdf, logccdf, cdf,
+    logcdf, quantile
 using ADTypes: ADTypes, AutoForwardDiff, AutoReverseDiff, AutoMooncake,
     AutoMooncakeForward, AutoEnzyme
 using DifferentiationInterface: DifferentiationInterface, Constant
@@ -140,6 +140,26 @@ function reference_function_overrides()
         end,
     )
 end
+
+# A Gamma held by its mean and shape, as a user's own law might be.
+struct GammaByMean{T <: Real} <: Distributions.ContinuousUnivariateDistribution
+    mean::T
+    shape::T
+end
+_family(d::GammaByMean) = Gamma(d.shape, d.mean / d.shape)
+Distributions.params(d::GammaByMean) = (d.mean, d.shape)
+Distributions.partype(::GammaByMean{T}) where {T} = T
+Distributions.minimum(::GammaByMean) = 0.0
+Distributions.maximum(::GammaByMean) = Inf
+Distributions.quantile(d::GammaByMean, p::Real) =
+    Distributions.quantile(_family(d), p)
+for f in (:pdf, :logpdf, :cdf, :logcdf, :ccdf, :logccdf)
+    @eval Distributions.$f(d::GammaByMean, x::Real) =
+        Distributions.$f(_family(d), x)
+end
+ConvolvedDistributions.has_native_law(d::GammaByMean) =
+    d.mean > 0 && d.shape > 0
+ConvolvedDistributions.native_law(d::GammaByMean) = _family(d)
 
 # The score of a delay of type `D` plus a uniform day. A closure over `D` in a
 # loop would lose its type, and then Enzyme forward can be silently wrong.
@@ -553,6 +573,32 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             )
         ),
         [2.0, 1.5], (Constant([1.0, 3.0, 7.0]),)
+    )
+    # A law that is computed as another, for days scored together.
+    _push!(
+        "DoubleIntervalCensored Gamma held by its mean",
+        (θ, obs) -> sum(
+            logpdf(
+                double_interval_censored(
+                    GammaByMean(θ[1], θ[2]), Uniform(0.0, 1.0);
+                    upper = 15.0, interval = 1.0
+                ), obs
+            )
+        ),
+        [3.0, 2.0], (Constant([0.0, 2.0, 3.0, 9.0]),)
+    )
+    # A fixed delay, which moves the primary event.
+    _push!(
+        "DoubleIntervalCensored fixed delay",
+        (θ, obs) -> sum(
+            logpdf(
+                double_interval_censored(
+                    Dirac(θ[1]), ExponentiallyTilted(0.0, 1.0, θ[2]);
+                    upper = 6.0, interval = 1.0
+                ), obs
+            )
+        ),
+        [2.3, 0.8], (Constant([2.0, 3.0, 3.0]),)
     )
     # Day 0 left out by a bound between two days.
     for (label, cut) in (
