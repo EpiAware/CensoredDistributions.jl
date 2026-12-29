@@ -161,6 +161,36 @@ ConvolvedDistributions.has_native_law(d::GammaByMean) =
     d.mean > 0 && d.shape > 0
 ConvolvedDistributions.native_law(d::GammaByMean) = _family(d)
 
+# A law that Distributions does not have, with its partial means.
+struct Lomax{T <: Real} <: Distributions.ContinuousUnivariateDistribution
+    shape::T
+    scale::T
+end
+Distributions.partype(::Lomax{T}) where {T} = T
+Distributions.params(d::Lomax) = (d.shape, d.scale)
+Distributions.minimum(d::Lomax) = zero(d.scale)
+Distributions.maximum(d::Lomax) = oftype(d.scale, Inf)
+function Distributions.logpdf(d::Lomax, x::Real)
+    x < 0 && return oftype(d.scale, -Inf)
+    return log(d.shape / d.scale) - (d.shape + 1) * log1p(x / d.scale)
+end
+Distributions.pdf(d::Lomax, x::Real) = exp(Distributions.logpdf(d, x))
+Distributions.logccdf(d::Lomax, x::Real) =
+    -d.shape * log1p(max(x, 0) / d.scale)
+Distributions.ccdf(d::Lomax, x::Real) = exp(Distributions.logccdf(d, x))
+Distributions.cdf(d::Lomax, x::Real) = -expm1(Distributions.logccdf(d, x))
+Distributions.logcdf(d::Lomax, x::Real) = log(Distributions.cdf(d, x))
+Distributions.quantile(d::Lomax, p::Real) =
+    d.scale * expm1(-log1p(-p) / d.shape)
+function _mean_above(d::Lomax, t)
+    s = max(t, 0)
+    return (s + (d.scale + s) / (d.shape - 1)) * Distributions.ccdf(d, s)
+end
+ConvolvedDistributions.upper_partial_expectation(d::Lomax) =
+    t -> _mean_above(d, t)
+ConvolvedDistributions.partial_expectation(d::Lomax) =
+    t -> _mean_above(d, 0) - _mean_above(d, t)
+
 # The score of a delay of type `D` plus a uniform day. A closure over `D` in a
 # loop would lose its type, and then Enzyme forward can be silently wrong.
 _day_score(::Type{D}) where {D} = (θ, obs) -> sum(
@@ -586,6 +616,18 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             )
         ),
         [3.0, 2.0], (Constant([0.0, 2.0, 3.0, 9.0]),)
+    )
+    _push!(
+        "DoubleIntervalCensored law of your own",
+        (θ, obs) -> sum(
+            logpdf(
+                double_interval_censored(
+                    Lomax(θ[1], θ[2]), Uniform(0.0, 1.0);
+                    upper = 30.0, interval = 1.0
+                ), obs
+            )
+        ),
+        [3.0, 6.0], (Constant([0.0, 2.0, 3.0, 9.0]),)
     )
     # A fixed delay, which moves the primary event.
     _push!(
