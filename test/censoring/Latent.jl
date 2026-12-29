@@ -27,6 +27,14 @@
             ),
             (0.0, 1.5, 3.0, 5.0),
         ),
+        # Delays in whole days.
+        (daily(Poisson(3.0)), 0.0:6.0),
+        (daily(Poisson(3.0); lower = 1.0, upper = 6.0), 0.0:6.0),
+        (daily(DiscreteUniform(1, 3)), 0.0:4.0),
+        (
+            interval_censored(primary_censored(Poisson(3.0), DAY), [0, 1, 3]),
+            0.0:4.0,
+        ),
     ]
 end
 
@@ -165,6 +173,29 @@ end
     d = truncated(primary_censored(DELAY, DAY); lower = 2.0)
     inner = _unwrap_primary_censored(truncated(d; upper = 8.0))
     @test (inner.lower, inner.upper) == (2.0, 8.0)
+end
+
+@testitem "given its primary, a delay in whole days is recorded exactly" setup = [
+    CensoringSetup,
+] begin
+    # An infection at the start or end of the window puts every delay on a day.
+    for delay in (Dirac(2), DiscreteUniform(1, 3), Poisson(3.0)),
+            upper in (nothing, 5), p in (0.0, 0.7, 1.0)
+
+        given = PrimaryConditional(daily(delay; upper), p)
+        kept = upper === nothing ? 1 : cdf(primary_censored(delay, DAY), upper)
+        for day in 0:6
+            n = day - floor(Int, p)
+            recorded = upper === nothing || n + p < upper
+            chance = recorded ? pdf(delay, n) / kept : 0
+            @test pdf(given, day) ≈ chance atol = 1.0e-14
+            @test insupport(given, day) == (chance > 0)
+        end
+        draws = rand(Xoshiro(1), given, 100)
+        @test minimum(given) == minimum(draws)
+        @test maximum(draws) <= maximum(given)
+        @test insupport(given, min(maximum(given), 100))
+    end
 end
 
 @testitem "records scored together sum the records scored apart" setup = [
