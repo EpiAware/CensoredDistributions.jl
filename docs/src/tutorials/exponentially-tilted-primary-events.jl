@@ -3,10 +3,11 @@ md"""
 
 When an epidemic grows, more people are infected at the end of a week than at the start.
 If you only know the week of infection, that changes what the recorded delays look like.
-[`ExponentiallyTilted`](@ref) describes when infections happen inside such a window.
+`ExponentiallyTilted`, from [ConvolvedDistributions](https://convolveddistributions.epiaware.org/dev/), describes when infections happen inside such a window.
 """
 
 using CensoredDistributions
+using ConvolvedDistributions: ExponentiallyTilted
 using Distributions
 using CairoMakie, AlgebraOfGraphics
 

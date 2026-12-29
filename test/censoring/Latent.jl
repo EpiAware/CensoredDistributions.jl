@@ -268,6 +268,8 @@ end
 @testitem "PrimaryEvent of one law and a number of records" setup = [
     CensoringSetup,
 ] begin
+    using ConvolvedDistributions: ExponentiallyTilted
+
     for window in (Uniform(0, 3), ExponentiallyTilted(0.0, 3.0, 0.8))
         d = daily(DELAY, window; upper = 12)
         ps = [0.4, 1.7, 2.9]

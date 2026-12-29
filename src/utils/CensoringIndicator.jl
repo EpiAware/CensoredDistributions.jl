@@ -113,7 +113,7 @@ const _CensoredCount = CensoringIndicator{
 function logpdf(d::_CensoredCount, x::Real)
     (x == d.dist.upper && x != d.dist.lower) || return logpdf(d.dist, x)
     law = d.dist.uncensored
-    return logaddexp(_logccdf_ad_safe(law, x), logpdf(law, x))
+    return logaddexp(logccdf_ad_safe(law, x), logpdf(law, x))
 end
 pdf(d::_CensoredCount, x::Real) = exp(logpdf(d, x))
 

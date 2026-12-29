@@ -23,46 +23,6 @@ function _check_dist(d, name::AbstractString = "dist")
 end
 
 @doc """
-    _cdf_ad_safe(d, x::Real)
-
-Route `UnivariateDistribution` values through `EpiAwareADTools.cdf_ad_safe`
-and fall back to `Distributions.cdf` for duck-typed distributions.
-"""
-@inline _cdf_ad_safe(d::UnivariateDistribution, x::Real) = cdf_ad_safe(d, x)
-@inline _cdf_ad_safe(d, x::Real) = cdf(d, x)
-
-@doc """
-    _ccdf_ad_safe(d, x::Real)
-
-Route `UnivariateDistribution` values through `EpiAwareADTools.ccdf_ad_safe`
-and fall back to `Distributions.ccdf` for duck-typed distributions.
-"""
-@inline _ccdf_ad_safe(d::UnivariateDistribution, x::Real) = ccdf_ad_safe(d, x)
-@inline _ccdf_ad_safe(d, x::Real) = ccdf(d, x)
-
-@doc """
-    _logcdf_ad_safe(d, x::Real)
-
-Route `UnivariateDistribution` values through `EpiAwareADTools.logcdf_ad_safe`
-and fall back to `Distributions.logcdf` for duck-typed distributions.
-"""
-@inline function _logcdf_ad_safe(d::UnivariateDistribution, x::Real)
-    return logcdf_ad_safe(d, x)
-end
-@inline _logcdf_ad_safe(d, x::Real) = logcdf(d, x)
-
-@doc """
-    _logccdf_ad_safe(d, x::Real)
-
-Route `UnivariateDistribution` values through `EpiAwareADTools.logccdf_ad_safe`
-and fall back to `Distributions.logccdf` for duck-typed distributions.
-"""
-@inline function _logccdf_ad_safe(d::UnivariateDistribution, x::Real)
-    return logccdf_ad_safe(d, x)
-end
-@inline _logccdf_ad_safe(d, x::Real) = logccdf(d, x)
-
-@doc """
     _insupport(d, x::Real)
 
 Check whether `x` is in the support of `d`, falling back to

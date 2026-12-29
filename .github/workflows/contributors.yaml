@@ -1,13 +1,17 @@
 # MANAGED by EpiAwarePackageTools.scaffold — do not edit by hand.
 #
-# Rebuilds the README's "Contributors" section every week: who wrote merged
-# commits, who opened issues and who reviewed pull requests, each with an
-# avatar and a link. The section sits between `contributors:start` and
-# `contributors:end` markers, which the workflow adds when the README has no
-# such section yet. When the section changes it opens a pull request.
+# Keeps the README's contributors table up to date, in the all-contributors
+# format (https://allcontributors.org): who wrote merged commits (code), who
+# opened issues (bug) and who reviewed pull requests (review). The list is
+# kept in `.all-contributorsrc` and the table between the
+# `ALL-CONTRIBUTORS-LIST` markers, both written here, so the all-contributors
+# app is not needed. Where the app is installed it can add other kinds of
+# contribution to the same list, which are kept. When either file changes the
+# workflow opens a pull request.
 #
 # Left out: accounts of type Bot, logins ending in `[bot]` or `-bot`, the
-# org's own accounts, and any login listed under `exclude` in an optional
+# org's own accounts, AI and automation accounts that GitHub types as users,
+# and any login listed under `exclude` in an optional
 # `.github/contributors.toml` (a package's own exclusions and personal
 # opt-outs). Co-authors named in a commit trailer are not counted.
 #
@@ -29,26 +33,48 @@ jobs:
   contributors:
     runs-on: ubuntu-latest
     steps:
-      - name: Rebuild the contributors section
+      - name: Update the contributors table
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const BRANCH = 'contributors/update';
-            const PATH = 'README.md';
+            const README = 'README.md';
+            const RC = '.all-contributorsrc';
 
             // contributors:start
             // Pure rules, so the kit's tests run them against sample data.
-            // The org's own accounts. Logins ending in `[bot]` or `-bot` are
-            // left out by suffix, so a name here only repeats that rule.
+            // The org's own accounts, then AI and automation accounts that are
+            // ordinary users to GitHub, so neither type nor suffix gives them
+            // away. Lower case.
             const ORG_EXCLUDED = [
               'epiaware-agent[bot]', 'dependabot[bot]', 'github-actions[bot]',
+              'actions-user', 'claude', 'codex', 'cursoragent',
+              'openhands-agent',
             ];
-            const START = '<!-- contributors:start -->';
-            const END = '<!-- contributors:end -->';
-            const GROUPS = [
-              ['code', 'Code'], ['issues', 'Issues'], ['reviews', 'Reviews'],
-            ];
-
+            const START = '<!-- ALL-CONTRIBUTORS-LIST:START - Do not remove ' +
+              'or modify this section -->';
+            const END = '<!-- ALL-CONTRIBUTORS-LIST:END -->';
+            const PER_LINE = 7;
+            // The contribution types this workflow finds, by source.
+            const FOUND = [['code', 'code'], ['issues', 'bug'],
+              ['reviews', 'review']];
+            // The all-contributors emoji for each type, including those only
+            // a person asks the app for.
+            const EMOJI = {
+              a11y: '\u267f\ufe0f', audio: '\ud83d\udd0a', blog: '\ud83d\udcdd',
+              bug: '\ud83d\udc1b', business: '\ud83d\udcbc', code: '\ud83d\udcbb',
+              content: '\ud83d\udd8b', data: '\ud83d\udd23', design: '\ud83c\udfa8',
+              doc: '\ud83d\udcd6', eventOrganizing: '\ud83d\udccb',
+              example: '\ud83d\udca1', financial: '\ud83d\udcb5',
+              fundingFinding: '\ud83d\udd0d', ideas: '\ud83e\udd14', infra: '\ud83d\ude87',
+              maintenance: '\ud83d\udea7', mentoring: '\ud83e\uddd1\u200d\ud83c\udfeb',
+              platform: '\ud83d\udce6', plugin: '\ud83d\udd0c',
+              projectManagement: '\ud83d\udcc6', promotion: '\ud83d\udce3',
+              question: '\ud83d\udcac', research: '\ud83d\udd2c', review: '\ud83d\udc40',
+              security: '\ud83d\udee1\ufe0f', talk: '\ud83d\udce2', test: '\u26a0\ufe0f',
+              tool: '\ud83d\udd27', translation: '\ud83c\udf0d', tutorial: '\u2705',
+              userTesting: '\ud83d\udcd3', video: '\ud83d\udcf9',
+            };
             // The logins under `exclude` in contributors.toml, lower case.
             function parseExcludes(toml) {
               const text = (toml || '').replace(/#.*$/gm, '');
@@ -63,64 +89,104 @@ jobs:
               return !l || type === 'Bot' || /(\[bot\]|-bot)$/.test(l) ||
                 ORG_EXCLUDED.includes(l) || extra.includes(l);
             }
-            // `{ code, issues, reviews }`, each a list of `{ login, type }`
-            // with one entry per contribution, becomes the groups to show:
-            // `[{ key, title, people: [{ login, count }] }]`, most active
-            // first, empty groups dropped.
-            function tally(contributions, extra) {
-              const out = [];
-              for (const [key, title] of GROUPS) {
-                const counts = new Map();
-                for (const who of contributions[key] || []) {
-                  if (excluded(who, extra)) continue;
-                  counts.set(who.login, (counts.get(who.login) || 0) + 1);
-                }
-                const people = [...counts]
-                  .map(([login, count]) => ({ login, count }))
-                  .sort((a, b) => b.count - a.count ||
-                    a.login.localeCompare(b.login, 'en', { sensitivity: 'base' }));
-                if (people.length) out.push({ key, title, people });
+            // The people in `.all-contributorsrc` with what was found added.
+            // `found` is `{ code, issues, reviews }`, each a list of
+            // `{ login, type }`. Entries stay in their order and keep every
+            // type they have, and new people follow, most active first.
+            function merge(listed, found, extra) {
+              const people = new Map();
+              for (const p of listed) {
+                if (excluded({ login: p.login }, extra)) continue;
+                people.set(p.login.toLowerCase(),
+                  { ...p, contributions: [...p.contributions] });
               }
-              return out;
+              const added = new Map();
+              for (const [source, type] of FOUND) {
+                for (const who of found[source] || []) {
+                  if (excluded(who, extra)) continue;
+                  const key = who.login.toLowerCase();
+                  let p = people.get(key);
+                  if (!p) {
+                    p = added.get(key) ||
+                      { login: who.login, contributions: [], count: 0 };
+                    added.set(key, p);
+                    p.count += 1;
+                  }
+                  if (!p.contributions.includes(type)) p.contributions.push(type);
+                }
+              }
+              const fresh = [...added.values()]
+                .sort((a, b) => b.count - a.count ||
+                  a.login.localeCompare(b.login, 'en', { sensitivity: 'base' }))
+                .map(({ count, ...p }) => p);
+              return [...people.values(), ...fresh];
             }
-            // The marked README section for the groups.
-            function render(groups) {
+            function escape(text) {
+              return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+                .replace(/\|/g, '&#124;');
+            }
+            // Where a contribution of one type can be seen.
+            function link(type, login, repo) {
+              const at = 'https://github.com/' + repo;
+              if (type === 'code') return at + '/commits?author=' + login;
+              if (type === 'bug') return at + '/issues?q=author%3A' + login;
+              if (type === 'review') {
+                return at + '/pulls?q=is%3Apr+reviewed-by%3A' + login;
+              }
+              return 'https://github.com/' + login;
+            }
+            function cell(p, repo) {
+              const name = escape(p.name || p.login);
+              const badges = p.contributions.map((t) =>
+                '<a href="' + link(t, p.login, repo) + '" title="' + escape(t) +
+                '">' + (EMOJI[t] || '\u2728') + '</a>').join(' ');
+              return '<td align="center" valign="top" width="14.28%">' +
+                '<a href="' + escape(p.profile) + '"><img src="' +
+                escape(p.avatar_url) + '" width="100px;" alt="' + name +
+                '"/><br /><sub><b>' + name + '</b></sub></a><br />' + badges +
+                '</td>';
+            }
+            // The marked table for the people, as all-contributors writes it.
+            function render(people, repo) {
               const lines = [
                 START,
-                '## Contributors',
-                '',
-                'Thanks to everyone who has contributed.',
-                'The list is rebuilt every week from commits, issues and reviews.',
-                '',
+                '<!-- prettier-ignore-start -->',
+                '<!-- markdownlint-disable -->',
+                '<table>',
+                '  <tbody>',
               ];
-              for (const g of groups) {
-                lines.push('**' + g.title + '**', '');
-                lines.push(g.people.map((p) =>
-                  '<a href="https://github.com/' + p.login + '">' +
-                  '<img src="https://github.com/' + p.login + '.png?size=64" ' +
-                  'width="64" height="64" alt="' + p.login + '" ' +
-                  'title="' + p.login + ' (' + p.count + ')"></a>'
-                ).join(' '), '');
+              for (let i = 0; i < people.length; i += PER_LINE) {
+                lines.push('    <tr>');
+                for (const p of people.slice(i, i + PER_LINE)) {
+                  lines.push('      ' + cell(p, repo));
+                }
+                lines.push('    </tr>');
               }
-              lines.push(END);
+              lines.push('  </tbody>', '</table>',
+                '<!-- markdownlint-restore -->',
+                '<!-- prettier-ignore-end -->', '', END);
               return lines.join('\n');
             }
-            // Put `block` in `readme`: between the markers when they are
-            // there, else before the managed standard sections, else at the
-            // end. Null when the README has its own Contributors heading
-            // outside any markers, which is left alone.
-            function splice(readme, block) {
-              const s = readme.indexOf(START);
+            // Put `table` in `readme`: between the markers when they are
+            // there, else in a new section before the managed standard
+            // sections or at the end. Null when the README has its own
+            // Contributors heading outside any markers, which is left alone.
+            function splice(readme, table) {
+              const s = readme.indexOf('<!-- ALL-CONTRIBUTORS-LIST:START');
               const e = readme.indexOf(END);
               if (s >= 0 && e > s) {
-                return readme.slice(0, s) + block + readme.slice(e + END.length);
+                return readme.slice(0, s) + table + readme.slice(e + END.length);
               }
               if (/^#{2,6}\s+contributors\b/im.test(readme)) return null;
+              const section = '## Contributors\n\n' +
+                'Thanks to everyone who has contributed.\n\n' + table;
               const std = readme.indexOf('<!-- standard-sections:start -->');
               if (std >= 0) {
-                return readme.slice(0, std) + block + '\n\n' + readme.slice(std);
+                return readme.slice(0, std) + section + '\n\n' +
+                  readme.slice(std);
               }
-              return readme.replace(/\n*$/, '\n') + '\n' + block + '\n';
+              return readme.replace(/\n*$/, '\n') + '\n' + section + '\n';
             }
             // contributors:end
 
@@ -128,17 +194,35 @@ jobs:
             const base = context.payload.repository.default_branch;
             const login = (u) => ({ login: u && u.login, type: u && u.type });
 
-            let extra = [];
-            try {
-              const { data } = await github.rest.repos.getContent({
-                owner, repo, path: '.github/contributors.toml', ref: base,
-              });
-              extra = parseExcludes(
-                Buffer.from(data.content, 'base64').toString('utf8')
-              );
-            } catch (e) {
-              if (e.status !== 404) throw e;
-            }
+            // A file on the base branch, or null when there is none.
+            const read = async (path) => {
+              try {
+                const { data } = await github.rest.repos.getContent({
+                  owner, repo, path, ref: base,
+                });
+                return {
+                  sha: data.sha,
+                  text: Buffer.from(data.content, 'base64').toString('utf8'),
+                };
+              } catch (e) {
+                if (e.status !== 404) throw e;
+                return null;
+              }
+            };
+            const toml = await read('.github/contributors.toml');
+            const extra = parseExcludes(toml && toml.text);
+            const rc = await read(RC);
+            const config = rc ? JSON.parse(rc.text) : {
+              projectName: repo,
+              projectOwner: owner,
+              repoType: 'github',
+              repoHost: 'https://github.com',
+              files: [README],
+              imageSize: 100,
+              commit: false,
+              contributorsPerLine: PER_LINE,
+              contributors: [],
+            };
 
             const commits = await github.paginate(
               github.rest.repos.listCommits,
@@ -163,23 +247,48 @@ jobs:
                 reviews.push(login(r.user));
               }
             }
-            const groups = tally({
+            const people = merge(config.contributors || [], {
               code: commits.map((c) => login(c.author)),
               issues: issues.map((i) => login(i.user)),
               reviews,
             }, extra);
+            if (people.length === 0) {
+              core.info('No one to list yet.');
+              return;
+            }
+            for (const p of people) {
+              if (p.profile) continue;
+              const { data } = await github.rest.users.getByUsername({
+                username: p.login,
+              });
+              Object.assign(p, {
+                name: data.name || p.login,
+                avatar_url: data.avatar_url,
+                profile: data.blog && /^https?:/.test(data.blog) ?
+                  data.blog : data.html_url,
+              });
+            }
+            config.contributors = people.map((p) => ({
+              login: p.login,
+              name: p.name,
+              avatar_url: p.avatar_url,
+              profile: p.profile,
+              contributions: p.contributions,
+            }));
 
-            const head = (await github.rest.repos.getContent({
-              owner, repo, path: PATH, ref: base,
-            })).data;
-            const readme = Buffer.from(head.content, 'base64').toString('utf8');
-            const next = splice(readme, render(groups));
+            const head = await read(README);
+            const next = splice(head.text, render(config.contributors,
+              owner + '/' + repo));
             if (next === null) {
               core.warning('README has a Contributors section of its own; left alone.');
               return;
             }
-            if (next === readme) {
-              core.info('The contributors section is up to date.');
+            const changed = [
+              { path: RC, old: rc, text: JSON.stringify(config, null, 2) + '\n' },
+              { path: README, old: head, text: next },
+            ].filter((f) => !f.old || f.old.text !== f.text);
+            if (changed.length === 0) {
+              core.info('The contributors table is up to date.');
               return;
             }
 
@@ -197,12 +306,14 @@ jobs:
                 owner, repo, ref: 'heads/' + BRANCH, sha, force: true,
               });
             }
-            await github.rest.repos.createOrUpdateFileContents({
-              owner, repo, path: PATH, branch: BRANCH,
-              message: 'Update the contributors list',
-              content: Buffer.from(next, 'utf8').toString('base64'),
-              sha: head.sha,
-            });
+            for (const f of changed) {
+              await github.rest.repos.createOrUpdateFileContents({
+                owner, repo, path: f.path, branch: BRANCH,
+                message: 'Update the contributors list',
+                content: Buffer.from(f.text, 'utf8').toString('base64'),
+                sha: f.old ? f.old.sha : undefined,
+              });
+            }
             const open = await github.rest.pulls.list({
               owner, repo, state: 'open', head: owner + ':' + BRANCH,
             });

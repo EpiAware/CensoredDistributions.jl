@@ -40,10 +40,8 @@ using Distributions: Distributions, Distribution, UnivariateDistribution,
     Continuous, Multivariate,
     ValueSupport, Discrete, DiscreteUnivariateDistribution, Truncated,
     Product,
-    product_distribution, Exponential, Gamma, LogNormal, Uniform, Normal,
-    Erlang, Chisq, LogLogistic,
-    Weibull, UnivariateMixture, component, components, probs,
-    _in_closed_interval
+    product_distribution, Exponential, Gamma, LogNormal, Uniform, Weibull,
+    UnivariateMixture, components, _in_closed_interval
 
 using PrecompileTools: @setup_workload, @compile_workload
 
@@ -64,15 +62,11 @@ using EpiAwareADTools: EpiAwareADTools, cdf_ad_safe, logcdf_ad_safe,
 # quantile inversion come from ConvolvedDistributions too.
 using ConvolvedDistributions: ConvolvedDistributions, Convolved, convolved,
     AbstractSolverMethod, AnalyticalSolver, NumericSolver, GaussLegendre,
-    cdf_bracket_quantile, tilted_window_cdf, tilted_window_logcdf,
-    tilted_window_ccdf, tilted_window_pdf
+    ExponentiallyTilted, cdf_bracket_quantile
 import ConvolvedDistributions: get_dist, mass, logmass
 
 # Exported censoring functions
 export primary_censored, interval_censored, double_interval_censored
-
-# Exported distributions
-export ExponentiallyTilted
 
 # Exported latent representation and its inverse
 export latent, marginal
@@ -98,8 +92,6 @@ include("censoring/PrimaryConditional.jl")
 include("censoring/secondary_conditional.jl")
 include("censoring/latent_observations.jl")
 
-include("distributions/ExponentiallyTilted.jl")
-include("censoring/tilted_primary.jl")
 include("censoring/primary_event_on.jl")
 
 include("utils/get_dist.jl")

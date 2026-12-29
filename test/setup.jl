@@ -43,6 +43,7 @@
 end
 
 @testsnippet CensoredLaws begin
+    using ConvolvedDistributions: ExponentiallyTilted
     # One law for each way of building one, over delays with bounded, positive
     # and unbounded support.
     const CENSORED_LAWS = [

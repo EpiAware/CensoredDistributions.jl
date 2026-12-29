@@ -154,7 +154,15 @@ struct PrimaryCensored{D1, D2, M <: AbstractSolverMethod} <:
     end
 end
 
-_convolved(d::PrimaryCensored) = Convolved((d.primary_event, d.dist), d.method)
+# `convolved` knows the sums with a discrete law that have a form of their own,
+# such as a shift for a `Dirac` delay. The types decide, as in the constructor.
+function _convolved(d::PrimaryCensored)
+    parts = (d.primary_event, d.dist)
+    if _is_discrete(d.dist) || _is_discrete(d.primary_event)
+        return convolved(parts; method = d.method)
+    end
+    return Convolved(parts, d.method)
+end
 
 params(d::PrimaryCensored) = (_params(d.dist)..., _params(d.primary_event)...)
 
@@ -198,72 +206,11 @@ var(d::PrimaryCensored) = var(_convolved(d))
 for f in (:cdf, :logcdf, :ccdf, :logccdf, :pdf, :logpdf)
     @eval $f(d::PrimaryCensored, x::Real) = $f(_convolved(d), x)
 end
-for f in (:mass, :logmass)
-    @eval $f(d::PrimaryCensored, from::Real, to::Real) =
-        $f(_convolved(d), from, to)
-end
-
-# A mixture delay is the same mixture of its censored components. Evaluated one
-# at a time they keep their closed forms, and quadrature cannot miss a narrow
-# one.
-const _MixturePrimaryCensored = PrimaryCensored{<:UnivariateMixture}
-
-function _component(d::_MixturePrimaryCensored, k)
-    return Convolved((d.primary_event, component(d.dist, k)), d.method)
-end
-
-for f in (:cdf, :ccdf, :pdf)
-    @eval $f(d::_MixturePrimaryCensored, x::Real) = _over_components($f, d, x)
-end
-function mass(d::_MixturePrimaryCensored, from::Real, to::Real)
-    return _over_components(mass, d, from, to)
-end
-function _over_components(f::F, d, x::Vararg{Real, N}) where {F, N}
-    p = probs(d.dist)
-    total = p[1] * f(_component(d, 1), x...)
-    for k in 2:length(p)
-        total += p[k] * f(_component(d, k), x...)
-    end
-    return total
-end
-
-for f in (:logcdf, :logccdf, :logpdf)
-    @eval function $f(d::_MixturePrimaryCensored, x::Real)
-        return _log_over_components($f, d, x)
-    end
-end
-function logmass(d::_MixturePrimaryCensored, from::Real, to::Real)
-    return _log_over_components(logmass, d, from, to)
-end
-function _log_over_components(f::F, d, x::Vararg{Real, N}) where {F, N}
-    _on_tape(d, x...) &&
-        return forward_differentiated(_add_components, d, f, x...)
-    return _add_components(d, f, x...)
-end
-# In a function of its own, as Enzyme cannot compile a call that comes back to
-# itself through a node. A tape would keep the choice of components made here.
-function _add_components(d, f::F, x::Vararg{Real, N}) where {F, N}
-    p = probs(d.dist)
-    total = float(_partype(d))(-Inf)
-    for k in eachindex(p)
-        part = _component(d, k)
-        # The density of a component that cannot give `x` has a `NaN` gradient
-        # in reverse mode, so it is not evaluated.
-        f === logpdf && !insupport(part, only(x)) && continue
-        term = log(p[k]) + f(part, x...)
-        primal(term) == -Inf && continue
-        total = primal(total) == -Inf ? term : logaddexp(total, term)
-    end
-    return total
-end
+mass(d::PrimaryCensored, from::Real, to::Real) = mass(_convolved(d), from, to)
+logmass(d::PrimaryCensored, from::Real, to::Real) =
+    logmass(_convolved(d), from, to)
 
 quantile(d::PrimaryCensored, p::Real) = quantile(_convolved(d), p)
-# The search uses the `cdf` above, which cannot miss a narrow component.
-function quantile(d::_MixturePrimaryCensored, p::Real)
-    0 < p < 1 || return cdf_bracket_quantile(d, p)
-    return _score(_solved_quantile, d, p)
-end
-
 Base.rand(rng::AbstractRNG, d::PrimaryCensored) = rand(rng, _convolved(d))
 
 # Distributions takes the mass above a lower bound as one minus the CDF there,
@@ -279,10 +226,10 @@ function _truncate_above(d, l, u)
             "the lower bound must not be above the upper bound, got $l and $u"
         )
     )
-    log_below = _logcdf_ad_safe(d, l)
+    log_below = logcdf_ad_safe(d, l)
     top, log_kept = u === nothing ?
-        (one(log_below), _logccdf_ad_safe(d, l)) :
-        (_cdf_ad_safe(d, u), logmass(d, l, u))
+        (one(log_below), logccdf_ad_safe(d, l)) :
+        (cdf_ad_safe(d, u), logmass(d, l, u))
     fields = (log_below, exp(log_below), top, exp(log_kept), log_kept)
     u === nothing || return Truncated(d, promote(l, u, fields...)...)
     bound, rest... = promote(l, fields...)
@@ -391,21 +338,16 @@ function quantile(d::Truncated{<:PrimaryCensored}, p::Real)
     p == 1 && return maximum(d)
     return _score(_solved_quantile, d, p)
 end
-# The search has no derivative. From `cdf(d, x) = p` it is `(dp - dF) / f`, with
-# `f` the density at `x` and `dF` the change of the `cdf` there, and the step
-# that carries it is zero in value.
+# The search has no derivative, so the root is given those of the `cdf` there.
 function _solved_quantile(d, p)
     x, density = _quantile_and_density(map_params(primal, d), primal(p))
-    miss = p - cdf(d, x)
-    return x + (miss - primal(miss)) / density
+    return ConvolvedDistributions.root_with_derivatives(
+        _level_miss, x, density, d, p
+    )
 end
+_level_miss(x, d, p) = p - cdf(d, x)
 function _quantile_and_density(d, p)
     x = float(_kept_quantile(d, log(p), log1p(-p)))
-    return x, max(pdf(d, x), floatmin(x))
-end
-# A mixture, whose own `quantile` is the search alone.
-function _quantile_and_density(d::_MixturePrimaryCensored, p)
-    x = float(cdf_bracket_quantile(d, p))
     return x, max(pdf(d, x), floatmin(x))
 end
 
@@ -427,6 +369,14 @@ end
 # the occurrence probability of a defective delay.
 function ConvolvedDistributions.occurrence_probability(d::PrimaryCensored)
     return ConvolvedDistributions.occurrence_probability(_convolved(d))
+end
+
+# A mixture delay is the mixture of its censored parts, so that a sum with this
+# law takes each part by itself and cannot miss a narrow one.
+function ConvolvedDistributions.mixture_parts(d::PrimaryCensored)
+    return map(ConvolvedDistributions.mixture_parts(d.dist)) do (weight, delay)
+        (weight, PrimaryCensored(delay, d.primary_event, d.method))
+    end
 end
 
 # The density has a corner where an end or a break of the delay meets one of the

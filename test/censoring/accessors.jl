@@ -31,6 +31,7 @@
 end
 
 @testitem "Every law reports the number type of what it holds" begin
+    using ConvolvedDistributions: ExponentiallyTilted
     using CensoredDistributions: CensoringIndicator, PrimaryEvent, _conditional
     using Distributions
 

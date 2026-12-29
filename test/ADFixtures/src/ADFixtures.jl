@@ -12,13 +12,14 @@ module ADFixtures
 __precompile__(false)
 
 using CensoredDistributions
-using ConvolvedDistributions: ConvolvedDistributions, logmass
+using ConvolvedDistributions: ConvolvedDistributions, ExponentiallyTilted,
+    logmass
 using ModifiedDistributions: weight, thin, affine, modify, gate,
     piecewise_effect, LogLink
 using Distributions: Distributions, MixtureModel, mean, var, Gamma, LogNormal,
     Weibull, Uniform, Normal, Pareto, Poisson, NegativeBinomial, Binomial,
-    Exponential, censored, truncated, pdf, logpdf, ccdf, logccdf, cdf, logcdf,
-    quantile
+    Exponential, Dirac, censored, truncated, pdf, logpdf, ccdf, logccdf, cdf,
+    logcdf, quantile
 using ADTypes: ADTypes, AutoForwardDiff, AutoReverseDiff, AutoMooncake,
     AutoMooncakeForward, AutoEnzyme
 using DifferentiationInterface: DifferentiationInterface, Constant
@@ -140,6 +141,26 @@ function reference_function_overrides()
     )
 end
 
+# A Gamma held by its mean and shape, as a user's own law might be.
+struct GammaByMean{T <: Real} <: Distributions.ContinuousUnivariateDistribution
+    mean::T
+    shape::T
+end
+_family(d::GammaByMean) = Gamma(d.shape, d.mean / d.shape)
+Distributions.params(d::GammaByMean) = (d.mean, d.shape)
+Distributions.partype(::GammaByMean{T}) where {T} = T
+Distributions.minimum(::GammaByMean) = 0.0
+Distributions.maximum(::GammaByMean) = Inf
+Distributions.quantile(d::GammaByMean, p::Real) =
+    Distributions.quantile(_family(d), p)
+for f in (:pdf, :logpdf, :cdf, :logcdf, :ccdf, :logccdf)
+    @eval Distributions.$f(d::GammaByMean, x::Real) =
+        Distributions.$f(_family(d), x)
+end
+ConvolvedDistributions.has_native_law(d::GammaByMean) =
+    d.mean > 0 && d.shape > 0
+ConvolvedDistributions.native_law(d::GammaByMean) = _family(d)
+
 # The score of a delay of type `D` plus a uniform day. A closure over `D` in a
 # loop would lose its type, and then Enzyme forward can be silently wrong.
 _day_score(::Type{D}) where {D} = (θ, obs) -> sum(
@@ -200,9 +221,6 @@ replay_points() = Dict(
     # second point.
     "PrimaryCensored LogNormal+truncNormal numerical" =>
         [[1.0, 0.75, 0.5], [10.0, 7.5, 5.0]],
-    # A series near zero tilt and a closed form away from it.
-    "ExponentiallyTilted logpdf and logcdf at zero tilt" => [[0.0], [2.5]],
-    "ExponentiallyTilted logpdf wrt r" => [[0.05], [1.7]],
 )
 
 @doc """
@@ -556,6 +574,32 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         ),
         [2.0, 1.5], (Constant([1.0, 3.0, 7.0]),)
     )
+    # A law that is computed as another, for days scored together.
+    _push!(
+        "DoubleIntervalCensored Gamma held by its mean",
+        (θ, obs) -> sum(
+            logpdf(
+                double_interval_censored(
+                    GammaByMean(θ[1], θ[2]), Uniform(0.0, 1.0);
+                    upper = 15.0, interval = 1.0
+                ), obs
+            )
+        ),
+        [3.0, 2.0], (Constant([0.0, 2.0, 3.0, 9.0]),)
+    )
+    # A fixed delay, which moves the primary event.
+    _push!(
+        "DoubleIntervalCensored fixed delay",
+        (θ, obs) -> sum(
+            logpdf(
+                double_interval_censored(
+                    Dirac(θ[1]), ExponentiallyTilted(0.0, 1.0, θ[2]);
+                    upper = 6.0, interval = 1.0
+                ), obs
+            )
+        ),
+        [2.3, 0.8], (Constant([2.0, 3.0, 3.0]),)
+    )
     # Day 0 left out by a bound between two days.
     for (label, cut) in (
             ("truncated", truncated), ("truncated_ad_safe", truncated_ad_safe),
@@ -703,17 +747,6 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             obs
         ),
         [2.0, 1.5, 0.5], (Constant(obs),)
-    )
-
-    # The tilted law itself at zero tilt, where its closed forms cancel.
-    _push!(
-        "ExponentiallyTilted logpdf and logcdf at zero tilt",
-        (θ, xs) -> sum(
-            x -> logpdf(ExponentiallyTilted(0.0, 1.0, θ[1]), x) +
-                logcdf(ExponentiallyTilted(0.0, 1.0, θ[1]), x),
-            xs
-        ),
-        [0.0], (Constant([0.2, 0.5, 0.9]),)
     )
 
     # Far upper tail of a tilted primary: interval masses there
@@ -1135,17 +1168,6 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             obs
         ),
         [1.0, 0.75], (Constant(obs_ccdf),)
-    )
-
-    # Standalone ExponentiallyTilted logpdf w.r.t. its rate `r` (θ[1]).
-    # Observations must lie inside [min, max] = [0, 1].
-    obs_et = [0.2, 0.4, 0.6, 0.8]
-    _push!(
-        "ExponentiallyTilted logpdf wrt r",
-        (θ, obs) -> sum(
-            x -> logpdf(ExponentiallyTilted(0.0, 1.0, θ[1]), x), obs
-        ),
-        [0.5], (Constant(obs_et),)
     )
 
     # IntervalCensored with regular intervals for Gamma and Weibull (only

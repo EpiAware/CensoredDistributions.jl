@@ -96,7 +96,6 @@ For Bayesian inference, see [Fitting with Turing.jl](fitting-with-turing.md), an
 
 **A:** Yes.
 See [Choosing a backend](@ref ad-backends) on the AD comparison page for a worked example and per-backend timings.
-That page times a selection of the models that the gradient tests cover, and the [full list](https://github.com/EpiAware/CensoredDistributions.jl/blob/main/test/ADFixtures/src/ADFixtures.jl) is in the package's tests.
 The CI badges on the repo README track which backend/scenario pairs currently pass.
 
 On any backend, build a truncated delay or primary event that has fitted parameters with `truncated_ad_safe` from EpiAwareADTools, in place of `truncated`.

@@ -94,6 +94,7 @@ end
 end
 
 @testitem "DoubleIntervalCensored far upper tail matches a reference" begin
+    using ConvolvedDistributions: ExponentiallyTilted
     using Distributions, QuadGK
 
     # Gamma(2, θ) survival in closed form, and the window weight of a
@@ -126,7 +127,7 @@ end
 
 @testitem "Tilted primary closed forms agree with quadrature" begin
     using Distributions
-    using ConvolvedDistributions: NumericSolver
+    using ConvolvedDistributions: ExponentiallyTilted, NumericSolver
 
     for delay in (
                 Gamma(2.0, 1.5), Exponential(2.0), Normal(3.0, 1.0),
@@ -147,6 +148,7 @@ end
 end
 
 @testitem "Tilted scores in Float32 match exact values" begin
+    using ConvolvedDistributions: ExponentiallyTilted
     using Distributions
 
     # `Gamma(0.6, 3)` with the tilted event below, by quadrature with 170 bits:

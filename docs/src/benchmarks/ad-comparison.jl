@@ -100,10 +100,19 @@ backend_entries = ADFixtures.backends()
 scenario_list = ADFixtures.scenarios();
 ## A package can keep the page cheap by benchmarking a subset: an optional
 ## `ADFixtures.benchmark_scenario_names()` returns the scenario names to keep,
-## and the managed page itself stays unedited.
+## and the managed page itself stays unedited. The page then says how many of
+## the registry's scenarios it times.
+selection_note = ""
 if isdefined(ADFixtures, :benchmark_scenario_names)
     keep_names = Set(String.(ADFixtures.benchmark_scenario_names()))
+    n_registry = length(scenario_list)
     scenario_list = filter(s -> s.name in keep_names, scenario_list)
+    if length(scenario_list) < n_registry
+        selection_note = "This page times $(length(scenario_list)) of the " *
+            "$(n_registry) scenarios that the gradient tests cover; the " *
+            "full list is in [`test/ADFixtures`]" *
+            "(https://github.com/EpiAware/CensoredDistributions.jl/tree/main/test/ADFixtures)."
+    end
 end;
 
 md"""
@@ -115,7 +124,8 @@ md"""
 md"""
 ## Benchmark
 
-`DifferentiationInterfaceTest.benchmark_differentiation` measures every (backend, scenario) pair the registry supports.
+`DifferentiationInterfaceTest.benchmark_differentiation` measures each backend on each timed scenario it supports.
+A package may time only a selection of its scenarios, which this page then says, while the gradient tests still cover them all.
 Where the package's benchmark suite already measures those pairs, this page renders that run's published results.
 Otherwise it measures them itself while the docs build runs.
 Combinations declared broken or skipped in the registry are excluded from their backend's rows.
@@ -431,7 +441,7 @@ md"""
 ```
 """
 
-MarkdownOutput(status_note)
+MarkdownOutput(join(filter(!isempty, [selection_note, status_note]), "\n\n"))
 
 md"""
 ### Summary
@@ -530,7 +540,7 @@ md"""
 ### Per scenario
 
 The same data with one point per scenario, so individual outliers show rather than being summarised.
-Scenarios are on the horizontal axis and relative cost is on the vertical axis (log scale).
+Scenarios are on the vertical axis and relative cost is on the horizontal axis (log scale).
 Backends are coloured, and the plot is faceted by metric.
 """
 
@@ -540,24 +550,28 @@ md"""
 ```
 """
 
+## Scenarios run down the vertical axis, so long names stay readable, and the
+## figure grows with their number.
+scenario_height = max(500, 150 + 20 * length(unique(plot_df.scenario)))
+
 ## As above, the axes are skipped entirely when nothing was measured.
 fig_scenarios = if have_data
     draw(
         data(plot_df) *
             mapping(
-            :scenario => "",
             :value => "Cost relative to $baseline",
+            :scenario => "",
             color = :family => "Backend family",
             marker = :mode => "Mode",
             col = :metric => sorter(metric_order)
         ) *
             visual(Scatter, markersize = 11);
-        figure = (size = (1600, 800),),
-        axis = (yscale = log10, xticklabelrotation = pi / 4),
-        facet = (; linkyaxes = :none)
+        figure = (size = (1400, scenario_height),),
+        axis = (xscale = log10, yreversed = true),
+        facet = (; linkxaxes = :none)
     )
 else
-    fig = Figure(size = (1600, 800))
+    fig = Figure(size = (1400, scenario_height))
     Label(fig[1, 1], no_data_text; tellwidth = false)
     fig
 end;

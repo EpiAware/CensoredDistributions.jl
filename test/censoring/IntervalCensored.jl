@@ -270,7 +270,7 @@ end
 
 @testitem "Batched boundary CDFs match the scalar evaluations" begin
     using Distributions
-    using ConvolvedDistributions: NumericSolver
+    using ConvolvedDistributions: ExponentiallyTilted, NumericSolver
 
     pcs = (
         primary_censored(Gamma(2.0, 1.5), Uniform(0.0, 1.0)),
@@ -395,9 +395,9 @@ end
     @test pdf(late, 10) ≈ ccdf(d, 10)
 
     # Quadrature would miss a point mass altogether.
-    for d in (Dirac(4.5), Poisson(3.0) + 0.5)
-        @test_throws ArgumentError primary_censored(d, Uniform(0, 1))
-    end
+    @test_throws ArgumentError primary_censored(
+        Poisson(3.0) + 0.5, Uniform(0, 1)
+    )
     # A count law has an exact route.
     pc = primary_censored(Poisson(3.0), Uniform(0, 1))
     ref = sum(cdf(Poisson(3.0), 4.7 - u) for u in 0.0005:0.001:1) / 1000
