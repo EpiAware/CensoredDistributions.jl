@@ -241,13 +241,12 @@ interval_width(d::IntervalCensored{D, <:Real}) where {D} = d.boundaries
 
 @doc raw"""
 
-The support of an interval-censored law with arbitrary boundaries: the
-boundaries themselves.
+The values that an interval-censored law can record: the starts of its
+intervals.
 
-Each interval's mass sits on its start, and the mass at or above the last
-boundary sits on that boundary, so the atoms are exactly the boundary vector
-passed to [`interval_censored`](@ref). For regular intervals use
-[`interval_width`](@ref).
+With boundaries these are the boundaries themselves, as the mass at or above the
+last one sits on it. With a width they are its multiples, and a law with no
+upper or lower end gives an error, as its values cannot be listed.
 
 # Examples
 ```jldoctest
@@ -261,12 +260,106 @@ julia> support(d)
   18
   65
  100
+
+julia> fortnights = interval_censored(truncated(Gamma(4, 10); upper = 60), 14);
+
+julia> support(fortnights)
+0:14:56
 ```
 """
 function Distributions.support(
         d::IntervalCensored{D, <:AbstractVector}
     ) where {D}
     return d.boundaries
+end
+Distributions.support(d::IntervalCensored{D, <:Real}) where {D} =
+    _recorded_between(d.boundaries, minimum(d), maximum(d))
+Distributions.support(
+    d::Truncated{<:IntervalCensored{D, <:Real}}
+) where {D} =
+    _recorded_between(d.untruncated.boundaries, minimum(d), maximum(d))
+function Distributions.support(
+        d::Truncated{<:IntervalCensored{D, <:AbstractVector}}
+    ) where {D}
+    return filter(x -> minimum(d) <= x <= maximum(d), d.untruncated.boundaries)
+end
+function _recorded_between(width::Real, lowest, highest)
+    isfinite(lowest) && isfinite(highest) || throw(
+        ArgumentError(
+            "the values of a law with no upper or lower end cannot be " *
+                "listed. Give the ones to use, such as `0:20`, or give the " *
+                "law bounds"
+        )
+    )
+    start = _first_recorded(width, lowest)
+    stop = _floor_to_interval(highest, width)
+    width isa Integer && return Int(start):Int(width):Int(stop)
+    return start:width:stop
+end
+
+# `pdf` gives the mass of the interval holding `x`, even if `x` does not start
+# it. Distributions reads that as the mass on `x` alone at a bound, so bounds are
+# dealt with here. A lower one moves up to the first value recorded.
+function truncated(d::IntervalCensored, l::Real, u::Nothing)
+    first_y = _first_recorded(d.boundaries, l)
+    return invoke(
+        truncated, Tuple{UnivariateDistribution, Real, Nothing}, d, first_y, u
+    )
+end
+function truncated(d::IntervalCensored, l::T, u::T) where {T <: Real}
+    l <= u || throw(
+        ArgumentError(
+            "the lower bound must not be above the upper bound, got $l and $u"
+        )
+    )
+    bounds = promote(min(_first_recorded(d.boundaries, l), u), u)
+    return invoke(
+        truncated, Tuple{UnivariateDistribution, typeof.(bounds)...}, d,
+        bounds...
+    )
+end
+function EpiAwareADTools.truncated_ad_safe(
+        d::IntervalCensored, l::Real, u::Union{Real, Nothing}
+    )
+    first_y = _first_recorded(d.boundaries, l)
+    u === nothing || l > u || (first_y = min(first_y, u))
+    return invoke(
+        EpiAwareADTools.truncated_ad_safe,
+        Tuple{
+            UnivariateDistribution, Union{Real, Nothing}, Union{Real, Nothing},
+        }, d, first_y, u
+    )
+end
+# The first value recorded at or above `x`, or `x` if there is none.
+function _first_recorded(width::Real, x)
+    isfinite(x) || return x
+    y = -_interval_number(-x, width) * width
+    # A value written as 0.3 is not lost to 3 * 0.1, which is a little more.
+    return y ≈ x ? min(x, y) : y
+end
+function _first_recorded(boundaries::AbstractVector, x)
+    i = searchsortedfirst(boundaries, x)
+    return i <= length(boundaries) ? boundaries[i] : x
+end
+# The mass on an upper bound is that recorded at it or later, which is right
+# only for a bound that is itself recorded.
+function censored(d::IntervalCensored, l::Nothing, u::Real)
+    _check_recorded(d.boundaries, u)
+    return invoke(
+        censored, Tuple{UnivariateDistribution, Nothing, Real}, d, l, u
+    )
+end
+function censored(d::IntervalCensored, l::T, u::T) where {T <: Real}
+    _check_recorded(d.boundaries, u)
+    return invoke(censored, Tuple{UnivariateDistribution, T, T}, d, l, u)
+end
+function _check_recorded(boundaries, u)
+    return isinf(u) || first(_mass_bounds(boundaries, u)) ≈ u || throw(
+        ArgumentError(
+            "the upper bound of `censored` must be a value that the law can " *
+                "record, which is the start of an interval, but is $u"
+        )
+    )
 end
 
 # The number of the interval holding `x`. A decimal width such as 0.1 divides

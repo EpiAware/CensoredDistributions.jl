@@ -10,6 +10,7 @@
     ic_arb = interval_censored(Gamma(4, 10), bounds)
     @test !CensoredDistributions.is_regular_intervals(ic_arb)
     @test support(ic_arb) == bounds
+    @test support(truncated(ic_arb; lower = 10, upper = 70)) == [18, 65]
 
     pe = Uniform(0, 1)
     pc = primary_censored(LogNormal(1.5, 0.75), pe)
@@ -69,4 +70,59 @@ end
     end
     small = primary_censored(Gamma(2.0f0, 1.0f0), Uniform(0.0f0, 1.0f0))
     @test Distributions.partype(small) == Float32
+end
+
+@testitem "support lists the values a law can record" setup = [
+    CensoringSetup,
+] begin
+    for (width, upper) in ((1, 10), (2, 14), (7, 14), (0.5, 5), (0.1, 2.05))
+        d = double_interval_censored(DELAY, DAY; upper, interval = width)
+        @test support(d) ≈ 0:width:upper
+        @test sum(pdf(d, support(d))) ≈ 1
+    end
+    @test support(daily(; upper = 10)) === 0:1:10
+    @test support(truncated(daily(); lower = 0.7, upper = 3.5)) == 1:3
+    @test_throws "cannot be listed" support(daily())
+end
+
+@testitem "a bound between the values a law records" setup = [
+    CensoringSetup,
+] begin
+    using CensoredDistributions.EpiAwareADTools: truncated_ad_safe
+
+    laws = (
+        daily(; upper = 20), daily(),
+        double_interval_censored(DELAY, DAY; upper = 20, interval = 0.5),
+        double_interval_censored(DELAY, DAY; upper = 20, interval = 0.1),
+        interval_censored(primary_censored(DELAY, DAY), [0, 1, 5, 9]),
+        interval_censored(primary_censored(Normal(1, 2), DAY), 2),
+    )
+    for d in laws, (l, u) in ((0.7, 4.2), (0.3, 6), (1, 5.5), (0.7, nothing)),
+            cut in (truncated, truncated_ad_safe)
+
+        law = cut(d; lower = l, upper = u)
+        top = something(u, 2000)
+        every = d.boundaries isa Real ? (-20:d.boundaries:2000) : d.boundaries
+        ys = [y for y in every if l - 1.0e-9 <= y <= top + 1.0e-9]
+        chances = pdf.(d, ys) ./ sum(pdf.(d, ys))
+        @test pdf.(law, ys) ≈ chances rtol = 1.0e-6
+        @test exp.(logpdf.(law, ys)) ≈ chances rtol = 1.0e-6
+        @test cdf(law, l - 0.01) == 0
+        @test cdf.(law, ys) ≈ cumsum(chances) rtol = 1.0e-6
+    end
+
+    # What is recorded at the bound or later sits on it.
+    d = daily(; upper = 20)
+    law = censored(d; upper = 5)
+    @test pdf(law, 5) ≈ sum(pdf(d, 5:20))
+    @test sum(pdf.(law, 0:5)) ≈ 1
+    @test pdf(censored(d; lower = 1.5), 1.5) ≈ cdf(d, 1)
+    @test censored(d; lower = 1, upper = Inf) isa Distributions.Censored
+    for bounds in ((; upper = 5.5), (; lower = 1, upper = 5.5))
+        @test_throws "can record" censored(d; bounds...)
+    end
+
+    # No value is recorded between the bounds, or above the lower one.
+    @test all(iszero, pdf.(truncated(d; lower = 0.3, upper = 0.7), 0:3))
+    @test_throws "must not be above" truncated(d, 3.0, 2.0)
 end
