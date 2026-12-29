@@ -18,7 +18,7 @@ the pipeline's `Truncated` wrapper when present), so that
 truncated joint density and integrates over `p` to `pdf(marginal(d), y)`. For a
 fixed `p`, `sum_y pdf(PrimaryConditional(d, p), y) = Z_p / Z_{\\text{marg}}`
 rather than `1`, while `rand` draws from the conditional total restricted to
-the truncation window.
+the truncation window. Such a pipeline has no `cdf`, `quantile` or `mean`.
 
 [`Latent`](@ref) scores and samples this conditional:
 `logpdf(PrimaryConditional(d, p), y)` scores an observed `y` and
@@ -99,75 +99,11 @@ mean(d::PrimaryConditional) = mean(_conditional(d))
 params(d::PrimaryConditional) = (params(get_dist(d))..., d.p)
 Base.eltype(::Type{<:PrimaryConditional{D}}) where {D} = eltype(D)
 
-@doc "
-
-Log density of the observed time `y` given the primary `p`. For a bare
-primary-censored distribution this is the delay density at the implied gap,
-`logpdf(get_dist(d), y - p)`; for an interval/truncation pipeline it is the
-interval-censored, truncated mass of the total `p + delay`.
-
-See also: [`pdf`](@ref)
-"
 logpdf(d::PrimaryConditional, y::Real) = _score_given(d.dist, d.p, y)
-
-@doc "
-
-Density of the observed time `y` given the primary `p`.
-
-See also: [`logpdf`](@ref)
-"
 pdf(d::PrimaryConditional, y::Real) = pdf(_conditional(d), y)
-
-@doc "
-
-Cumulative distribution function of the observed time given the primary `p`
-(bare secondary only; the interval/truncation pipeline scores via `logpdf`).
-
-See also: [`logcdf`](@ref)
-"
 cdf(d::PrimaryConditional, y::Real) = cdf(_conditional(d), y)
-
-@doc "
-
-Log cumulative distribution function.
-
-See also: [`cdf`](@ref)
-"
 logcdf(d::PrimaryConditional, y::Real) = logcdf(_conditional(d), y)
-
-@doc "
-
-Complementary cumulative distribution function of the observed time given the
-primary `p` (bare secondary only; the interval/truncation pipeline scores via
-`logpdf`).
-
-See also: [`cdf`](@ref)
-"
 ccdf(d::PrimaryConditional, y::Real) = ccdf(_conditional(d), y)
-
-@doc "
-
-Log complementary cumulative distribution function.
-
-See also: [`ccdf`](@ref)
-"
 logccdf(d::PrimaryConditional, y::Real) = logccdf(_conditional(d), y)
-
-@doc "
-
-Quantile (inverse CDF) of the observed time given the primary `p` (bare
-secondary only; the interval/truncation pipeline has no closed-form quantile).
-
-See also: [`cdf`](@ref)
-"
 quantile(d::PrimaryConditional, q::Real) = quantile(_conditional(d), q)
-
-@doc "
-
-Draw an observed time given the primary `p`. For a bare primary-censored
-distribution this is `p + rand(get_dist(d))`; for a pipeline the total is
-truncated to the bounds and floored to its interval.
-
-See also: [`logpdf`](@ref)
-"
 Base.rand(rng::AbstractRNG, d::PrimaryConditional) = rand(rng, _conditional(d))

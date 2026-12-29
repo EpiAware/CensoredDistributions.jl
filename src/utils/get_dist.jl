@@ -72,20 +72,11 @@ get_primary_event(d) = _throw_unsupported_conditional(d)
 
 @doc raw"""
 
-Extract the delay distribution from a latent distribution.
+Extract the delay distribution from a [`Latent`](@ref) or
+[`PrimaryConditional`](@ref) distribution.
 
-Walks censoring, truncation, and latent wrappers down to the underlying
-[`PrimaryCensored`](@ref) node and returns its delay distribution without
-stripping wrappers inside `PrimaryCensored`.
+Any censoring and truncation around the [`PrimaryCensored`](@ref) distribution
+is left out. The delay is returned as it was given, with any wrapper of its own.
 """
-get_dist(d::Latent) = _unwrap_primary_censored(d.dist).delay
-
-@doc raw"""
-
-Extract the delay distribution from a primary-conditional distribution.
-
-Walks censoring, truncation, and latent wrappers down to the underlying
-[`PrimaryCensored`](@ref) node so the returned delay matches [`Latent`](@ref)
-and [`PrimaryCensored`](@ref) regardless of intermediate wrappers.
-"""
-get_dist(d::PrimaryConditional) = _unwrap_primary_censored(d.dist).delay
+get_dist(d::Union{Latent, PrimaryConditional}) =
+    _unwrap_primary_censored(d.dist).delay
