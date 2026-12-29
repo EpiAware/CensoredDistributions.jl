@@ -91,7 +91,8 @@ function _throw_no_window(f)
     throw(
         ArgumentError(
             "`$f` needs the window of the primary event as its second " *
-                "argument, such as `Uniform(0, 1)` for an event known to the day"
+                "argument, such as `Uniform(0, 1)` for an event known to " *
+                "the day"
         )
     )
 end
