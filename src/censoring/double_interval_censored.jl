@@ -25,7 +25,9 @@ truncation occurs before secondary interval censoring.
 - `upper`: Upper truncation bound (e.g., observation time `D`). If `nothing`,
   no upper truncation is applied.
 - `interval`: Secondary censoring interval width (e.g., daily reporting). If
-  `nothing`, no interval censoring is applied.
+  `nothing`, no interval censoring is applied. For intervals of different
+  lengths, leave it out and give the result to [`interval_censored`](@ref) with
+  the boundaries.
 - `method`: Primary-censoring solver method and quadrature payload; see
   [`primary_censored`](@ref). Passing a concrete method keeps the return type
   concrete when the delay parameters are runtime values.
@@ -35,6 +37,10 @@ time from primary event to the end of follow-up). The result is then a product
 of one law per record, so `logpdf(d, x)` scores record `i` against its own
 bounds. A scalar bound is shared by every record, and two vector bounds must
 have the same length.
+
+For records that also have a delay each, broadcast a function of one record, as
+in the last example. With a dot on `double_interval_censored` itself, a vector
+given by keyword is not split between the records.
 
 # Returns
 A composed distribution that can be used with all standard `Distributions.jl`
@@ -90,6 +96,13 @@ julia> length(dist6)  # one law per record, each with its own bound
 
 julia> round(logpdf(dist6, [4, 6, 3]); digits = 4)
 -5.9091
+
+julia> delays = LogNormal.([1.2, 1.5, 1.8], 0.75);
+
+julia> law(delay, upper) = double_interval_censored(delay, pe; upper, interval = 1);
+
+julia> round(sum(logpdf.(law.(delays, ub), [4, 6, 3])); digits = 4)
+-6.1314
 ```
 
 # Mathematical Background
@@ -115,6 +128,8 @@ distributions as described in [park2024estimating](@cite) and
     pc = primary_censored(dist, primary_event; method = method)
     return _truncate_and_censor(pc, lower, upper, interval)
 end
+double_interval_censored(dist; kwargs...) =
+    _throw_no_window(double_interval_censored)
 
 # Per-record bounds: one law per record, sharing the primary-censored law.
 function _truncate_and_censor(pc, lower, upper, interval)
