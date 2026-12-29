@@ -103,6 +103,10 @@ function _interval_minimum(boundaries::AbstractVector, c_lo)
 end
 
 function maximum(d::_SecondaryConditional)
+    # A discrete law can take its largest value.
+    last_y = d.p + maximum(d.delay)
+    _is_discrete(d.delay) && last_y < d.upper &&
+        return _floor_observed(d.interval, last_y)
     c_hi = _continuous_upper(d.delay, d.upper, d.p)
     return _interval_maximum(d.interval, c_hi)
 end
@@ -119,18 +123,15 @@ function _interval_maximum(boundaries::AbstractVector, c_hi)
     return boundaries[1]
 end
 
-# The observed `y` is in support inside the truncation and delay windows. With
-# interval censoring the floored `y` is the start of its interval `[lo, hi)`,
-# which must have positive overlap with `[c_lo, c_hi)`; the continuous case
-# tests `y` itself against both truncation bounds and shifted delay support.
+# With interval censoring, `y` is in the support when some delay is recorded
+# there. The continuous case tests `y` itself against both truncation bounds and
+# the shifted delay support.
 function insupport(d::_SecondaryConditional, y::Real)
     return _secondary_insupport(d.interval, d, y)
 end
 function _secondary_insupport(interval, d::_SecondaryConditional, y::Real)
-    lo, hi = _mass_bounds(interval, y)
-    c_lo = _continuous_lower(d.delay, d.lower, d.p)
-    c_hi = _continuous_upper(d.delay, d.upper, d.p)
-    return hi > c_lo && lo < c_hi
+    lo, hi = _delay_range(d.delay, interval, d.lower, d.upper, d.p, y)
+    return hi > lo
 end
 function _secondary_insupport(::Nothing, d::_SecondaryConditional, y::Real)
     return d.lower <= y <= d.upper && _insupport(d.delay, y - d.p)
@@ -173,13 +174,23 @@ end
 # `y`, clamped to the truncation bounds and scaled by Z. The bounds and the mass
 # are those of the marginal `IntervalCensored` law.
 function _secondary_logpdf(interval, d::_SecondaryConditional, y::Real)
-    lo_raw, hi_raw = _mass_bounds(interval, y)
-    first_y = max(lo_raw, _continuous_lower(d.delay, d.lower, d.p))
-    last_y = min(hi_raw, _continuous_upper(d.delay, d.upper, d.p))
-    lo, hi = _delay_until(first_y, d.p), _delay_until(last_y, d.p)
+    lo, hi = _delay_range(d.delay, interval, d.lower, d.upper, d.p, y)
     hi > lo && _has_mass(d.logZ) || return oftype(float(y) - float(d.p), -Inf)
     log_mass = _log_share_between(d.delay, lo, hi)
     return log_mass - _logZ_or_zero(d.logZ, log_mass)
+end
+
+# The delays recorded at `y`, as the ends between which to take the mass of the
+# delay. Both ends move just below a value that a discrete law can take, so that
+# the first is counted and the last is not, and stay inside the support.
+function _delay_range(delay, interval, lower, upper, p, y)
+    first_y, last_y = _mass_bounds(interval, y)
+    lo = _below(delay, _delay_until(max(first_y, lower), p))
+    hi = _below(delay, _delay_until(min(last_y, upper), p))
+    first_x, last_x = minimum(delay), maximum(delay)
+    isfinite(first_x) && (lo = max(lo, _below(delay, first_x)))
+    isfinite(last_x) && (hi = min(hi, last_x))
+    return lo, hi
 end
 
 # The delay that puts the observed time at `x`. An infinite `x` is kept
@@ -269,12 +280,8 @@ function _latent_batched_logpdf(
     )
     _on_tape(d, ps) && return _sum_records(d, ys, ps)
     (; delay, lower, upper, interval, logZ) = _unwrap_primary_censored(d)
-    bounds = _mass_bounds.(Ref(interval), ys)
-    first_x, last_x = minimum(delay), maximum(delay)
-    lo = _delay_until.(max.(first.(bounds), lower), ps)
-    hi = _delay_until.(min.(last.(bounds), upper), ps)
-    isfinite(first_x) && (lo = max.(lo, first_x))
-    isfinite(last_x) && (hi = min.(hi, last_x))
+    ends = _delay_range.(Ref(delay), Ref(interval), lower, upper, ps, ys)
+    lo, hi = first.(ends), last.(ends)
     held = _delay_cdf.(Ref(delay), hi) .- _delay_cdf.(Ref(delay), lo)
     # A small mass, or none, needs the log route.
     all(>=(_SMALL_MASS), held) || return _sum_records(d, ys, ps)
