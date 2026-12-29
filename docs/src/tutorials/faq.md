@@ -133,10 +133,75 @@ Beside a tilted primary event, a closed form is used where its error is small, a
 Interval-censored masses in the upper tail are differenced on the survival side, so they keep their relative accuracy.
 The test suite checks far-tail log masses of a double interval censored Gamma against a `BigFloat` reference to a relative tolerance of `1e-10`.
 
-### Q: How do I add a closed form for another delay distribution?
+### [Q: How do I use a delay distribution of my own?](@id own-delay)
 
-**A:** The primary-censored closed forms live in [ConvolvedDistributions.jl](https://convolveddistributions.epiaware.org/dev/), in `src/uniform_window.jl` for a uniform primary event and `src/tilted_window.jl` for an exponentially tilted one.
-Add the method there, and `primary_censored` picks it up through the default solver.
+**A:** Define a type with the methods below, and use it like any other delay.
+Here is a Lomax distribution, which Distributions.jl does not have:
+
+```@example own
+using CensoredDistributions, Distributions
+
+struct Lomax{T <: Real} <: ContinuousUnivariateDistribution
+    shape::T
+    scale::T
+end
+
+Distributions.minimum(::Lomax) = 0.0
+Distributions.maximum(::Lomax) = Inf
+Distributions.params(d::Lomax) = (d.shape, d.scale)
+Distributions.logpdf(d::Lomax, x::Real) = x < 0 ? -Inf :
+    log(d.shape / d.scale) - (d.shape + 1) * log1p(x / d.scale)
+Distributions.cdf(d::Lomax, x::Real) =
+    x <= 0 ? 0.0 : -expm1(-d.shape * log1p(x / d.scale))
+Distributions.quantile(d::Lomax, p::Real) =
+    d.scale * expm1(-log1p(-p) / d.shape)
+
+recorded(shape, scale) = double_interval_censored(
+    Lomax(shape, scale), Uniform(0, 1); upper = 30, interval = 1
+)
+score(θ) = logpdf(recorded(θ...), 3)
+score([3.0, 6.0])
+```
+
+Its gradient works too:
+
+```@example own
+using ForwardDiff
+
+ForwardDiff.gradient(score, [3.0, 6.0])
+```
+
+| Method | Needed for |
+|:--|:--|
+| `minimum`, `maximum`, `logpdf`, `cdf` | scoring |
+| `params` | the mean, quantiles, and gradients with ReverseDiff |
+| `quantile` | `rand` |
+
+Each score is then found by quadrature, which takes about 300 µs here.
+Beside a `Uniform` primary event a closed form takes about 0.6 µs.
+It needs the mean of the delay below and above a time ``t``, ``\int_{-\infty}^t u f(u) \, \mathrm{d}u`` and ``\int_t^\infty u f(u) \, \mathrm{d}u``:
+
+```@example own
+using ConvolvedDistributions: ConvolvedDistributions
+
+function ConvolvedDistributions.upper_partial_expectation(d::Lomax)
+    return function (t)
+        s = max(t, 0)
+        return (s + (d.scale + s) / (d.shape - 1)) * ccdf(d, s)
+    end
+end
+function ConvolvedDistributions.partial_expectation(d::Lomax)
+    above = ConvolvedDistributions.upper_partial_expectation(d)
+    return t -> above(0) - above(t)
+end
+
+score([3.0, 6.0])
+```
+
+This form holds for a shape above one, where the mean is finite.
+
+If your type is a known distribution held by other parameters, such as a `Gamma` by its mean, define [`ConvolvedDistributions.native_law` and `has_native_law`](https://convolveddistributions.epiaware.org/dev/) instead.
+It then scores as fast as that distribution.
 
 ## Common issues
 

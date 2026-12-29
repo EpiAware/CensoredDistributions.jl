@@ -50,10 +50,6 @@ Run `task docs-fast`, which replaces the slow tutorials with stubs.
 Run `task benchmark-compare`, which compares your branch with `main`.
 `benchmark/README.md` covers installing the command-line tool and filtering the suite.
 
-## How do I add a closed form for another delay?
-
-The closed forms are in [ConvolvedDistributions.jl](https://convolveddistributions.epiaware.org/dev/); see the [FAQ](@ref faq).
-
 ## My code changes are not picked up
 
 Load [Revise.jl](https://timholy.github.io/Revise.jl/stable/) before the package:
