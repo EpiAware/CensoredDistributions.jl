@@ -1492,6 +1492,20 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             vcat(2.0, 1.5, [0.2, 0.4, 0.6, 0.9, 0.5, 0.3]),
             (Constant(batch_obs),)
         )
+
+        # A delay in whole days, some of zero days.
+        _push!(
+            "Latent double_interval_censored Poisson batched logpdf",
+            (θ, obs) -> logpdf(
+                PrimaryConditional(
+                    double_interval_censored(
+                        Poisson(θ[1]), Uniform(0.0, 1.0); upper = 10.0,
+                        interval = 1.0
+                    ), θ[2:end]
+                ), obs
+            ),
+            [3.0, 0.2, 0.4, 0.6, 0.9, 0.5, 0.3], (Constant(batch_obs),)
+        )
     end
 
     # High-dimensional scenarios. Each observation carries its own delay
