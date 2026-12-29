@@ -217,8 +217,8 @@ The project includes several quality assurance tools:
 
 For advanced Julia development techniques beyond this project:
 
-- **[Julia Performance Tips](https://docs.julialang.org/en/v1/manual/performance-tips/)**: Official performance optimization guide
-- **[JET.jl](https://github.com/aviatesk/JET.jl)**: Static analysis for type stability and optimization
+- **[Julia Performance Tips](https://docs.julialang.org/en/v1/manual/performance-tips/)**: Official guide to fast code
+- **[JET.jl](https://github.com/aviatesk/JET.jl)**: Static analysis for type stability and possible errors
 - **[ProfileView.jl](https://github.com/timholy/ProfileView.jl)**: Visual profiling for performance analysis
 - **[PkgTemplates.jl](https://github.com/JuliaCI/PkgTemplates.jl)**: Best practices for Julia package structure
 

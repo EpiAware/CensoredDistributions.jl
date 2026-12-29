@@ -5,6 +5,7 @@ The time from symptom onset to hospital admission can depend on a person's age a
 Both dates are recorded to the day, and only people admitted by the date of the analysis are in the data.
 This tutorial fits all of that at once with [Wren](https://juliabayes.org/Wren.jl/).
 The model is the one the R package [epidist](https://epidist.epinowcast.org) uses.
+[Set up](@ref setup) shows how to get the packages this page loads.
 """
 
 using CensoredDistributions

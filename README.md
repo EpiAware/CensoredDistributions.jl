@@ -20,6 +20,15 @@ Fit delay distributions when event times are only known to within a window and r
 - Common delays with a uniform or exponentially tilted primary event use closed-form CDFs, and every other pairing falls back to numerical integration, so any delay and primary event pair works.
 - Gradients are tested against ForwardDiff, ReverseDiff, Enzyme and Mooncake in CI, so a censored likelihood can be fitted with gradient-based methods.
 
+## Installation
+
+The examples below also use Distributions, and CairoMakie for the plot.
+
+```julia
+using Pkg
+Pkg.add(["CensoredDistributions", "Distributions", "CairoMakie"])
+```
+
 ## Getting started
 
 Wrap a delay distribution with a primary event window, daily intervals and right truncation:
@@ -32,9 +41,9 @@ censored = double_interval_censored(
     delay, Uniform(0, 1); upper = 15, interval = 1
 )
 
-pdf(censored, 4)    # probability of a delay recorded as 4 days
-cdf(censored, 10)
-rand(censored, 5)
+pdf(censored, 4)    # 0.122, the chance of a delay recorded as 4 days
+cdf(censored, 10)   # 0.906, the chance of one recorded as 10 days or fewer
+rand(censored, 5)   # five recorded delays, such as [7.0, 11.0, 3.0, 3.0, 5.0]
 ```
 
 The result is an ordinary `Distributions.jl` distribution.
@@ -55,7 +64,7 @@ fig
 
 ![Gamma(2, 3) density beside the double interval censored probability mass](docs/src/assets/readme-example.svg)
 
-The [tutorials](https://censoreddistributions.epiaware.org/stable/tutorials/) cover each step in turn, including fitting to data.
+The [tutorials](https://censoreddistributions.epiaware.org/stable/tutorials/) cover each step in turn, including fitting to data, and [Set up](https://censoreddistributions.epiaware.org/stable/tutorials/#setup) shows how to get the other packages they load.
 
 ## Relationship to Distributions.jl
 

@@ -3,6 +3,7 @@ md"""
 
 Delays recorded in days, and cut short by the date of the analysis, give biased estimates if they are fitted as they stand.
 This tutorial fits a delay with those problems built into the model, and shows what goes wrong without them.
+[Set up](@ref setup) shows how to get the packages this page loads.
 """
 
 using CensoredDistributions
