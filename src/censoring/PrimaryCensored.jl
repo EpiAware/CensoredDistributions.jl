@@ -203,6 +203,9 @@ kurtosis(d::PrimaryCensored) = kurtosis(_convolved(d))
 
 for f in (:cdf, :logcdf, :ccdf, :logccdf, :pdf, :logpdf)
     @eval $f(d::PrimaryCensored, x::Real) = $f(_convolved(d), x)
+    # Neighbouring points can share work.
+    @eval $f(d::PrimaryCensored, x::AbstractVector{<:Real}) =
+        $f(_convolved(d), x)
 end
 mass(d::PrimaryCensored, from::Real, to::Real) = mass(_convolved(d), from, to)
 logmass(d::PrimaryCensored, from::Real, to::Real) =
