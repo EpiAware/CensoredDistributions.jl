@@ -108,18 +108,6 @@ With `truncated`, gradients can be wrong when very little of the law is kept.
 A compiled ReverseDiff tape can also give wrong gradients at new parameters, and ReverseDiff gives an error for a truncated `Gamma`.
 The bounds given to `double_interval_censored` need no such care.
 
-With Enzyme in forward mode, pass data and settings into the function that scores them by position, rather than reading them from global variables:
-
-```julia
-score(p, event, upper, width, y) = logpdf(
-    double_interval_censored(LogNormal(p[1], p[2]), event; upper, interval = width), y
-)
-f = p -> score(p, event, upper, width, y)
-```
-
-Enzyme forward can silently give a wrong gradient when a keyword argument, here or in `truncated`, is a global variable that is not `const`.
-The other backends are not affected.
-
 ### Q: How accurate are the closed forms and the numerical fallback?
 
 **A:** The default solver uses a closed form where one exists and Gauss–Legendre quadrature otherwise.
