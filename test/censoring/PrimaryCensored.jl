@@ -37,7 +37,7 @@
         @test_throws "second argument" f(DELAY)
         @test_throws "second argument" f(DELAY; primary_event = primary)
         @test_throws "is the number 1" f(DELAY, 1)
-        @test_throws "with a dot" f([DELAY, DELAY], primary)
+        @test_throws "with a dot after its name" f([DELAY, DELAY], primary)
     end
     @test_throws ArgumentError primary_censored(
         DELAY, primary; method = :numeric

@@ -538,6 +538,17 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         [1.5, 4.0], (Constant([-Inf, -5.0, 0.0, 9.0]),)
     )
     _push!(
+        "DoubleIntervalCensored LogNormal boundaries",
+        (θ, obs) -> begin
+            d = double_interval_censored(
+                LogNormal(θ[1], θ[2]), Uniform(0.0, 1.0);
+                upper = 12.0, interval = [0, 1, 2, 7, 14]
+            )
+            sum(logpdf(d, obs)) + logpdf(d, obs[1])
+        end,
+        [1.5, 0.75], (Constant([1.0, 2.0, 7.0]),)
+    )
+    _push!(
         "DoubleIntervalCensored Gamma+Uniform fitted width batched",
         (θ, obs) -> sum(
             logpdf(

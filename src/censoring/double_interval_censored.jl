@@ -24,10 +24,11 @@ truncation occurs before secondary interval censoring.
 - `lower`: Lower truncation bound. If `nothing`, no lower truncation is applied.
 - `upper`: Upper truncation bound (e.g., observation time `D`). If `nothing`,
   no upper truncation is applied.
-- `interval`: Secondary censoring interval width (e.g., daily reporting). If
-  `nothing`, no interval censoring is applied. For intervals of different
-  lengths, leave it out and give the result to [`interval_censored`](@ref) with
-  the boundaries.
+- `interval`: Secondary censoring interval width (e.g., daily reporting), or
+  the boundaries of intervals of different lengths, as for
+  [`interval_censored`](@ref). If `nothing`, no interval censoring is applied. A
+  vector here is one set of boundaries for every record, and not a width for
+  each.
 - `method`: Primary-censoring solver method and quadrature payload; see
   [`primary_censored`](@ref). Passing a concrete method keeps the return type
   concrete when the delay parameters are runtime values.
@@ -87,14 +88,21 @@ Parameters:
   a = 0.0
   b = 2.0
 
+julia> bins = [0, 1, 2, 7, 14];  # two days, then two longer intervals
+
+julia> dist6 = double_interval_censored(delay, pe; interval = bins);
+
+julia> print(round.(pdf.(dist6, bins); digits = 4))  # the last is 14 or later
+[0.0051, 0.0704, 0.6137, 0.2399, 0.0709]
+
 julia> ub = [12, 9, 10];
 
-julia> dist6 = double_interval_censored(delay, pe; upper = ub, interval = 1);
+julia> dist7 = double_interval_censored(delay, pe; upper = ub, interval = 1);
 
-julia> length(dist6)  # one law per record, each with its own bound
+julia> length(dist7)  # one law per record, each with its own bound
 3
 
-julia> round(logpdf(dist6, [4, 6, 3]); digits = 4)
+julia> round(logpdf(dist7, [4, 6, 3]); digits = 4)
 -5.9091
 
 julia> delays = LogNormal.([1.2, 1.5, 1.8], 0.75);
@@ -119,7 +127,7 @@ function double_interval_censored(
         dist, primary_event;
         lower::Union{Real, AbstractVector{<:Real}, Nothing} = nothing,
         upper::Union{Real, AbstractVector{<:Real}, Nothing} = nothing,
-        interval::Union{Real, Nothing} = nothing,
+        interval::Union{Real, AbstractVector{<:Real}, Nothing} = nothing,
         method = AnalyticalSolver()
     )
     # Start with primary censoring (always applied)
