@@ -15,8 +15,8 @@ function _check_dist(d, name::AbstractString = "dist")
     d isa AbstractArray && throw(
         ArgumentError(
             "`$name` must be one distribution, but is an array. For a law " *
-                "for each element, call the function with a dot, as in " *
-                "`primary_censored.(dists, primary_event)`"
+                "for each element, call the function with a dot after its " *
+                "name"
         )
     )
     return d

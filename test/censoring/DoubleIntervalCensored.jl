@@ -15,6 +15,9 @@
             interval_censored(truncated(pc; upper = 8.0), 0.25),
         (; lower = 1.0, upper = 8.0, interval = 0.25) =>
             interval_censored(truncated(pc, 1.0, 8.0), 0.25),
+        (; interval = [0, 1, 5]) => interval_censored(pc, [0, 1, 5]),
+        (; lower = 1.0, upper = 8.0, interval = [1, 2, 7]) =>
+            interval_censored(truncated(pc, 1.0, 8.0), [1, 2, 7]),
     )
     for (kwargs, by_hand) in cases
         d = double_interval_censored(DELAY, window; kwargs...)
@@ -90,6 +93,32 @@ end
         logpdf(truncated(pc, 0.0, 8), 2.5) + logpdf(truncated(pc, 1.0, 10), 3.5)
     @test_throws DimensionMismatch double_interval_censored(
         delay, DAY; lower = lowers, upper = [8, 9, 10]
+    )
+end
+
+@testitem "a vector of intervals is boundaries, not one width per record" setup = [
+    CensoringSetup,
+] begin
+    # `lower` and `upper` pair a vector with the records. `interval` does not,
+    # even for one entry per record in a call that would allow it.
+    uppers, interval, x = [10, 12, 14], [1, 2, 7], [1, 2, 7]
+    d = double_interval_censored(
+        DELAY, DAY; lower = 1, upper = uppers, interval
+    )
+    by_hand = [
+        interval_censored(
+            truncated(primary_censored(DELAY, DAY), 1, upper), interval
+        ) for upper in uppers
+    ]
+    @test logpdf(d, x) ≈ sum(logpdf.(by_hand, x))
+    @test isfinite(logpdf(d, x))
+    one_law = double_interval_censored(DELAY, DAY; lower = 1, interval)
+    @test one_law isa UnivariateDistribution
+    @test sum(pdf(one_law, interval)) ≈ 1
+
+    # Without `lower`, widths start above the smallest delay, so they stop.
+    @test_throws "first interval boundary" double_interval_censored(
+        DELAY, DAY; interval
     )
 end
 
