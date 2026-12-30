@@ -134,12 +134,6 @@ function insupport(d::_BatchedPrimaryConditional, ys::AbstractVector)
     )
 end
 
-@doc "
-
-Summed log density of a vector of observed delays under a batched
-[`PrimaryConditional`](@ref): each delay scored against its record's primary via
-the per-record conditional (secondary truncated below by the primary).
-"
 function logpdf(d::_BatchedPrimaryConditional, ys::AbstractVector)
     length(ys) == length(d.dists) || throw(
         DimensionMismatch(
@@ -159,10 +153,6 @@ function logpdf(d::_BatchedPrimaryConditional, ys::AbstractVector)
     return acc
 end
 
-@doc "
-
-Draw one observed delay per record from its primary-conditional secondary.
-"
 function Base.rand(rng::AbstractRNG, d::_BatchedPrimaryConditional)
     return [
         rand(rng, _conditional(d.dists[i], d.ps[i]))

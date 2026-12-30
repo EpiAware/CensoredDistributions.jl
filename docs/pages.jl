@@ -1,6 +1,5 @@
 tutorial_pages = [
     "Overview" => "tutorials/index.md",
-    "Installation" => "tutorials/installation.md",
     "Analytical CDF solutions" => "tutorials/analytical-primarycensored-cdfs.md",
     "Exponentially tilted primary events" => "tutorials/exponentially-tilted-primary-events.md",
     "Fitting with Turing.jl" => "tutorials/fitting-with-turing.md",
