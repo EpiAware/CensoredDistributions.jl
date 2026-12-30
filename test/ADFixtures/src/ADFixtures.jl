@@ -16,7 +16,8 @@ using ConvolvedDistributions: ConvolvedDistributions, ExponentiallyTilted,
     logmass
 using ModifiedDistributions: weight, thin, affine, modify, gate,
     piecewise_effect, LogLink
-using Distributions: Distributions, MixtureModel, mean, var, Gamma, LogNormal,
+using Distributions: Distributions, MixtureModel, mean, var, skewness,
+    kurtosis, Gamma, LogNormal,
     Weibull, Uniform, Normal, Pareto, Poisson, NegativeBinomial, Binomial,
     Exponential, Dirac, censored, truncated, pdf, logpdf, ccdf, logccdf, cdf,
     logcdf, quantile
@@ -1775,7 +1776,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             d = double_interval_censored(
                 Gamma(θ[1], θ[2]), Uniform(0.0, 1.0); interval = 1
             )
-            return mean(d) + var(d) / 5
+            return mean(d) + var(d) / 5 + skewness(d) + kurtosis(d) / 3
         end,
         [2.0, 1.5], ()
     )
@@ -1786,7 +1787,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                 LogNormal(θ[1], θ[2]), Uniform(0.0, 1.0);
                 upper = 15.0, interval = θ[3]
             )
-            return mean(d) + var(d) / 5
+            return mean(d) + var(d) / 5 + skewness(d) + kurtosis(d) / 3
         end,
         [1.5, 0.6, 0.7], ()
     )
