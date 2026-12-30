@@ -53,7 +53,8 @@ using FillArrays: Fill
 # which route a `Gamma` through the gamma CDF whose per-backend rules the
 # analytical Weibull/Gamma path relies on.
 using EpiAwareADTools: EpiAwareADTools, cdf_ad_safe, logcdf_ad_safe,
-    ccdf_ad_safe, logccdf_ad_safe, forward_differentiated, map_params, primal
+    ccdf_ad_safe, logccdf_ad_safe, forward_differentiated, map_params, primal,
+    primal_distribution
 
 # Shared vocabulary owned by ConvolvedDistributions: the cdf-bracketing
 # quantile for duck-typed inputs, and `get_dist`/`get_dist_recursive`, which
