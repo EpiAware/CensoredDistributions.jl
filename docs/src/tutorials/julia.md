@@ -10,7 +10,7 @@ productive REPL, and common setup problems, see
 
 ```julia-repl
 julia> ]
-(@v1.11) pkg> add CensoredDistributions
+(@v1.12) pkg> add CensoredDistributions
 julia> using CensoredDistributions
 
 # Start using the package
@@ -22,7 +22,7 @@ julia> primary_censored(Gamma(2, 1), Uniform(0, 1))
 
 The [tutorials](@ref tutorials) are Literate.jl scripts that can be run
 directly in the REPL or as standalone Julia scripts.
-See the [FAQ](@ref faq) for instructions on running them.
+[Set up](@ref setup) shows how to get the packages they load.
 
 ## Next steps
 

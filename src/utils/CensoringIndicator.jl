@@ -121,8 +121,6 @@ pdf(d::_CensoredCount, x::Real) = exp(logpdf(d, x))
 
 Score a table of joint observations `(values, censored)`, one record per
 index: the sum of each record's log density.
-
-See also: [`logpdf`](@ref)
 "
 function loglikelihood(
         d::CensoringIndicator, obs::NamedTuple{(:values, :censored)}
@@ -133,10 +131,6 @@ function loglikelihood(
     )
 end
 
-@doc "
-
-Score one joint observation `(value, censored)`, the same as [`logpdf`](@ref).
-"
 function loglikelihood(
         d::CensoringIndicator, obs::NamedTuple{(:value, :censored)}
     )

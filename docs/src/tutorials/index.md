@@ -11,6 +11,20 @@ When both events are censored we call this double interval censoring.
 Ignoring these effects biases estimates of the delay distribution.
 `CensoredDistributions` builds distributions that include them, so a model can be fitted to the data as observed.
 
+## [Set up](@id setup)
+
+Each page names the packages it loads.
+The docs environment of the repository has them all, at versions that work together:
+
+```sh
+git clone https://github.com/EpiAware/CensoredDistributions.jl
+cd CensoredDistributions.jl
+julia --project=docs -e 'using Pkg; Pkg.instantiate()'
+julia --project=docs
+```
+
+This page also loads Distributions, and CairoMakie, AlgebraOfGraphics and DataFramesMeta for its tables and plots.
+
 ## A delay as it is recorded
 
 Here a delay is recorded in whole days, and cases are only followed for ten days.

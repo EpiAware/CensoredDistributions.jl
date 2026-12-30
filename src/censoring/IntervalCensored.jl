@@ -545,12 +545,6 @@ end
 
 #### Probability functions
 
-@doc "
-
-Compute the probability mass for the interval containing `x`.
-
-See also: [`logpdf`](@ref), [`cdf`](@ref)
-"
 function pdf(d::IntervalCensored, x::Real)
     return exp(logpdf(d, x))
 end
@@ -611,12 +605,6 @@ _top_cdf(dist) = zero(_partype(dist)) + _total_mass(dist)
 _top_cdf(dist::Truncated) = dist.upper === nothing ?
     zero(dist.tp) + _total_mass(dist.untruncated) : dist.ucdf
 
-@doc "
-
-Compute the log probability mass for the interval containing `x`.
-
-See also: [`pdf`](@ref), [`logcdf`](@ref)
-"
 function logpdf(d::IntervalCensored, x::Real)
     # A fitted end can put the value in another interval at each replay.
     _on_tape(d.boundaries, x) &&
@@ -781,18 +769,13 @@ end
 
 @doc "
 
-Compute probability masses for an array of values using optimised vectorisation.
+The probability of the interval holding each value of `x`.
 
-This method collects the unique interval boundaries, evaluates the CDF once at
-each and differences the cached values, as primarycensored's
-`dprimarycensored` does on a grid. For a uniform primary event the delay CDF
-is also shared between adjacent windows, following Jessica Cox's WrenOpt
-in JuliaBayes/Wren.jl.
+One call for many values is faster than a call for each, as `logpdf` and `cdf`
+are too, because each distinct interval end is evaluated once.
 
-A mass far in a tail is right to about 1e-12 rather than to a number of digits.
-[`logpdf`](@ref) keeps its digits there, so use it for a likelihood.
-
-See also: [`pdf`](@ref), [`logpdf`](@ref)
+A probability far in a tail is right to about 1e-12 rather than to a number of
+digits. `logpdf` keeps its digits there, so use it for a likelihood.
 "
 function pdf(d::IntervalCensored, x::AbstractVector{<:Real})
     isconcretetype(eltype(x)) || isempty(x) || return pdf(d, _one_type(x))
@@ -800,13 +783,6 @@ function pdf(d::IntervalCensored, x::AbstractVector{<:Real})
 end
 _pdf_at_each(d, x) = _each_share(_share_from_cdfs, 0, d, x)
 
-@doc "
-
-Compute log probability masses for an array of values, as [`pdf`](@ref) does
-for the masses.
-
-See also: [`pdf`](@ref), [`logpdf`](@ref)
-"
 function logpdf(d::IntervalCensored, x::AbstractVector{<:Real})
     isconcretetype(eltype(x)) || isempty(x) || return logpdf(d, _one_type(x))
     return _score(_logpdf_at_each, d, x)
@@ -862,25 +838,11 @@ Compute the cumulative distribution function, `P(Y <= x)`.
 Each interval's mass sits on its start, so the CDF at `x` is the underlying
 CDF at the end of the interval containing `x`. It agrees with the sum of
 [`pdf`](@ref) over the interval starts up to `x`.
-
-See also: [`logcdf`](@ref)
 "
 function cdf(d::IntervalCensored, x::Real)
     return _score(_cdf_at_value, d, x)
 end
 
-@doc "
-
-Compute the cumulative distribution function at each value of `x`.
-
-Each value equals the scalar [`cdf`](@ref). The underlying CDF is evaluated
-once per unique interval end, in one batched call, as primarycensored's
-`dprimarycensored` evaluates the CDF once on a grid. For a uniform primary
-event the delay CDF is also shared between adjacent windows, following
-Jessica Cox's WrenOpt in JuliaBayes/Wren.jl.
-
-See also: [`pdf`](@ref)
-"
 function cdf(d::IntervalCensored, x::AbstractVector{<:Real})
     isconcretetype(eltype(x)) || isempty(x) || return cdf(d, _one_type(x))
     return _score(_cdf_at_values, d, x)
@@ -915,12 +877,6 @@ function _cdf_at_values(d, x)
     return out
 end
 
-@doc "
-
-Compute the log cumulative distribution function.
-
-See also: [`cdf`](@ref)
-"
 function logcdf(d::IntervalCensored, x::Real)
     return _score(_logcdf_at_value, d, x)
 end
@@ -946,13 +902,6 @@ end
 
 #### Sampling
 
-@doc "
-
-Generate a random sample by discretising a sample from the underlying
-distribution.
-
-See also: [`quantile`](@ref)
-"
 function Base.rand(rng::AbstractRNG, d::IntervalCensored)
     return _censor_value(d, rand(rng, get_dist(d)))
 end
@@ -1014,9 +963,8 @@ The mean of the values recorded, which are the starts of the intervals.
 It is a sum over the intervals. A law with no upper or lower end is summed until
 what is left is about 1e-7 of the result, judged from how fast the last parts
 fall. A law that needs more than 262,144 intervals for that, such as one with an
-infinite mean, gives an error.
-
-See also: [`var`](@ref)
+infinite mean, gives an error. The variance, skewness and excess kurtosis are
+summed in the same way.
 "
 mean(d::IntervalCensored) = _score(_interval_mean, d)
 function _interval_mean(d)
@@ -1024,12 +972,6 @@ function _interval_mean(d)
     return sum(values .* pdf(d, values))
 end
 
-@doc "
-
-The variance of the values recorded, summed as for [`mean`](@ref).
-
-See also: [`mean`](@ref)
-"
 var(d::IntervalCensored) = _score(_interval_var, d)
 _interval_var(d) = _central_moment(d, 2)
 function _central_moment(d, order)
@@ -1039,25 +981,12 @@ function _central_moment(d, order)
     return sum((values .- centre) .^ order .* masses)
 end
 
-@doc "
-
-The skewness of the values recorded, summed as for [`mean`](@ref).
-
-See also: [`var`](@ref), [`kurtosis`](@ref)
-"
 skewness(d::IntervalCensored) = _score(_interval_skewness, d)
 function _interval_skewness(d)
     spread = _central_moment(d, 2)
     return _central_moment(d, 3) / (spread * sqrt(spread))
 end
 
-@doc "
-
-The excess kurtosis of the values recorded, which is zero for a `Normal`, summed
-as for [`mean`](@ref).
-
-See also: [`var`](@ref), [`skewness`](@ref)
-"
 kurtosis(d::IntervalCensored) = _score(_interval_kurtosis, d)
 _interval_kurtosis(d) = _central_moment(d, 4) / _central_moment(d, 2)^2 - 3
 

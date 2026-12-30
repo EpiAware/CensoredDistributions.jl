@@ -4,6 +4,7 @@ md"""
 For some pairs of delay and primary event the cdf has a formula.
 `primary_censored` uses the formula when there is one, and quadrature otherwise, so you do not have to choose.
 This page shows which pairs have one, and how much time it saves.
+[Set up](@ref setup) shows how to get the packages this page loads.
 
 ## Pairs with a formula
 
