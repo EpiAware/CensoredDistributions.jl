@@ -201,7 +201,7 @@ end
 
     ic = interval_censored(d, 1.0)
     @test minimum(ic) == 2.0
-    @test maximum(ic) == 6.0
+    @test maximum(ic) == 5.0
     @test insupport(ic, 5.5)
     @test !insupport(ic, 0.5)
 

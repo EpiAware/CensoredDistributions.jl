@@ -244,9 +244,12 @@ interval_width(d::IntervalCensored{D, <:Real}) where {D} = d.boundaries
 The values that an interval-censored law can record: the starts of its
 intervals.
 
-With boundaries these are the boundaries themselves, as the mass at or above the
-last one sits on it. With a width they are its multiples, and a law with no
-upper or lower end gives an error, as its values cannot be listed.
+With boundaries these are the boundaries that the law reaches, where the mass at
+or above the last one sits on it. With a width they are its multiples, and a law
+with no upper or lower end gives an error, as its values cannot be listed.
+
+An interval that starts where the law ends holds none of a continuous law. A law
+truncated at `upper = 10` and recorded in whole days ends at 9.
 
 # Examples
 ```jldoctest

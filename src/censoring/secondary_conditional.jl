@@ -110,8 +110,8 @@ function maximum(d::_SecondaryConditional)
     c_hi = _continuous_upper(d.delay, d.upper, d.p)
     return _interval_maximum(d.interval, c_hi)
 end
-# The start of the last interval that starts below `c_hi`. One that starts at the
-# top of a continuous law holds none of it.
+# The start of the last interval that starts below `c_hi`. One that starts at
+# the top of a continuous law holds none of it.
 _interval_maximum(::Nothing, c_hi) = c_hi
 function _interval_maximum(width::Real, c_hi)
     isinf(c_hi) && return float(c_hi)
