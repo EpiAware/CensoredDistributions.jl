@@ -1,5 +1,5 @@
-# A number passed by keyword from a global variable that is not `const` must have
-# no derivative.
+# A number passed by keyword from a global variable that is not `const` must
+# have no derivative.
 @testitem "Enzyme forward with bounds from global variables" tags = [
     :ad, :enzyme, :enzyme_forward,
 ] begin
