@@ -1031,12 +1031,44 @@ The variance of the values recorded, summed as for [`mean`](@ref).
 See also: [`mean`](@ref)
 "
 var(d::IntervalCensored) = _score(_interval_var, d)
-function _interval_var(d)
-    values = _recorded_values(d, 2)
+_interval_var(d) = _central_moment(d, 2)
+function _central_moment(d, order)
+    values = _recorded_values(d, order)
     masses = pdf(d, values)
     centre = sum(values .* masses)
-    return sum(abs2.(values .- centre) .* masses)
+    return sum((values .- centre) .^ order .* masses)
 end
+
+@doc "
+
+The skewness of the values recorded, summed as for [`mean`](@ref).
+
+See also: [`var`](@ref), [`kurtosis`](@ref)
+"
+skewness(d::IntervalCensored) = _score(_interval_skewness, d)
+function _interval_skewness(d)
+    spread = _central_moment(d, 2)
+    return _central_moment(d, 3) / (spread * sqrt(spread))
+end
+
+@doc "
+
+The excess kurtosis of the values recorded, which is zero for a `Normal`, summed
+as for [`mean`](@ref).
+
+See also: [`var`](@ref), [`skewness`](@ref)
+"
+kurtosis(d::IntervalCensored) = _score(_interval_kurtosis, d)
+_interval_kurtosis(d) = _central_moment(d, 4) / _central_moment(d, 2)^2 - 3
+
+# Not from the skewness and kurtosis, which do not exist where every value falls
+# in one interval.
+function cumulants(d::IntervalCensored)
+    return mean(d), var(d), _score(_interval_third, d),
+        _score(_interval_fourth, d)
+end
+_interval_third(d) = _central_moment(d, 3)
+_interval_fourth(d) = _central_moment(d, 4) - 3 * _central_moment(d, 2)^2
 
 # The values that a sum for the moment of this `order` runs over.
 _recorded_values(d::IntervalCensored, order) = d.boundaries
@@ -1073,6 +1105,8 @@ function _summed_intervals(d, order)
             scale = order == 1 ? sofar + abs(middle * width) : sofar
             enough = _MOMENT_REST * scale
             rest = fall < 1 ? part * fall / (1 - fall) : Inf
+            # No less than what lies beyond, at the nearest it can be.
+            rest = max(rest, beyond * (reach * width)^order)
             beyond <= _MASS_REST && rest <= enough &&
                 return middle + step * min(reach, most)
             more = fall < 1 ? log(enough / rest) / log(fall) : Inf

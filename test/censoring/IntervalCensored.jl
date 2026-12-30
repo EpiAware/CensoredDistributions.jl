@@ -520,6 +520,8 @@ end
 @testitem "Moments of an interval-censored law are sums over its intervals" setup = [
     CensoringSetup,
 ] begin
+    using ConvolvedDistributions: cumulants
+
     # The sums taken directly, further than any of these laws reaches.
     function check(d, values)
         masses = pdf(d, collect(values))
@@ -527,6 +529,19 @@ end
         @test mean(d) ≈ centre rtol = 1.0e-6
         @test var(d) ≈ sum((values .- centre) .^ 2 .* masses) rtol = 1.0e-6
         @test std(d) ≈ sqrt(var(d))
+        # The third and fourth moments, scaled by the spread.
+        scaled(k) = sum(((values .- centre) ./ std(d)) .^ k .* masses)
+        @test skewness(d) ≈ scaled(3) rtol = 1.0e-6 atol = 1.0e-9
+        @test kurtosis(d) ≈ scaled(4) - 3 rtol = 1.0e-6 atol = 1.0e-9
+        @test all(
+            isapprox.(
+                cumulants(d),
+                (
+                    mean(d), var(d), skewness(d) * std(d)^3,
+                    kurtosis(d) * var(d)^2,
+                )
+            )
+        )
     end
     check(daily(Gamma(2.0, 1.0); upper = 15), 0:14)
     check(daily(Gamma(2.0, 1.0); lower = 3), 3:100)
@@ -542,13 +557,19 @@ end
     # All of it is in one interval.
     @test mean(interval_censored(Normal(4.5, 0.01), 1)) ≈ 4
     @test var(interval_censored(Normal(4.5, 0.01), 1)) ≈ 0 atol = 1.0e-12
+    @test all(
+        isapprox.(
+            cumulants(interval_censored(Normal(4.5, 0.01), 1)), (4, 0, 0, 0);
+            atol = 1.0e-12
+        )
+    )
 
     # The mean is infinite.
     @test_throws "too heavy" mean(interval_censored(Pareto(0.9, 1.0), 1))
 end
 
 @testitem "Laws in whole days add exactly" setup = [CensoringSetup] begin
-    using ConvolvedDistributions: convolved
+    using ConvolvedDistributions: convolved, cumulants
 
     first_, second = daily(Gamma(2.0, 1.0)), daily(LogNormal(1.0, 0.5))
     total = convolved(first_, second)
@@ -558,6 +579,7 @@ end
     end
     @test cdf(total, 6) ≈ sum(pdf(total, k) for k in 0:6)
     @test mean(total) ≈ mean(first_) + mean(second)
+    @test all(cumulants(total) .≈ cumulants(first_) .+ cumulants(second))
 
     both = MixtureModel([first_, second], [0.3, 0.7])
     cut = truncated(interval_censored(Gamma(2.0, 1.0), 1); upper = 6)

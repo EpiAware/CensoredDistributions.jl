@@ -30,8 +30,8 @@ using Random: AbstractRNG, default_rng, randexp, Xoshiro
 
 # Import functions that we extend (for method extension)
 import Distributions: params, insupport, pdf, logpdf, cdf, logcdf,
-    ccdf, logccdf, quantile, mean, var, std, median, sampler,
-    loglikelihood, truncated, censored
+    ccdf, logccdf, quantile, mean, var, std, skewness, kurtosis, median,
+    sampler, loglikelihood, truncated, censored
 # Import from Base for functions we extend that are re-exported by Distributions
 import Base: minimum, maximum
 # Use explicit using for types, constructors, and utility functions (no method
@@ -63,7 +63,7 @@ using EpiAwareADTools: EpiAwareADTools, cdf_ad_safe, logcdf_ad_safe,
 using ConvolvedDistributions: ConvolvedDistributions, Convolved, convolved,
     AbstractSolverMethod, AnalyticalSolver, NumericSolver,
     ExponentiallyTilted, cdf_bracket_quantile
-import ConvolvedDistributions: get_dist, mass, logmass
+import ConvolvedDistributions: get_dist, mass, logmass, cumulants
 
 # Exported censoring functions
 export primary_censored, interval_censored, double_interval_censored
