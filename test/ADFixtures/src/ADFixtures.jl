@@ -1213,6 +1213,22 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         [1.0, 0.75], (Constant(obs_ccdf),)
     )
 
+    # Days in one call, which share the ends of their windows.
+    for (name, family, θ0) in (
+            ("Gamma", Gamma, [2.0, 1.5]), ("LogNormal", LogNormal, [1.0, 0.75]),
+            ("Weibull", Weibull, [1.5, 3.0]),
+        )
+        _push!(
+            "PrimaryCensored $name+Uniform cdf and survival of a vector",
+            (θ, obs) -> begin
+                d = primary_censored(family(θ[1], θ[2]), Uniform(0.0, 1.0))
+                return sum(logcdf(d, obs)) + 2 * sum(cdf(d, obs)) +
+                    sum(ccdf(d, obs)) + 3 * sum(logccdf(d, obs))
+            end,
+            θ0, (Constant(collect(1.0:12.0)),)
+        )
+    end
+
     # IntervalCensored with regular intervals for Gamma and Weibull (only
     # LogNormal covered).
     _push!(

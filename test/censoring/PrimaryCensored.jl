@@ -269,6 +269,27 @@ end
     end
 end
 
+@testitem "A vector scores exactly as its values do one at a time" begin
+    using ConvolvedDistributions: ExponentiallyTilted
+    using Distributions
+
+    delays = (
+        Gamma(2.0, 2.0), LogNormal(1.5, 0.5), Weibull(2.0, 5.0),
+        truncated(Gamma(2.0, 2.0); upper = 9),
+    )
+    values = (
+        collect(0.0:20.0), 0:5, Real[0, 1.0, 2.5f0, 30], [-1.0, NaN, Inf],
+        Float64[],
+    )
+    primaries = (Uniform(0, 1), ExponentiallyTilted(0.0, 1.0, 0.3))
+    for delay in delays, primary in primaries
+        d = primary_censored(delay, primary)
+        for f in (pdf, logpdf, cdf, logcdf, ccdf, logccdf), x in values
+            @test isequal(f(d, x), [f(d, xi) for xi in x])
+        end
+    end
+end
+
 @testitem "cdf ends have the number type of the values between them" begin
     using ConvolvedDistributions: AnalyticalSolver, NumericSolver
     using Distributions

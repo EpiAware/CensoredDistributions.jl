@@ -740,8 +740,7 @@ function _batched_cdf(dist, xs::AbstractVector)
     end
     return out
 end
-_batched_cdf(dist::PrimaryCensored, xs::AbstractVector) =
-    cdf(_convolved(dist), xs)
+_batched_cdf(dist::PrimaryCensored, xs::AbstractVector) = cdf(dist, xs)
 
 @doc """
     _each_share(share, outside, d, x)
