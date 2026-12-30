@@ -24,6 +24,36 @@
     end
 end
 
+@testitem "the largest value of a law is one that it records" setup = [
+    CensoringSetup,
+] begin
+    delay = Gamma(2.0, 1.5)
+    bins = [0, 1, 2, 7, 14]
+    cases = (
+        daily(delay; upper = 10) => 9, daily(delay; upper = 9.5) => 9,
+        interval_censored(truncated(delay; upper = 14), 7) => 7,
+        interval_censored(Uniform(0, 3), 1) => 2,
+        # 3 * 0.1 is a little more than 0.3.
+        interval_censored(Uniform(0, 0.3), 0.1) => 0.2,
+        interval_censored(truncated(delay; upper = 7), bins) => 2,
+        interval_censored(truncated(delay; upper = 8), bins) => 7,
+        interval_censored(truncated(delay; upper = 20), bins) => 14,
+        # These have mass on the top itself.
+        interval_censored(truncated(Poisson(3.0); upper = 10), 1) => 10,
+        interval_censored(truncated(Poisson(3.0); upper = 7), bins) => 7,
+        truncated(daily(delay); upper = 10) => 10,
+    )
+    for (d, top) in cases
+        @test maximum(d) == quantile(d, 1) == last(support(d)) == top
+        @test pdf(d, top) > 0
+        @test insupport(d, top)
+        @test sum(pdf(d, support(d))) ≈ 1
+        @test maximum(rand(Xoshiro(1), d, 1_000)) <= top
+    end
+    @test !insupport(daily(delay; upper = 10), 10)
+    @test maximum(daily(delay)) == Inf
+end
+
 @testitem "the boundaries start at or below the law" begin
     using Distributions
 
