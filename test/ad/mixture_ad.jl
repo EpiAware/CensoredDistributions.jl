@@ -117,3 +117,43 @@ end
         @test g ≈ reference
     end
 end
+
+# The lower end of `3 + s * Logistic(0, 1)` is `s * -Inf`. The truncation covers
+# it, but going back through it still gives `NaN`, even if it was only compared
+# with. A delay like this, scored a lag at a time as a generation time, is where
+# that was found.
+@testitem "Gradients in the scale of a truncated delay" tags = [
+    :ad, :reversediff,
+] setup = [ADHelpers] begin
+    using CensoredDistributions, Distributions
+
+    scaled(s) = truncated(3.0 + s * Logistic(0.0, 1.0); lower = 0.0)
+    native(s) = truncated(Logistic(3.0, s); lower = 0.0)
+    daily(d) = double_interval_censored(d, Uniform(0.0, 1.0); interval = 1.0)
+    whole_days(d) = interval_censored(d, 1.0)
+    bounds(d) = interval_censored(d, [0.0, 1.0, 2.0, 4.0, 20.0])
+    days = [0.0, 1.0, 3.0, 9.0]
+    scores = (
+        law -> sum(x -> logpdf(law, x), days), law -> sum(logpdf(law, days)),
+        law -> sum(x -> cdf(law, x), days), law -> sum(cdf(law, days)),
+        law -> sum(x -> logcdf(law, x), days),
+        law -> sum(x -> ccdf(law, x), days),
+        law -> sum(x -> logccdf(law, x), days),
+    )
+
+    # Every backend for the law that is quick to compile, and ReverseDiff, which
+    # had the fault, for the others.
+    @testset "$name $law $i" for
+        (name, backend) in ADFixtures.working_backends(),
+            law in (
+                startswith(name, "ReverseDiff") ?
+                (bounds, daily, whole_days) : (bounds,)
+            ),
+            (i, score) in enumerate(scores)
+
+        reference = ForwardDiff.gradient(θ -> score(law(native(θ[1]))), [1.3])
+        f = θ -> score(law(scaled(θ[1])))
+        g = DifferentiationInterface.gradient(f, backend, [1.3])
+        @test g ≈ reference
+    end
+end

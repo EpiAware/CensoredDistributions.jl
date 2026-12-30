@@ -51,7 +51,7 @@ end
 # Mass below the first boundary is in no interval. Derivatives are left out, as
 # ForwardDiff orders equal numbers by them.
 function _check_first_boundary(dist, first_boundary)
-    primal(minimum(dist)) < primal(first_boundary) && throw(
+    first(_support_ends(dist)) < primal(first_boundary) && throw(
         ArgumentError(
             "the distribution can give values below the first interval " *
                 "boundary. To record them at `-Inf`, use the boundaries " *
@@ -535,12 +535,14 @@ function _meets_support(dist, lower, upper)
     return upper > lo && lower <= hi
 end
 # The ends of the support to compare with, which carry no derivative. Going
-# back through the end `s * Inf` of a scaled law would give `NaN`, so this is
-# marked as constant for Mooncake and Enzyme.
+# back through the end `s * Inf` of a scaled law would give `NaN`, even where it
+# is only compared with. So they are read from the law with plain numbers on a
+# ReverseDiff tape, and this is marked as constant for Mooncake and Enzyme.
 function _support_ends(dist)
+    law = _on_tape(dist) ? primal_distribution(dist) : dist
     # One type for both ends: a count law starts at an integer and has no top,
     # and Enzyme cannot type a tuple that mixes the two.
-    return promote(float(primal(minimum(dist))), float(primal(maximum(dist))))
+    return promote(float(primal(minimum(law))), float(primal(maximum(law))))
 end
 
 #### Probability functions
