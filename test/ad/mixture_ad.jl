@@ -86,18 +86,20 @@ end
     end
 end
 
-# The end of the support is `s * Inf`, which has no derivative in `s`.
-@testitem "Gradients in the scale of a mixture" tags = [
+# An end of the support is `s * Inf`, which has no derivative in `s`.
+@testitem "Gradients in the scale of a delay" tags = [
     :ad, :forwarddiff,
 ] setup = [ADHelpers] begin
     using CensoredDistributions, Distributions
 
-    scaled(s) = s * MixtureModel(
+    scaled_mixture(s) = s * MixtureModel(
         [Gamma(2.0, 1.5), LogNormal(1.0, 0.5)], [0.4, 0.6]
     )
-    native(s) = MixtureModel(
+    mixture(s) = MixtureModel(
         [Gamma(2.0, 1.5 * s), LogNormal(1.0 + log(s), 0.5)], [0.4, 0.6]
     )
+    scaled_cut(s) = truncated(3.0 + s * Logistic(0.0, 1.0); lower = 0.0)
+    cut(s) = truncated(Logistic(3.0, s); lower = 0.0)
     days = [0.0, 1.0, 3.0, 9.0]
     daily(d) = double_interval_censored(d, Uniform(0.0, 1.0); interval = 1.0)
     each(law) = sum(x -> logpdf(law, x), days)
@@ -106,8 +108,9 @@ end
     above(law) = sum(x -> logccdf(law, x), days)
     below_each(law) = sum(x -> cdf(law, x) + logcdf(law, x), days)
 
-    @testset "$name $score $law" for
+    @testset "$name $score $law $scaled" for
         (name, backend) in ADFixtures.working_backends(),
+            (scaled, native) in ((scaled_mixture, mixture), (scaled_cut, cut)),
             law in (d -> interval_censored(d, 1.0), daily),
             score in (each, batched, below, below_each, above)
 
