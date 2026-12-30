@@ -110,15 +110,16 @@ function maximum(d::_SecondaryConditional)
     c_hi = _continuous_upper(d.delay, d.upper, d.p)
     return _interval_maximum(d.interval, c_hi)
 end
+# The start of the last interval that starts below `c_hi`. One that starts at
+# the top of a continuous law holds none of it.
 _interval_maximum(::Nothing, c_hi) = c_hi
 function _interval_maximum(width::Real, c_hi)
     isinf(c_hi) && return float(c_hi)
-    fl = _floor_to_interval(c_hi, width)
-    return fl < c_hi ? fl : fl - width
+    return (-_interval_number(-c_hi, width) - 1) * width
 end
 function _interval_maximum(boundaries::AbstractVector, c_hi)
     for i in length(boundaries):-1:1
-        boundaries[i] < c_hi && return boundaries[i]
+        primal(boundaries[i]) < primal(c_hi) && return boundaries[i]
     end
     return boundaries[1]
 end

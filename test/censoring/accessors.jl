@@ -76,12 +76,15 @@ end
 @testitem "support lists the values a law can record" setup = [
     CensoringSetup,
 ] begin
-    for (width, upper) in ((1, 10), (2, 14), (7, 14), (0.5, 5), (0.1, 2.05))
+    # The last interval starts below the upper bound.
+    cases = ((1, 10, 9), (2, 14, 12), (7, 14, 7), (0.5, 5, 4.5), (0.1, 2.05, 2))
+    for (width, upper, last_start) in cases
         d = double_interval_censored(DELAY, DAY; upper, interval = width)
-        @test support(d) ≈ 0:width:upper
+        @test support(d) ≈ 0:width:last_start
+        @test all(>(0), pdf(d, support(d)))
         @test sum(pdf(d, support(d))) ≈ 1
     end
-    @test support(daily(; upper = 10)) === 0:1:10
+    @test support(daily(; upper = 10)) === 0:1:9
     @test support(truncated(daily(); lower = 0.7, upper = 3.5)) == 1:3
     @test_throws "cannot be listed" support(daily())
 end

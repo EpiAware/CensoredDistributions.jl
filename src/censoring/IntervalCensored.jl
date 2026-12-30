@@ -244,9 +244,12 @@ interval_width(d::IntervalCensored{D, <:Real}) where {D} = d.boundaries
 The values that an interval-censored law can record: the starts of its
 intervals.
 
-With boundaries these are the boundaries themselves, as the mass at or above the
-last one sits on it. With a width they are its multiples, and a law with no
-upper or lower end gives an error, as its values cannot be listed.
+With boundaries these are the boundaries that the law reaches, where the mass at
+or above the last one sits on it. With a width they are its multiples, and a law
+with no upper or lower end gives an error, as its values cannot be listed.
+
+An interval that starts where the law ends holds none of a continuous law. A law
+truncated at `upper = 10` and recorded in whole days ends at 9.
 
 # Examples
 ```jldoctest
@@ -270,7 +273,7 @@ julia> support(fortnights)
 function Distributions.support(
         d::IntervalCensored{D, <:AbstractVector}
     ) where {D}
-    return d.boundaries
+    return filter(x -> minimum(d) <= x <= maximum(d), d.boundaries)
 end
 Distributions.support(d::IntervalCensored{D, <:Real}) where {D} =
     _recorded_between(d.boundaries, minimum(d), maximum(d))
@@ -510,15 +513,12 @@ function minimum(d::IntervalCensored)
 end
 
 function maximum(d::IntervalCensored)
-    cont_max = maximum(get_dist(d))
-    if is_regular_intervals(d)
-        return _floor_to_interval(cont_max, interval_width(d))
-    else
-        # The start of the interval containing the top of the support; mass at
-        # or above the last boundary sits on the last boundary.
-        idx = _find_interval_index(cont_max, d.boundaries)
-        return d.boundaries[idx]
-    end
+    dist = get_dist(d)
+    lowest, highest = _support_ends(dist)
+    # A discrete law can take its largest value.
+    (_is_discrete(dist) || lowest == highest) &&
+        return _censor_value(d, highest)
+    return _interval_maximum(d.boundaries, highest)
 end
 
 function insupport(d::IntervalCensored, x::Real)
@@ -532,7 +532,7 @@ function insupport(d::IntervalCensored, x::Real)
 end
 function _meets_support(dist, lower, upper)
     lo, hi = _support_ends(dist)
-    return upper > lo && lower <= hi
+    return upper > lo && (lower < hi || (lower == hi && _is_discrete(dist)))
 end
 # The ends of the support to compare with, which carry no derivative. Going
 # back through the end `s * Inf` of a scaled law would give `NaN`, even where it
