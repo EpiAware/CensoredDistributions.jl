@@ -120,7 +120,7 @@ distributions as described in [park2024estimating](@cite) and
         lower::Union{Real, AbstractVector{<:Real}, Nothing} = nothing,
         upper::Union{Real, AbstractVector{<:Real}, Nothing} = nothing,
         interval::Union{Real, Nothing} = nothing,
-        method = _DEFAULT_SOLVER
+        method = AnalyticalSolver()
     )
     # Inlined because, in a call that is not, Enzyme forward can take a global
     # variable passed by keyword as its own derivative.

@@ -1,7 +1,3 @@
-# Eight nodes per panel keep the error below 1e-7, and cost less than
-# ConvolvedDistributions' own default.
-const _DEFAULT_SOLVER = AnalyticalSolver(GaussLegendre(; n = 8))
-
 @doc raw"""
 
 Create a primary event censored distribution.
@@ -26,12 +22,11 @@ there):
 - `NumericSolver(payload)`: always uses quadrature, which may be useful for
   certain AD backends or when debugging.
 
-The payload is the quadrature rule. The default is `GaussLegendre(; n = 8)`,
-eight nodes per panel, which keeps the error below 1e-7. Pass another for more
-nodes or adaptive accuracy, such as
+The payload is the quadrature rule. The default uses a short integral beside a
+`Uniform` or an exponentially tilted primary event. A rule you choose, such as
 `method = NumericSolver(GaussLegendre(; n = 32))`, or `QuadGKJL()` with
-Integrals.jl loaded. A `MixtureModel` delay is evaluated one component at a
-time.
+Integrals.jl loaded, is used as given and is slower there. A `MixtureModel`
+delay is evaluated one component at a time.
 
 # Arguments
 - `dist`: The delay distribution from primary event to observation
@@ -39,7 +34,7 @@ time.
 
 # Keyword Arguments
 - `method`: The solver method and its quadrature payload (see above). Defaults
-  to `AnalyticalSolver(GaussLegendre(; n = 8))`.
+  to `AnalyticalSolver()`.
 
 This is useful for modelling:
 - Infection-to-symptom onset times when infection time is uncertain
@@ -77,7 +72,7 @@ julia> round(cdf(d_numeric, 5.0); digits = 4)
 # See also
 - [`PrimaryCensored`](@ref): The returned type
 """
-function primary_censored(dist, primary_event; method = _DEFAULT_SOLVER)
+function primary_censored(dist, primary_event; method = AnalyticalSolver())
     method isa AbstractSolverMethod || throw(
         ArgumentError(
             "`method` must be a ConvolvedDistributions solver method (e.g. " *
@@ -141,7 +136,7 @@ struct PrimaryCensored{D1, D2, M <: AbstractSolverMethod} <:
 
     function PrimaryCensored(
             dist::D1, primary_event::D2,
-            method::M = _DEFAULT_SOLVER
+            method::M = AnalyticalSolver()
         ) where {D1, D2, M <: AbstractSolverMethod}
         _check_dist(dist, "dist")
         _check_dist(primary_event, "primary_event")
