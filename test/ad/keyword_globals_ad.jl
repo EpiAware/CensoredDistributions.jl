@@ -1,5 +1,5 @@
-# Enzyme forward can take a float passed by keyword as its own derivative, when
-# it is a global variable that is not `const` and the call is not inlined.
+# A number passed by keyword from a global variable that is not `const` must have
+# no derivative.
 @testitem "Enzyme forward with bounds from global variables" tags = [
     :ad, :enzyme, :enzyme_forward,
 ] begin
