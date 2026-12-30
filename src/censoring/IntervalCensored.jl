@@ -963,7 +963,8 @@ The mean of the values recorded, which are the starts of the intervals.
 It is a sum over the intervals. A law with no upper or lower end is summed until
 what is left is about 1e-7 of the result, judged from how fast the last parts
 fall. A law that needs more than 262,144 intervals for that, such as one with an
-infinite mean, gives an error. The variance is summed in the same way.
+infinite mean, gives an error. The variance, skewness and excess kurtosis are
+summed in the same way.
 "
 mean(d::IntervalCensored) = _score(_interval_mean, d)
 function _interval_mean(d)
@@ -980,25 +981,12 @@ function _central_moment(d, order)
     return sum((values .- centre) .^ order .* masses)
 end
 
-@doc "
-
-The skewness of the values recorded, summed as for [`mean`](@ref).
-
-See also: [`var`](@ref), [`kurtosis`](@ref)
-"
 skewness(d::IntervalCensored) = _score(_interval_skewness, d)
 function _interval_skewness(d)
     spread = _central_moment(d, 2)
     return _central_moment(d, 3) / (spread * sqrt(spread))
 end
 
-@doc "
-
-The excess kurtosis of the values recorded, which is zero for a `Normal`, summed
-as for [`mean`](@ref).
-
-See also: [`var`](@ref), [`skewness`](@ref)
-"
 kurtosis(d::IntervalCensored) = _score(_interval_kurtosis, d)
 _interval_kurtosis(d) = _central_moment(d, 4) / _central_moment(d, 2)^2 - 3
 
