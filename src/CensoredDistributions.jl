@@ -29,7 +29,7 @@ using DocStringExtensions: @template, DOCSTRING, EXPORTS, IMPORTS, TYPEDEF,
 using Random: AbstractRNG, default_rng, randexp, Xoshiro
 
 # Import functions that we extend (for method extension)
-import Distributions: params, insupport, pdf, logpdf, cdf, logcdf,
+import Distributions: params, insupport, support, pdf, logpdf, cdf, logcdf,
     ccdf, logccdf, quantile, mean, var, std, skewness, kurtosis, median,
     sampler, loglikelihood, truncated, censored
 # Import from Base for functions we extend that are re-exported by Distributions
