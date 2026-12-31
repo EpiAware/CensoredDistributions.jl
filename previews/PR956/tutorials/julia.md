@@ -1,0 +1,28 @@
+# Getting Started with Julia
+
+For installing Julia, setting up an editor, working with Julia environments, a productive REPL, and common setup problems, see [Using Julia](https://epiaware.org/using-julia) on the EpiAware site.
+
+## Working with CensoredDistributions.jl
+
+### Installing and using the package
+
+```julia
+julia> ]
+(@v1.12) pkg> add CensoredDistributions
+julia> using CensoredDistributions
+
+# Start using the package
+julia> using Distributions
+julia> primary_censored(Gamma(2, 1), Uniform(0, 1))
+```
+
+### Working with the tutorials
+
+The [tutorials](/tutorials/index#tutorials) are Literate.jl scripts that can be run directly in the REPL or as standalone Julia scripts. [Set up](/tutorials/index#setup) shows how to get the packages they load.
+
+## Next steps
+- Work through the [tutorials](/tutorials/index#tutorials) to learn CensoredDistributions.jl.
+
+- Explore the [API documentation](/lib/public#Public-API).
+
+- To contribute, read the [Contributing guide](/developer/contributing#contributing) and [Developer FAQ](/developer/faq#developer-faq), which cover the package's `task` commands.

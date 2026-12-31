@@ -1,0 +1,746 @@
+# Public API — CensoredDistributions.jl
+
+## `AbstractPrimaryCensored`
+
+    AbstractPrimaryCensored
+
+Supertype of the primary-censored family the package dispatches on:
+`PrimaryCensored` (the primary-event-censored delay) and the latent
+`PrimaryConditional` (the secondary conditioned on a realised primary). Core CD,
+distinct from interval censoring, and it stays in the package. Univariate and
+continuous, so non-parametric.
+
+Required of a concrete subtype:
+
+- `get_dist(d)` — the underlying delay distribution;
+- `params(d)`;
+- `logpdf(d, x)` finite on its support;
+- `Base.show(io, d)`.
+
+`double_interval_censored` is a constructor function, not a type: it returns a
+pipeline (`interval_censored(truncated(primary_censored(...)))`) whose object
+type is the outer wrapper, so there is no `DoubleIntervalCensored` type to place
+under this supertype.
+
+## `AbstractSolverMethod`
+
+
+Abstract type for solver methods used in CDF/PDF computation.
+
+Subtypes determine whether analytical solutions are preferred or
+numerical integration is forced.
+
+# See also
+- [`AnalyticalSolver`](@ref): prefer closed forms, fall back to
+  quadrature.
+- [`NumericSolver`](@ref): always use quadrature.
+
+## `AnalyticalSolver`
+
+
+Solver that attempts analytical solutions when available, falling back to
+numerical integration.
+
+Stores a numerical integration solver for use when no analytical solution
+exists for a given distribution pair. When the numeric path is reached the
+stored payload is honoured: the default `GaussLegendre(; n = 64)` keeps the
+native quantile-panelled quadrature, a custom `GaussLegendre(n)` raises the
+nodal accuracy, and an Integrals.jl algorithm (with the extension loaded)
+routes the integration window through `IntegralProblem`/`solve`.
+
+# See also
+- [`NumericSolver`](@ref): force the quadrature path.
+- [`GaussLegendre`](@ref): the default fallback quadrature solver.
+
+## `CensoringIndicator`
+
+
+
+A distribution wrapper that lets a per-record `Bool` flag select, at
+scoring time, between the density of a distribution's censored (or
+truncated, or interval-censored) form and the exact density of its
+unwrapped form.
+
+A dataset often mixes exact observations with bounded ones: some records
+observed precisely, others only known to fall in an interval, or only
+known to not yet have occurred by some time. `CensoringIndicator` lets
+such a dataset be scored in one pass without splitting the data by
+observation type: the wrapped distribution `dist` supplies the bounded
+(censored) contribution directly, and its unwrapped form (via
+[`get_dist`](@ref)) supplies the exact contribution.
+
+`pdf`, `logpdf`, `cdf`, `logcdf`, `ccdf`, and `logccdf` all recognise a
+joint observation `(value, censored)` and dispatch on `censored` the same
+way; `quantile`, sampling, and the other basic distribution methods take
+no observation to branch on, so they delegate directly to the wrapped
+`dist`, exactly as if no indicator had been supplied.
+
+# Examples
+```julia
+using CensoredDistributions, Distributions
+
+# A LogNormal delay, interval-censored to whole-day bins.
+delay = LogNormal(1.5, 0.75)
+ic = interval_censored(delay, 1.0)
+d = indicate_censoring(ic)
+
+# A record only known to fall in its day-bin scores against the
+# interval-censored form, identically to a censored leaf with no
+# indicator.
+logpdf(d, (value = 2.0, censored = true)) == logpdf(ic, 2.0)
+
+# ... while a record observed exactly scores against the underlying
+# LogNormal.
+logpdf(d, (value = 2.0, censored = false))
+```
+
+## `ExponentiallyTilted`
+
+
+A continuous distribution on interval [min, max] with exponential tilting
+controlled by parameter r. This distribution generalises the uniform
+distribution by allowing exponential weighting of values within the interval.
+
+# Mathematical Definition
+
+The probability density function is:
+```math
+f(x) = \frac{r \exp(r(x - \text{min}))}{(\exp(r(\text{max} - \text{min})) - 1)}
+```
+for x ∈ [min, max] and r ≠ 0.
+
+The cumulative distribution function is:
+```math
+F(x) = \frac{\exp(r(x - \text{min})) - 1}{\exp(r(\text{max} - \text{min})) - 1}
+```
+for x ∈ [min, max].
+
+The quantile function (inverse CDF) is:
+```math
+F^{-1}(p) = \text{min} +
+\frac{1}{r} \log\left(1 + p(\exp(r(\text{max} - \text{min})) - 1)\right)
+```
+for p ∈ [0, 1].
+
+When r → 0, all functions reduce to the uniform distribution on [min, max].
+- For r > 0: distribution is tilted towards higher values (increasing density)
+- For r < 0: distribution is tilted towards lower values (decreasing density)
+
+
+
+Create an exponentially tilted distribution.
+
+An exponentially tilted distribution on interval [min, max] with growth rate r.
+For r > 0, the distribution is tilted towards higher values; for r < 0, towards
+lower values. When r ≈ 0, it approaches a uniform distribution.
+
+# Examples
+```julia
+using CensoredDistributions, Distributions
+
+# Exponentially increasing distribution
+d1 = ExponentiallyTilted(0.0, 1.0, 2.0)
+pdf(d1, 0.5)
+
+# Nearly uniform distribution (small r)
+d3 = ExponentiallyTilted(0.0, 1.0, 1e-10)
+rand(d3, 5)
+```
+
+## `IntervalCensored`
+
+
+
+Interval-censored distribution where continuous values are observed only within
+intervals.
+
+Supports both:
+- Regular intervals: fixed-width intervals (e.g., daily reporting)
+- Arbitrary intervals: custom interval boundaries
+
+## `Latent`
+
+
+
+Latent-variable wrapper turning a primary-censored delay into its latent
+representation, sampling the primary event time rather than integrating it out.
+
+A latent primary-censored delay is multivariate over the event times
+`[primary, observed]`: the primary event time is a sampled latent variable
+rather than integrated out. `rand` produces `[primary, observed]` and
+`logpdf([primary, observed])` is the primary prior plus the conditional of the
+observed time given the primary.
+
+Marginal versus latent is dispatch on the type: the plain
+[`PrimaryCensored`](@ref) is the univariate marginal default, and wrapping it in
+`Latent` selects the latent representation. Construct via [`latent`](@ref).
+
+The `dist` field holds the wrapped primary-censored distribution.
+
+# See also
+- [`latent`](@ref): constructor
+- [`PrimaryConditional`](@ref): the distribution of the observed time given the
+  primary, scored and sampled here
+- [`get_primary_event`](@ref): the primary prior sampled here
+
+## `NumericSolver`
+
+
+Solver that always uses numerical integration.
+
+Forces numerical computation even when analytical solutions are available,
+useful for testing and validation.
+
+The `solver` field contains the numerical integration solver to use, and it
+is honoured by the numeric path: the default payload
+`GaussLegendre(; n = 64)` keeps the native quantile-panelled quadrature, a
+custom `GaussLegendre(n)` raises the nodal accuracy, and an Integrals.jl
+algorithm (with the extension loaded) routes the integration window
+through `IntegralProblem`/`solve`.
+
+# See also
+- [`AnalyticalSolver`](@ref): the default, preferring closed forms.
+- [`GaussLegendre`](@ref): the default quadrature solver.
+
+## `PrimaryCensored`
+
+
+Represents the distribution of observed delays when the primary event time is
+subject to censoring.
+
+A thin wrapper over `ConvolvedDistributions.Convolved((primary_event, dist))`,
+held in the `convolved` field, to which every evaluation delegates.
+Keeping a dedicated type lets other packages dispatch on a primary-censored
+delay, and keeps the delay and primary event readable through
+[`get_dist`](@ref) and [`get_primary_event`](@ref).
+
+# See also
+- [`primary_censored`](@ref): Constructor function
+
+## `PrimaryConditional`
+
+
+
+Conditional distribution of the observed time given a realised primary `p`.
+
+For a primary-censored distribution `d` with delay `get_dist(d)`, the observed
+time is the primary plus the delay, so conditioning on a realised primary `p`
+shifts the delay: `logpdf` scores `logpdf(get_dist(d), y - p)` (support `y > p`)
+and `rand` returns `p + rand(get_dist(d))`.
+
+When the distribution also carries secondary interval censoring and/or
+truncation (a [`double_interval_censored`](@ref) pipeline), those modifiers are
+kept on the secondary: conditioning on `p` keeps the interval censoring and the
+truncation on the total time `p + delay`, rather than stripping to the bare
+continuous delay. When truncated, `PrimaryConditional` carries the marginal
+truncation normaliser ``Z_{\text{marg}} = P(L \le P + S \le U)`` (read from
+the pipeline's `Truncated` wrapper when present), so that
+`pdf(PrimaryEvent(d), p) * pdf(PrimaryConditional(d, p), y)` equals the exact
+truncated joint density and integrates over `p` to `pdf(marginal(d), y)`. For a
+fixed `p`, `sum_y pdf(PrimaryConditional(d, p), y) = Z_p / Z_{\text{marg}}`
+rather than `1`, while `rand` draws from the conditional total restricted to
+the truncation window.
+
+This is the single source of the conditional that [`Latent`](@ref) scores and
+samples: `logpdf(PrimaryConditional(d, p), y)` scores an observed `y` and
+`rand(PrimaryConditional(d, p))` draws one, with `p` the realised primary event
+time. It depends only on Distributions, so it plugs into a probabilistic program
+without pulling in Turing.
+
+The `dist` field holds the primary-censored distribution (or the
+interval/truncation pipeline over it); the `p` field holds the realised primary
+event time.
+
+# See also
+- [`Latent`](@ref): the joint that reuses this conditional
+- [`get_dist`](@ref): the delay distribution scored here
+
+
+
+Batched conditional distribution of observed delays given realised primaries.
+
+`PrimaryConditional(dists, ps)` is a multivariate distribution over a vector of
+per-record distributions, scoring each observed delay against its own primary in
+one pass, so `logpdf(PrimaryConditional(dists, ps), obs)` replaces a per-record
+loop. Per-record windows may differ. This complements the scalar
+`PrimaryConditional(dist, p::Real)` kernel (see the struct docstring).
+
+Each record's observed delay cannot precede its primary, so the secondary is
+truncated below by the primary (see [`get_primary_event`](@ref)); a primary at or
+after its whole interval is infeasible and scores `-Inf`.
+
+# Arguments
+- `dists`: a vector of per-record censored distributions.
+- `ps`: the realised primary event time per record.
+
+# See also
+- [`PrimaryEvent`](@ref): the distribution of the primary event times these
+  condition on.
+
+## `PrimaryEvent`
+
+
+
+Prior over the within-window primary event time(s) of a latent fit, extracted
+from the censored distribution(s) with [`get_primary_event`](@ref) so the user
+feeds the delay distribution and `PrimaryEvent` pulls out the primary.
+
+- `PrimaryEvent(d)` (scalar): the single record's primary prior,
+  `get_primary_event(d)`; `rand(PrimaryEvent(d))` draws its one primary.
+- `PrimaryEvent(dists)` (vector): the product of the per-record primary priors,
+  so the per-record windows may differ and `rand(PrimaryEvent(dists))` draws one
+  primary per record. The product form is a `Distributions.product_distribution`,
+  which links natively when used as a prior in a probabilistic program.
+
+# Arguments
+- `d` / `dists`: a censored distribution or a vector of them (for example
+  [`double_interval_censored`](@ref) distributions, optionally
+  [`latent`](@ref)-wrapped).
+
+# Examples
+```julia
+using CensoredDistributions, Distributions
+
+dists = [double_interval_censored(LogNormal(1.5, 0.75);
+             primary_event = Uniform(0, 1), upper = 8, interval = 1),
+    double_interval_censored(LogNormal(1.5, 0.75);
+        primary_event = Uniform(0, 3), upper = 12, interval = 3)]
+prior = PrimaryEvent(dists)   # product over the per-record primary priors
+ps = rand(prior)              # one primary per record
+logpdf(prior, ps)             # scored as a plain distribution
+PrimaryEvent(dists[1])        # scalar: one record's primary prior
+```
+
+# See also
+- [`PrimaryConditional`](@ref): the distribution of the observed delays given
+  these primaries.
+- [`get_primary_event`](@ref): the per-record primary prior read here.
+
+## `boundaries`
+
+
+The interval boundaries of `d`.
+
+Returns the interval width for regular intervals and the boundary vector for
+arbitrary intervals, exactly as passed to [`interval_censored`](@ref).
+
+# Examples
+```julia
+using CensoredDistributions, Distributions
+
+d = interval_censored(Normal(40, 20), [0, 18, 65, 100])
+CensoredDistributions.boundaries(d)
+```
+
+## `double_interval_censored`
+
+
+
+Create a distribution that combines primary interval censoring, optional truncation, and optional secondary interval censoring in the correct order.
+
+This is a convenience function that applies the following transformations in sequence:
+1. Primary event censoring using `primary_censored(dist, primary_event)`
+2. Truncation using `truncated(dist; lower=lower, upper=upper)` (if bounds are provided)
+3. Secondary interval censoring using `interval_censored(dist, interval)` (if interval is provided)
+
+The order of operations ensures mathematical correctness, particularly that truncation occurs before secondary interval censoring.
+
+# Arguments
+- `dist`: The delay distribution from primary event to observation
+
+# Keyword Arguments
+- `primary_event`: The primary event time distribution. Defaults to uniform distribution over [0, 1].
+- `lower`: Lower truncation bound. If `nothing`, no lower truncation is applied.
+- `upper`: Upper truncation bound (e.g., observation time `D`). If `nothing`, no upper truncation is applied.
+- `interval`: Secondary censoring interval width (e.g., daily reporting). If `nothing`, no interval censoring is applied.
+- `method`: Primary-censoring solver method, an [`AnalyticalSolver`](@ref) or [`NumericSolver`](@ref). Defaults to `AnalyticalSolver()`. Passing a concrete method keeps the return type concrete when the delay parameters are runtime values.
+- `solver`: Quadrature payload for the default `AnalyticalSolver`, used when `method` is not given; see [`primary_censored`](@ref).
+
+# Returns
+A composed distribution that can be used with all standard `Distributions.jl` methods (`rand`, `pdf`, `cdf`, etc.).
+
+# Examples
+```julia
+using CensoredDistributions, Distributions
+
+# Basic primary censoring only (uses default Uniform(0, 1))
+dist1 = double_interval_censored(LogNormal(1.5, 0.75))
+
+# Primary censoring + truncation
+dist2 = double_interval_censored(LogNormal(1.5, 0.75); upper=10)
+
+# Primary censoring + secondary interval censoring
+dist3 = double_interval_censored(LogNormal(1.5, 0.75); interval=1)
+
+# Full double interval censoring with truncation
+dist4 = double_interval_censored(LogNormal(1.5, 0.75); upper=10, interval=1)
+
+# Evaluate distribution functions and compute statistics
+pdf_at_3 = pdf(dist4, 3.0)        # probability density at 3 days
+cdf_at_7 = cdf(dist4, 7.0)        # P(X ≤ 7) with full censoring pipeline
+ccdf_at_5 = ccdf(dist4, 5.0)      # survival function
+q25 = quantile(dist4, 0.25)       # 25th percentile
+median_delay = quantile(dist4, 0.5)  # median
+q95 = quantile(dist4, 0.95)       # 95th percentile
+samples = rand(dist4, 100)        # random samples
+
+# Custom primary event distribution
+dist5 = double_interval_censored(LogNormal(1.5, 0.75); primary_event=Uniform(0, 2))
+```
+
+# Mathematical Background
+This function implements the complete workflow for handling censored delay distributions as described in [park2024estimating](@cite) and [charniga2024best](@cite):
+
+1. **Primary censoring**: Accounts for uncertainty in the primary event timing
+2. **Truncation**: Handles observation windows and finite study periods
+3. **Secondary censoring**: Models interval censoring effects (e.g., daily reporting)
+
+## `get_dist`
+
+
+The delay distribution of a primary-censored distribution.
+
+Returns the distribution of times from the primary event to observation.
+
+# Examples
+```julia
+using CensoredDistributions, Distributions
+
+get_dist(primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1)))
+```
+
+
+The continuous distribution an interval-censored distribution discretises.
+
+# Examples
+```julia
+using CensoredDistributions, Distributions
+
+get_dist(interval_censored(Normal(5, 2), 1.0))
+```
+
+
+Extract the delay distribution from a latent distribution.
+
+Walks censoring, truncation, and latent wrappers down to the underlying
+[`PrimaryCensored`](@ref) node and returns its delay distribution without
+stripping wrappers inside `PrimaryCensored`.
+
+
+Extract the delay distribution from a primary-conditional distribution.
+
+Walks censoring, truncation, and latent wrappers down to the underlying
+[`PrimaryCensored`](@ref) node so the returned delay matches [`Latent`](@ref)
+and [`PrimaryCensored`](@ref) regardless of intermediate wrappers.
+
+## `get_dist_recursive`
+
+    get_dist_recursive(d)
+
+The innermost base distribution beneath every wrapper of `d`.
+
+This is the fixed point of [`get_dist`](@ref): it unwraps one layer at a time
+until `get_dist` returns its argument.
+When a layer unwraps to a vector of distributions, as a `Product` does, the
+recursion is applied to each element and a vector is returned.
+Wrapper packages only add a [`get_dist`](@ref) method for their own types.
+
+# Arguments
+- `d`: a distribution, or a wrapper around one.
+
+# Examples
+```jldoctest
+using ConvolvedDistributions, Distributions
+
+d = truncated(truncated(Gamma(2.0, 1.5); upper = 8.0); upper = 4.0)
+ConvolvedDistributions.get_dist_recursive(d) == Gamma(2.0, 1.5)
+
+# output
+
+true
+```
+
+## `get_primary_event`
+
+
+Extract the primary event time distribution from a primary-censored distribution
+or a censoring, truncation, or latent pipeline over one.
+
+Returns the distribution of primary event times within the censoring window.
+For a [`double_interval_censored`](@ref) or [`latent`](@ref) pipeline, this
+walks the [`IntervalCensored`](@ref), `Truncated`, and [`Latent`](@ref)
+wrappers down to the underlying [`PrimaryCensored`](@ref) node.
+
+# Arguments
+- `d`: A primary-censored distribution (or pipeline over one).
+
+# Examples
+```julia
+using CensoredDistributions, Distributions
+
+d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1))
+CensoredDistributions.get_primary_event(d)
+```
+
+## `indicate_censoring`
+
+
+
+Wrap `dist` so that `pdf`, `logpdf`, `cdf`, `logcdf`, `ccdf`, and `logccdf`
+on a joint observation `(value, censored)` can select the censored
+contribution (`dist` itself) or the exact contribution (`dist` unwrapped
+one level via [`get_dist`](@ref)) per record.
+
+`dist` is typically already a censored, truncated, or interval-censored
+distribution (e.g. built with [`interval_censored`](@ref),
+[`primary_censored`](@ref), `Distributions.censored`, or
+`Distributions.truncated`); the exact contribution is derived from it via
+`get_dist`, so no second distribution needs to be constructed or kept in
+sync by the caller.
+
+# Arguments
+- `dist`: The (typically censored/truncated) distribution to wrap.
+
+# Examples
+```julia
+using CensoredDistributions, Distributions
+
+ic = interval_censored(LogNormal(1.5, 0.75), 1.0)
+d = indicate_censoring(ic)
+logpdf(d, (value = 2.0, censored = true))
+```
+
+# See also
+- [`CensoringIndicator`](@ref): the wrapper type this constructs.
+- [`get_dist`](@ref): how the exact contribution's distribution is derived.
+
+## `interval_censored`
+
+
+
+Construct an interval-censored distribution with regular intervals.
+
+Creates a distribution where observations are censored to regular intervals of
+width `interval`, starting from 0. For example, with `interval=1`, observations
+fall into [0,1), [1,2), [2,3), etc.
+
+# Arguments
+- `dist`: The underlying continuous distribution
+- `interval`: Width of regular intervals (must be positive)
+
+# Examples
+```julia
+using CensoredDistributions, Distributions
+
+# Daily reporting intervals
+d = interval_censored(Normal(5, 2), 1.0)
+
+# Evaluate distribution functions
+pdf_at_5 = pdf(d, 5.0)      # probability mass at interval containing 5
+q25 = quantile(d, 0.25)     # 25th percentile (interval boundary)
+```
+
+
+
+Construct an interval-censored distribution with arbitrary intervals.
+
+Creates a distribution where observations are censored to specified intervals
+defined by the boundaries. For example, with `boundaries=[0, 2, 5, 10]`,
+observations fall into [0,2), [2,5), or [5,10).
+
+# Arguments
+- `dist`: The underlying continuous distribution
+- `boundaries`: Vector of interval boundaries (must be sorted and strictly increasing, minimum length 2)
+
+# Examples
+```julia
+using CensoredDistributions, Distributions
+
+# Age groups: 0-18, 18-65, 65+
+age_dist = interval_censored(Normal(40, 20), [0, 18, 65, 100])
+q75 = quantile(age_dist, 0.75)     # 75th percentile (boundary value)
+```
+
+## `interval_width`
+
+
+The width of the regular intervals `d` censors to.
+
+Only defined when [`is_regular_intervals`](@ref) is `true`.
+
+# Examples
+```julia
+using CensoredDistributions, Distributions
+
+d = interval_censored(Normal(5, 2), 0.5)
+CensoredDistributions.interval_width(d)
+```
+
+## `is_regular_intervals`
+
+
+Whether `d` censors to regular intervals of a fixed width.
+
+Returns `true` when `d` was built from a single interval width and `false` when
+it was built from a vector of boundaries.
+
+# Examples
+```julia
+using CensoredDistributions, Distributions
+
+d = interval_censored(Normal(5, 2), 1.0)
+CensoredDistributions.is_regular_intervals(d)
+```
+
+## `latent`
+
+
+
+Turn a primary-censored distribution into its latent representation.
+
+Returns a [`Latent`](@ref) multivariate distribution over `[primary, observed]`.
+A draw is a labelled `NamedTuple` `(primary = ..., observed = ...)`.
+
+# Arguments
+- `d`: A primary-censored distribution (for example from
+  [`primary_censored`](@ref)).
+
+# Examples
+```julia
+using CensoredDistributions, Distributions
+
+d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1))
+ld = latent(d)
+rand(ld)
+```
+
+# See also
+- [`marginal`](@ref): the inverse, recovering the wrapped marginal
+  distribution.
+
+## `marginal`
+
+
+
+Recover the marginal distribution a [`latent`](@ref) wraps (the inverse of
+`latent`).
+
+`marginal(d)` is the inverse of [`latent`](@ref): it unwraps a [`Latent`](@ref)
+back to the marginal distribution it carries, so `marginal(latent(d)) == d`. It
+is idempotent, so a distribution that is not a `Latent` is returned unchanged,
+giving
+`marginal(d) == d` and `marginal(marginal(x)) == marginal(x)`. Use it to move
+from the per-event latent view back to the collapsed marginal observed view.
+
+# Arguments
+- `d`: A [`Latent`](@ref) to unwrap, or any distribution (returned unchanged).
+
+# Examples
+```julia
+using CensoredDistributions, Distributions
+
+d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1))
+marginal(latent(d)) == d
+```
+
+# See also
+- [`latent`](@ref): the forward direction this inverts.
+
+## `primary_censored`
+
+
+Create a primary event censored distribution.
+
+Models a process where a primary event occurs within a censoring window,
+followed by a delay. The primary event time is not observed directly but is
+known to fall within the censoring distribution's support. The observed time is
+the sum of the primary event time and the delay.
+
+# Method Selection
+
+The distribution wraps `ConvolvedDistributions.Convolved((primary_event, dist))`
+and every evaluation delegates to it.
+The `method` selects the evaluation path:
+- [`AnalyticalSolver`](@ref) (the default): closed forms where
+  ConvolvedDistributions has one for the pair (for a `Uniform` primary event
+  these include Gamma, LogNormal, Weibull, Exponential, Normal, Beta, Erlang,
+  Chisq, Pareto and InverseGamma delays), falling back to quadrature
+  otherwise.
+- [`NumericSolver`](@ref): always uses quadrature, which may be useful for
+  certain AD backends or when debugging.
+
+Both take the quadrature payload used on the numeric path, e.g.
+`NumericSolver(QuadGKJL())` with Integrals.jl loaded.
+
+# Arguments
+- `dist`: The delay distribution from primary event to observation
+- `primary_event`: The distribution of primary event times within the window
+
+# Keyword Arguments
+- `method`: The solver method, an [`AnalyticalSolver`](@ref) or
+  [`NumericSolver`](@ref). Defaults to `AnalyticalSolver(solver)`.
+- `solver`: Quadrature payload for the default `AnalyticalSolver`, used when
+  `method` is not given. Defaults to ConvolvedDistributions' Gauss-Legendre
+  rule; pass e.g. `QuadGKJL()` (with Integrals.jl loaded) for adaptive
+  accuracy. Give either `method` or `solver`, not both.
+
+This is useful for modeling:
+- Infection-to-symptom onset times when infection time is uncertain
+- Exposure-to-outcome delays with uncertain exposure timing
+- Any process where the initiating event time has uncertainty
+
+# Examples
+```julia
+using CensoredDistributions, Distributions
+
+# Incubation period (delay) with uncertain infection time (primary event)
+incubation = LogNormal(1.5, 0.75)  # Delay distribution
+infection_window = Uniform(0, 1)    # Daily infection window
+d = primary_censored(incubation, infection_window)
+
+# Evaluate distribution functions
+pdf_at_2 = pdf(d, 2.0)    # probability density at 2 days
+cdf_at_5 = cdf(d, 5.0)    # cumulative probability by 5 days
+q50 = quantile(d, 0.5)    # median
+
+# Force numeric integration for debugging or AD compatibility
+d_numeric = primary_censored(incubation, infection_window;
+    method = NumericSolver())
+```
+
+# See also
+- [`PrimaryCensored`](@ref): The returned type
+
+
+
+Create a primary event censored distribution with keyword arguments.
+
+This is a convenience version of `primary_censored` that uses keyword arguments
+for consistency with `double_interval_censored`. The primary event distribution
+defaults to `Uniform(0, 1)`.
+
+# Examples
+```julia
+using CensoredDistributions, Distributions
+
+# Using default Uniform(0, 1) primary event
+d1 = primary_censored(LogNormal(1.5, 0.75))
+
+# Custom primary event distribution
+d2 = primary_censored(LogNormal(1.5, 0.75); primary_event=Uniform(0, 2))
+```
+
+## `solver_method`
+
+
+The solver method `d` uses for evaluation.
+
+Returns an [`AnalyticalSolver`](@ref) or a [`NumericSolver`](@ref).
+
+# Examples
+```julia
+using CensoredDistributions, Distributions
+
+d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1))
+CensoredDistributions.solver_method(d)
+```

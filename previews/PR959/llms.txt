@@ -1,0 +1,65 @@
+# CensoredDistributions.jl
+
+Base URL: https://censoreddistributions.epiaware.org/previews/PR959/
+
+Repository: https://github.com/EpiAware/CensoredDistributions.jl. Load only the individual `.md` pages needed for your task, or query live installed docstrings with `@doc CensoredDistributions.<symbol>`.
+
+### Public API
+
+Full signatures and docstrings live in [Public API](lib/public.md) or via `@doc CensoredDistributions.<symbol>`.
+
+- `AbstractPrimaryCensored`: Supertype of the primary-censored family the package dispatches on: `PrimaryCensored` (the primary-event-censored delay) and the latent `PrimaryConditional` (the secondary conditioned on a realised primary).
+- `AbstractSolverMethod`: Abstract type for solver methods used in CDF/PDF computation.
+- `AnalyticalSolver`: Solver that attempts analytical solutions when available, falling back to numerical integration.
+- `CensoringIndicator`: A distribution wrapper that lets a per-record `Bool` flag select, at scoring time, between the density of a distribution's censored (or truncated, or interval-censored) form and the exact density of its unwrapped form.
+- `ExponentiallyTilted`: A continuous distribution on interval [min, max] with exponential tilting controlled by parameter r.
+- `IntervalCensored`: Interval-censored distribution where continuous values are observed only within intervals.
+- `Latent`: Latent-variable wrapper turning a primary-censored delay into its latent representation, sampling the primary event time rather than integrating it out.
+- `NumericSolver`: Solver that always uses numerical integration.
+- `PrimaryCensored`: Represents the distribution of observed delays when the primary event time is subject to censoring.
+- `PrimaryConditional`: Conditional distribution of the observed time given a realised primary `p`.
+- `PrimaryEvent`: Prior over the within-window primary event time(s) of a latent fit, extracted from the censored distribution(s) with `get_primary_event` so the user feeds the delay distribution and `PrimaryEvent` pulls out the primary.
+- `boundaries`: The interval boundaries of `d`.
+- `double_interval_censored`: Create a distribution that combines primary interval censoring, optional truncation, and optional secondary interval censoring in the correct order.
+- `get_dist`: The delay distribution of a primary-censored distribution.
+- `get_dist_recursive`: The innermost base distribution beneath every wrapper of `d`.
+- `get_primary_event`: Extract the primary event time distribution from a primary-censored distribution or a censoring, truncation, or latent pipeline over one.
+- `indicate_censoring`: Wrap `dist` so that `pdf`, `logpdf`, `cdf`, `logcdf`, `ccdf`, and `logccdf` on a joint observation `(value, censored)` can select the censored contribution (`dist` itself) or the exact contribution (`dist` unwrapped one level via `get_dist`) per record.
+- `interval_censored`: Construct an interval-censored distribution with regular intervals.
+- `interval_width`: The width of the regular intervals `d` censors to.
+- `is_regular_intervals`: Whether `d` censors to regular intervals of a fixed width.
+- `latent`: Turn a primary-censored distribution into its latent representation.
+- `marginal`: Recover the marginal distribution a `latent` wraps (the inverse of `latent`).
+- `primary_censored`: Create a primary event censored distribution.
+- `solver_method`: The solver method `d` uses for evaluation.
+
+## Overview
+
+- [Release notes](release-notes.md): Every release of this package is published as a GitHub release.
+
+## Getting started
+
+- [Overview](getting-started/index.md): Welcome to the `CensoredDistributions` documentation!
+- [Installation](getting-started/installation.md): `CensoredDistributions` is available in the Julia registry.
+- [Analytical CDF solutions](getting-started/tutorials/analytical-primarycensored-cdfs.md): This tutorial demonstrates the analytical CDF solutions available in CensoredDistributions.jl.
+- [Exponentially tilted primary events](getting-started/tutorials/exponentially-tilted-primary-events.md): We'll demonstrate how epidemic growth creates additional bias in observed delay distributions through primary event censoring - distinct from truncation bias.
+- [Fitting with Turing.jl](getting-started/tutorials/fitting-with-turing.md): We'll demonstrate how to use `CensoredDistributions.jl` in conjunction with Turing.jl for Bayesian inference of epidemiological delay distributions.
+- [Julia](getting-started/julia.md): For installing Julia, setting up an editor, working with Julia environments, a productive REPL, and common setup problems, see [Using Julia](https://epiaware.org/using-julia) on the EpiAware site.
+- [FAQ](getting-started/faq.md): This page contains frequently asked questions about CensoredDistributions.jl.
+
+## Modules
+
+- [Public API](lib/public.md): Full public API reference for CensoredDistributions.jl.
+- [Internal API](lib/internals.md): Internal implementation documentation for CensoredDistributions.jl.
+
+## Benchmarks
+
+- [AD comparison](benchmarks/ad-comparison.md): What each AD backend costs on CensoredDistributions.jl's shared AD scenario set.
+
+## Development
+
+- [Overview](developer/index.md): Welcome to the CensoredDistributions.jl developer documentation.
+- [Contributing](developer/contributing.md): This page details the guidelines that should be followed when contributing to CensoredDistributions.jl.
+- [Developer FAQ](developer/faq.md): This page contains frequently asked questions for developers and contributors to CensoredDistributions.jl.
+- [Release process](developer/release-process.md): CensoredDistributions.jl follows a hybrid approach to release documentation, combining the Julia ecosystem's standard practices with a news file for major releases.
+
