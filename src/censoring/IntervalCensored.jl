@@ -270,18 +270,18 @@ julia> support(fortnights)
 0:14:56
 ```
 """
-function Distributions.support(
+function support(
         d::IntervalCensored{D, <:AbstractVector}
     ) where {D}
     return filter(x -> minimum(d) <= x <= maximum(d), d.boundaries)
 end
-Distributions.support(d::IntervalCensored{D, <:Real}) where {D} =
+support(d::IntervalCensored{D, <:Real}) where {D} =
     _recorded_between(d.boundaries, minimum(d), maximum(d))
-Distributions.support(
+support(
     d::Truncated{<:IntervalCensored{D, <:Real}}
 ) where {D} =
     _recorded_between(d.untruncated.boundaries, minimum(d), maximum(d))
-function Distributions.support(
+function support(
         d::Truncated{<:IntervalCensored{D, <:AbstractVector}}
     ) where {D}
     return filter(x -> minimum(d) <= x <= maximum(d), d.untruncated.boundaries)
