@@ -33,12 +33,25 @@ EpiAwarePackageTools.test_source_pins(
 # say) runs on every shard instead and takes its share there. Unset, every
 # matched item runs. See `EpiAwarePackageTools.ad_shard_filter`.
 selected = Symbol.(ARGS)
-# The extension load check belongs to no backend, so it runs in the job of the
-# first one. A backend's own items alone decide whether its tag matched.
+# An item with no backend tag is in no backend's job, so it runs in the job of
+# the first one, as the extension load check does. A backend's own items alone
+# decide whether its tag matched.
+backend_tags = (
+    :forwarddiff,
+    :reversediff,
+    :reversediff_compiled,
+    :enzyme_forward,
+    :enzyme_reverse,
+    :enzyme_forward_runtime,
+    :enzyme_reverse_runtime,
+    :mooncake_reverse,
+    :mooncake_forward,
+    :reactant,
+)
 first_backend = :forwarddiff
 tagged(ti) = any(in(ti.tags), selected)
-extension_check(ti) = :ad_extensions in ti.tags && first_backend in selected
-wanted(ti) = isempty(selected) || tagged(ti) || extension_check(ti)
+unclaimed(ti) = first_backend in selected && isdisjoint(ti.tags, backend_tags)
+wanted(ti) = isempty(selected) || tagged(ti) || unclaimed(ti)
 in_shard = EpiAwarePackageTools.ad_shard_filter(@__DIR__, wanted)
 
 if isempty(ARGS)
