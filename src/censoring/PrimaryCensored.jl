@@ -1,4 +1,4 @@
-@doc "
+@doc raw"""
 
 Create a primary event censored distribution.
 
@@ -9,286 +9,386 @@ the sum of the primary event time and the delay.
 
 # Method Selection
 
-The CDF computation is handled by `primarycensored_cdf`, which dispatches on
-the `method`:
-- [`AnalyticalSolver`](@ref) (the default): closed-form solutions for these
-  distribution pairs with Uniform primary events, falling back to numeric
-  quadrature otherwise:
-  - `Gamma` delay distribution
-  - `LogNormal` delay distribution
-  - `Weibull` delay distribution
-- [`NumericSolver`](@ref): always uses quadrature integration, which may be
-  necessary for certain AD backends or when debugging.
+The distribution wraps `ConvolvedDistributions.Convolved((primary_event, dist))`
+and every evaluation delegates to it.
+The `method` keyword selects the evaluation path and carries the quadrature
+payload, exactly as in ConvolvedDistributions (import the solver types from
+there):
+- `AnalyticalSolver(payload)` (the default): closed forms where
+  ConvolvedDistributions has one for the pair (for a `Uniform` primary event
+  these include Gamma, LogNormal, Weibull, Exponential, Normal, Beta, Erlang,
+  Chisq, Pareto and InverseGamma delays), falling back to quadrature
+  otherwise.
+- `NumericSolver(payload)`: always uses quadrature, which may be useful for
+  certain AD backends or when debugging.
 
-Passing the solver method as a concrete object keeps the return type concrete
-even when the delay parameters are runtime values (e.g. inside a probabilistic
-model), so it is preferred over the deprecated `force_numeric` flag.
+The payload is the quadrature rule. The default uses a short integral beside a
+`Uniform` or an exponentially tilted primary event. A rule you choose, such as
+`method = NumericSolver(GaussLegendre(; n = 32))`, or `QuadGKJL()` with
+Integrals.jl loaded, is used as given and is slower there. A `MixtureModel`
+delay is evaluated one component at a time.
 
 # Arguments
 - `dist`: The delay distribution from primary event to observation
 - `primary_event`: The distribution of primary event times within the window
 
 # Keyword Arguments
-- `method`: The solver method, an [`AnalyticalSolver`](@ref) or
-  [`NumericSolver`](@ref). Defaults to `AnalyticalSolver()`. Each takes an
-  optional quadrature solver, e.g. `NumericSolver(QuadGKJL())`.
-- `solver`: Quadrature solver used when `method` is not given (default:
-  `GaussLegendre(; n = 64)`, AD-friendly; pass `QuadGKJL()` for adaptive
-  accuracy).
-- `force_numeric`: Deprecated. Pass `method = NumericSolver()` instead.
+- `method`: The solver method and its quadrature payload (see above). Defaults
+  to `AnalyticalSolver()`.
 
-This is useful for modeling:
+This is useful for modelling:
 - Infection-to-symptom onset times when infection time is uncertain
 - Exposure-to-outcome delays with uncertain exposure timing
 - Any process where the initiating event time has uncertainty
 
 # Examples
-```@example
-using CensoredDistributions, Distributions
+```jldoctest
+julia> using CensoredDistributions, Distributions
 
-# Incubation period (delay) with uncertain infection time (primary event)
-incubation = LogNormal(1.5, 0.75)  # Delay distribution
-infection_window = Uniform(0, 1)    # Daily infection window
-d = primary_censored(incubation, infection_window)
+julia> incubation = LogNormal(1.5, 0.75);  # delay distribution
 
-# Evaluate distribution functions
-pdf_at_2 = pdf(d, 2.0)    # probability density at 2 days
-cdf_at_5 = cdf(d, 5.0)    # cumulative probability by 5 days
-q50 = quantile(d, 0.5)    # median
+julia> infection_window = Uniform(0, 1);  # daily infection window
 
-# Force numeric integration for debugging or AD compatibility
-d_numeric = primary_censored(incubation, infection_window;
-    method = NumericSolver())
+julia> d = primary_censored(incubation, infection_window);
+
+julia> round(pdf(d, 2.0); digits = 4)  # density at 2 days
+0.1183
+
+julia> round(cdf(d, 5.0); digits = 4)  # probability by 5 days
+0.5011
+
+julia> round(quantile(d, 0.5); digits = 4)  # median
+4.991
+
+julia> using ConvolvedDistributions: NumericSolver
+
+julia> d_numeric = primary_censored(incubation, infection_window;
+                                    method = NumericSolver());
+
+julia> round(cdf(d_numeric, 5.0); digits = 4)
+0.5011
 ```
 
 # See also
-- [`primarycensored_cdf`](@ref): The underlying CDF computation with method dispatch
-"
-function primary_censored(
-        dist, primary_event;
-        method::Union{AbstractSolverMethod, Nothing} = nothing,
-        solver = GaussLegendre(; n = 64), force_numeric = nothing)
-    _check_dist(dist, "dist")
-    _check_dist(primary_event, "primary_event")
-    resolved = _resolve_solver_method(method, solver, force_numeric)
-    return PrimaryCensored(dist, primary_event, resolved)
+- [`PrimaryCensored`](@ref): The returned type
+"""
+function primary_censored(dist, primary_event; method = AnalyticalSolver())
+    method isa AbstractSolverMethod || throw(
+        ArgumentError(
+            "`method` must be a ConvolvedDistributions solver method (e.g. " *
+                "AnalyticalSolver or NumericSolver), got " * repr(method)
+        )
+    )
+    return PrimaryCensored(dist, primary_event, method)
+end
+primary_censored(dist; kwargs...) = _throw_no_window(primary_censored)
+function _throw_no_window(f)
+    throw(
+        ArgumentError(
+            "`$f` needs the window of the primary event as its second " *
+                "argument, such as `Uniform(0, 1)` for an event known to " *
+                "the day"
+        )
+    )
 end
 
-@doc "
-
-Create a primary event censored distribution with keyword arguments.
-
-This is a convenience version of `primary_censored` that uses keyword arguments
-for consistency with `double_interval_censored`. The primary event distribution
-defaults to `Uniform(0, 1)`.
-
-# Examples
-```@example
-using CensoredDistributions, Distributions
-
-# Using default Uniform(0, 1) primary event
-d1 = primary_censored(LogNormal(1.5, 0.75))
-
-# Custom primary event distribution
-d2 = primary_censored(LogNormal(1.5, 0.75); primary_event=Uniform(0, 2))
-```
-"
-function primary_censored(
-        dist;
-        primary_event = Uniform(0, 1),
-        method::Union{AbstractSolverMethod, Nothing} = nothing,
-        solver = GaussLegendre(; n = 64), force_numeric = nothing)
-    return primary_censored(dist, primary_event; method = method,
-        solver = solver, force_numeric = force_numeric)
-end
-
-@doc "
+@doc raw"""
 
 Represents the distribution of observed delays when the primary event time is
 subject to censoring.
 
-The `dist` field contains the delay distribution from primary event to observation.
-The `primary_event` field contains the primary event time distribution.
-The `method` field determines computation strategy:
-- `AnalyticalSolver`: Uses closed-form solutions when available (Gamma,
-  LogNormal, Weibull with Uniform primary), falls back to numeric otherwise
-- `NumericSolver`: Always uses quadrature integration
+Every evaluation delegates to
+`ConvolvedDistributions.Convolved((primary_event, dist), method)`.
+Keeping a dedicated type lets other packages dispatch on a primary-censored
+delay, and keeps the delay and primary event readable through
+[`get_dist`](@ref) and [`get_primary_event`](@ref).
+
+# Examples
+```jldoctest
+julia> using CensoredDistributions, Distributions
+
+julia> d = primary_censored(Gamma(2.0, 1.5), Uniform(0, 1));
+
+julia> d isa CensoredDistributions.PrimaryCensored
+true
+
+julia> get_dist(d)
+Gamma distribution
+Parameters:
+  α = 2.0
+  θ = 1.5
+
+julia> round(cdf(d, 3.0); digits = 4)
+0.494
+```
 
 # See also
 - [`primary_censored`](@ref): Constructor function
-- [`primarycensored_cdf`](@ref): CDF computation with method dispatch
-"
+"""
 struct PrimaryCensored{D1, D2, M <: AbstractSolverMethod} <:
-       UnivariateDistribution{Continuous}
+    AbstractPrimaryCensored
     "The delay distribution from primary event to observation."
     dist::D1
     "The primary event time distribution."
     primary_event::D2
-    "The solver method for CDF computation."
+    "The ConvolvedDistributions solver method used for evaluation."
     method::M
 
     function PrimaryCensored(
-            dist::D1, primary_event::D2, method::M) where {
-            D1, D2, M <: AbstractSolverMethod}
+            dist::D1, primary_event::D2,
+            method::M = AnalyticalSolver()
+        ) where {D1, D2, M <: AbstractSolverMethod}
         _check_dist(dist, "dist")
         _check_dist(primary_event, "primary_event")
-        new{D1, D2, M}(dist, primary_event, method)
+        # `convolved` refuses a discrete law it would integrate past. Checking
+        # the types first keeps that check out of the gradient of other laws.
+        if _is_discrete(dist) || _is_discrete(primary_event)
+            convolved((primary_event, dist); method = method)
+        end
+        return new{D1, D2, M}(dist, primary_event, method)
     end
 end
 
-function params(d::PrimaryCensored)
-    d0params = _params(get_dist(d))
-    d1params = _params(d.primary_event)
-    return (d0params..., d1params...)
+# `convolved` knows the sums with a discrete law that have a form of their own,
+# such as a shift for a `Dirac` delay. The types decide, as in the constructor.
+function _convolved(d::PrimaryCensored)
+    parts = (d.primary_event, d.dist)
+    if _is_discrete(d.dist) || _is_discrete(d.primary_event)
+        return convolved(parts; method = d.method)
+    end
+    return Convolved(parts, d.method)
 end
 
+params(d::PrimaryCensored) = (_params(d.dist)..., _params(d.primary_event)...)
+
+@doc raw"""
+
+The solver method `d` uses for evaluation.
+
+Returns a ConvolvedDistributions solver method, e.g. `AnalyticalSolver` or
+`NumericSolver`.
+
+# Examples
+```jldoctest
+julia> using CensoredDistributions, Distributions
+
+julia> using ConvolvedDistributions: AnalyticalSolver
+
+julia> d = primary_censored(LogNormal(1.5, 0.75), Uniform(0, 1));
+
+julia> CensoredDistributions.solver_method(d) isa AnalyticalSolver
+true
+```
+"""
+solver_method(d::PrimaryCensored) = d.method
+
+# Duck-typed components may not define `eltype`; `_dist_eltype` reads that as
+# Float64 rather than `Any`.
 function Base.eltype(::Type{<:PrimaryCensored{D1, D2}}) where {D1, D2}
     return promote_type(_dist_eltype(D1), _dist_eltype(D2))
 end
 function Distributions.partype(d::PrimaryCensored)
-    return promote_type(_partype(get_dist(d)), _partype(d.primary_event))
-end
-minimum(d::PrimaryCensored) = minimum(get_dist(d))
-maximum(d::PrimaryCensored) = maximum(get_dist(d))
-insupport(d::PrimaryCensored, x::Real) = _insupport(get_dist(d), x)
-
-@doc "
-
-Compute the cumulative distribution function.
-
-See also: [`logcdf`](@ref)
-"
-function cdf(d::PrimaryCensored, x::Real)
-    primarycensored_cdf(get_dist(d), d.primary_event, x, d.method)
+    return promote_type(_held_partype(d.dist), _partype(d.primary_event))
 end
 
-@doc "
+# Support, moments and evaluation delegate to the convolution.
+minimum(d::PrimaryCensored) = minimum(_convolved(d))
+maximum(d::PrimaryCensored) = maximum(_convolved(d))
+insupport(d::PrimaryCensored, x::Real) = insupport(_convolved(d), x)
+mean(d::PrimaryCensored) = mean(_convolved(d))
+var(d::PrimaryCensored) = var(_convolved(d))
+cumulants(d::PrimaryCensored) = cumulants(_convolved(d))
+skewness(d::PrimaryCensored) = skewness(_convolved(d))
+kurtosis(d::PrimaryCensored) = kurtosis(_convolved(d))
 
-Compute the log cumulative distribution function.
+for f in (:cdf, :logcdf, :ccdf, :logccdf, :pdf, :logpdf)
+    @eval $f(d::PrimaryCensored, x::Real) = $f(_convolved(d), x)
+    # Neighbouring points can share work.
+    @eval $f(d::PrimaryCensored, x::AbstractVector{<:Real}) =
+        $f(_convolved(d), x)
+end
+mass(d::PrimaryCensored, from::Real, to::Real) = mass(_convolved(d), from, to)
+logmass(d::PrimaryCensored, from::Real, to::Real) =
+    logmass(_convolved(d), from, to)
 
-See also: [`cdf`](@ref)
-"
-function logcdf(d::PrimaryCensored, x::Real)
-    primarycensored_logcdf(get_dist(d), d.primary_event, x, d.method)
+quantile(d::PrimaryCensored, p::Real) = quantile(_convolved(d), p)
+Base.rand(rng::AbstractRNG, d::PrimaryCensored) = rand(rng, _convolved(d))
+
+# Distributions takes the mass above a lower bound as one minus the CDF there,
+# which rounds to zero for a bound far in the upper tail. The survival function
+# and `logmass` do not.
+truncated(d::PrimaryCensored, l::Real, u::Nothing) = _truncate_above(d, l, u)
+function truncated(d::PrimaryCensored, l::T, u::T) where {T <: Real}
+    return _truncate_above(d, l, u)
+end
+function _truncate_above(d, l, u)
+    u === nothing || l <= u || throw(
+        ArgumentError(
+            "the lower bound must not be above the upper bound, got $l and $u"
+        )
+    )
+    log_below = logcdf_ad_safe(d, l)
+    top, log_kept = u === nothing ?
+        (one(log_below), logccdf_ad_safe(d, l)) :
+        (cdf_ad_safe(d, u), logmass(d, l, u))
+    fields = (log_below, exp(log_below), top, exp(log_kept), log_kept)
+    u === nothing || return Truncated(d, promote(l, u, fields...)...)
+    bound, rest... = promote(l, fields...)
+    return Truncated(d, bound, nothing, rest...)
 end
 
-function ccdf(d::PrimaryCensored, x::Real)
-    result = 1 - cdf(d, x)
-    return result
+# A truncation that keeps none of the law's mass makes every value impossible.
+# Dividing by that mass would give an infinite or `NaN` density. A mass that is
+# itself `NaN` is passed on. Each method is one node on a ReverseDiff tape,
+# which would otherwise keep the choices made here.
+function logpdf(d::Truncated{<:PrimaryCensored}, x::Real)
+    return _score(_kept_logpdf, d, x)
 end
-
-function logccdf(d::PrimaryCensored, x::Real)
-    # Use log1mexp for numerical stability: log(1 - exp(logcdf))
-    logcdf_val = logcdf(d, x)
-
-    # Handle edge cases
-    if logcdf_val == -Inf
-        return 0.0  # log(1) when CDF = 0
-    elseif logcdf_val >= 0.0
-        return -Inf  # log(0) when CDF = 1
-    end
-
-    return log1mexp(logcdf_val)
+function _kept_logpdf(d, x)
+    lp = logpdf(d.untruncated, x) - d.logtp
+    possible = !_massless(d) && _accept_truncated_draw(x, d.lower, d.upper)
+    return possible ? lp : oftype(lp, -Inf)
 end
+pdf(d::Truncated{<:PrimaryCensored}, x::Real) = exp(logpdf(d, x))
 
-#### PDF using numerical differentiation of CDF
-@doc "
-
-Compute the probability density function using numerical differentiation.
-
-See also: [`logpdf`](@ref)
-"
-function pdf(d::PrimaryCensored, x::Real)
-    return exp(logpdf(d, x))
+# Shares of the kept mass. Distributions differences the CDF, which has rounded
+# to one far in the tail.
+cdf(d::Truncated{<:PrimaryCensored}, x::Real) = _score(_kept_cdf, d, x)
+function _kept_cdf(d, x)
+    side = _side_of_bounds(d, x)
+    side < 0 && return zero(d.tp)
+    side > 0 && return one(d.tp)
+    return _share_between(d, oftype(float(x), -Inf), x)
 end
-
-@doc "
-
-Compute the log probability density function using numerical differentiation
-of the log CDF.
-
-See also: [`pdf`](@ref), [`logcdf`](@ref)
-"
-function logpdf(d::PrimaryCensored, x::Real)
-    if !insupport(d, x)
-        return -Inf
-    end
-
-    # Use central difference for numerical differentiation
-    h = 1e-8  # Small step size for differentiation
-    x_lower = max(x - h/2, minimum(d))
-    x_upper = min(x + h/2, maximum(d))
-
-    # Handle edge cases where we can't center the difference
-    # Guard logsubexp: numerical noise in the CDF can make
-    # the upper value smaller than the lower, which would
-    # cause DomainError in logsubexp (log of negative)
-    if x_lower == minimum(d)
-        # Forward difference at minimum
-        logcdf_upper = logcdf(d, x + h)
-        logcdf_x = logcdf(d, x)
-        logcdf_upper <= logcdf_x && return -Inf
-        return logsubexp(logcdf_upper, logcdf_x) - log(h)
-    elseif x_upper == maximum(d)
-        # Backward difference at maximum
-        logcdf_x = logcdf(d, x)
-        logcdf_lower = logcdf(d, x - h)
-        logcdf_x <= logcdf_lower && return -Inf
-        return logsubexp(logcdf_x, logcdf_lower) - log(h)
-    else
-        # Central difference for interior points
-        logcdf_upper = logcdf(d, x_upper)
-        logcdf_lower = logcdf(d, x_lower)
-        logcdf_upper <= logcdf_lower && return -Inf
-        return logsubexp(logcdf_upper, logcdf_lower) -
-               log(x_upper - x_lower)
-    end
+function logcdf(d::Truncated{<:PrimaryCensored}, x::Real)
+    return _score(_kept_logcdf, d, x)
 end
-
-#### Quantile function using numerical optimization
-
-@doc "
-
-Compute the quantile (inverse CDF) using numerical optimization.
-
-See also: [`cdf`](@ref)
-"
-function quantile(d::PrimaryCensored, p::Real)
-    # Custom initial guess: underlying quantile + mean of primary event
-    initial_guess_fn = function (d, p)
-        underlying_quantile = _initial_quantile(get_dist(d), p)
-        primary_mean = _initial_mean(d.primary_event)
-        return [underlying_quantile + primary_mean]
-    end
-
-    return _quantile_optimization(d, p; initial_guess_fn = initial_guess_fn)
+function _kept_logcdf(d, x)
+    side = _side_of_bounds(d, x)
+    side < 0 && return oftype(d.logtp, -Inf)
+    side > 0 && return zero(d.logtp)
+    return _log_mass_below(d, x)
 end
-
-#### Sampling
-
-@doc "
-
-Generate a random sample by summing samples from delay and primary event
-distributions.
-
-See also: [`quantile`](@ref)
-"
-function Base.rand(rng::AbstractRNG, d::PrimaryCensored)
-    rand(rng, get_dist(d)) + rand(rng, d.primary_event)
+function logccdf(d::Truncated{<:PrimaryCensored}, x::Real)
+    return _score(_kept_logccdf, d, x)
 end
+function _kept_logccdf(d, x)
+    side = _side_of_bounds(d, x)
+    side < 0 && return zero(d.logtp)
+    side > 0 && return oftype(d.logtp, -Inf)
+    return _log_mass_above(d, x)
+end
+ccdf(d::Truncated{<:PrimaryCensored}, x::Real) = exp(logccdf(d, x))
 
-function Base.rand(
-        rng::AbstractRNG, d::Truncated{<:PrimaryCensored})
+# Minus one at or below the lower end of the support and one at or above the
+# upper end, where the values are constant, and zero between them.
+_side_of_bounds(d, x) = x <= minimum(d) ? -1 : x >= maximum(d) ? 1 : 0
+
+function Base.rand(rng::AbstractRNG, d::Truncated{<:PrimaryCensored})
+    d.logtp > -Inf || throw(
+        ArgumentError(
+            "cannot draw from a law truncated to a range with no mass, " *
+                "or whose mass is `NaN`"
+        )
+    )
     d0 = d.untruncated
     lower = d.lower
     upper = d.upper
-    while true
+    # A defective law with no upper bound also keeps its `missing` draws, which
+    # have no time to solve for.
+    proper = upper !== nothing ||
+        ConvolvedDistributions.occurrence_probability(d0) >= 1
+    if proper && d.logtp < log(_REJECTION_MASS)
+        return _solve_truncated_draw(rng, d)
+    end
+    r = rand(rng, d0)
+    while !_accept_truncated_draw(r, lower, upper)
         r = rand(rng, d0)
-        if _in_closed_interval(r, lower, upper)
-            return r
-        end
+    end
+    return r
+end
+
+# Below this kept mass, solving for a draw takes less time than drawing from the
+# whole law until one lands inside the bounds.
+const _REJECTION_MASS = 1.0e-3
+
+# Invert the log CDF, or above the median the log survival function, at a
+# uniform share of the kept mass.
+function _solve_truncated_draw(rng::AbstractRNG, d::Truncated)
+    log_share = -randexp(rng)
+    return _kept_quantile(d, log_share, log_share)
+end
+# The value with these shares of the kept mass below and above it, by the tail
+# that keeps its digits.
+function _kept_quantile(d::Truncated, log_below, log_above)
+    d0 = d.untruncated
+    x = if d.lcdf > 0.5
+        beyond = d.upper === nothing ? -Inf : logccdf(d0, d.upper)
+        target = logaddexp(beyond, d.logtp + log_above)
+        cdf_bracket_quantile(d0, target; tail = :logccdf)
+    else
+        target = logaddexp(d.loglcdf, d.logtp + log_below)
+        cdf_bracket_quantile(d0, target; tail = :logcdf)
+    end
+    return clamp(x, minimum(d), maximum(d))
+end
+function quantile(d::Truncated{<:PrimaryCensored}, p::Real)
+    0 <= p <= 1 ||
+        throw(ArgumentError("quantile requires p in [0, 1]; got $(p)"))
+    p == 0 && return minimum(d)
+    p == 1 && return maximum(d)
+    return _score(_solved_quantile, d, p)
+end
+# The search has no derivative, so the root is given those of the `cdf` there.
+function _solved_quantile(d, p)
+    x, density = _quantile_and_density(map_params(primal, d), primal(p))
+    return ConvolvedDistributions.root_with_derivatives(
+        _level_miss, x, density, d, p
+    )
+end
+_level_miss(x, d, p) = p - cdf(d, x)
+function _quantile_and_density(d, p)
+    x = float(_kept_quantile(d, log(p), log1p(-p)))
+    return x, max(pdf(d, x), floatmin(x))
+end
+
+# A defective delay draws `missing` when the event never occurs: above any
+# finite upper bound, and kept when there is none.
+_accept_truncated_draw(::Missing, lower, upper) = upper === nothing
+_accept_truncated_draw(r, lower, upper) = _in_closed_interval(r, lower, upper)
+
+# Batches of draws, typed from the single draw so a defective delay's `missing`
+# fits (see `_rand_batch`).
+function Base.rand(rng::AbstractRNG, d::PrimaryCensored, n::Int)
+    return _rand_batch(rng, d, n)
+end
+function Base.rand(rng::AbstractRNG, d::Truncated{<:PrimaryCensored}, n::Int)
+    return _rand_batch(rng, d, n)
+end
+
+# The total mass is the delay's (the primary event is a proper law): one, or
+# the occurrence probability of a defective delay.
+function ConvolvedDistributions.occurrence_probability(d::PrimaryCensored)
+    return ConvolvedDistributions.occurrence_probability(_convolved(d))
+end
+
+# A mixture delay is the mixture of its censored parts, so that a sum with this
+# law takes each part by itself and cannot miss a narrow one.
+function ConvolvedDistributions.mixture_parts(d::PrimaryCensored)
+    return map(ConvolvedDistributions.mixture_parts(d.dist)) do (weight, delay)
+        (weight, PrimaryCensored(delay, d.primary_event, d.method))
     end
 end
 
-# Sampler method for efficient sampling
+# The density has a corner where an end or a break of the delay meets one of the
+# primary event, such as the end of a uniform window. A quadrature over the law
+# ends a panel at each.
+function ConvolvedDistributions.density_breaks(d::PrimaryCensored)
+    places(c) = (
+        minimum(c), maximum(c), ConvolvedDistributions.density_breaks(c)...,
+    )
+    sums = [x + p for x in places(d.dist), p in places(d.primary_event)]
+    return filter(isfinite ∘ primal, vec(sums))
+end
+
 sampler(d::PrimaryCensored) = d

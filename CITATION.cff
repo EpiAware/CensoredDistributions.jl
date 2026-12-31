@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using these metadata."
+title: "CensoredDistributions.jl"
+type: software
+authors:
+  - name: "Sam Abbott"
+  - name: "Damon Bayer"
+  - name: "Sam Brand"
+  - name: "Michael DeWitt"
+  - name: "Joseph Lemaitre"
+repository-code: "https://github.com/EpiAware/CensoredDistributions.jl"
+url: "https://github.com/EpiAware/CensoredDistributions.jl"
+doi: "10.5281/zenodo.18474651"

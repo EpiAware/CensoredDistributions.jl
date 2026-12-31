@@ -1,20 +1,28 @@
+# MANAGED by EpiAwarePackageTools.scaffold — do not edit by hand.
 name: pre-commit
 
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, dev]
   merge_group:
 
-# Cancel a superseded pre-commit run on a new push so a rapid series of
-# pushes leaves only the latest formatting check running, freeing the
-# runner immediately. This is the cheapest check and the one most worth
-# cancelling early; the other callers already do this.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # A new push cancels the older run on the same pull request or on `dev`, so
+  # superseded runs do not queue. Every other run (each merge to `main`, a tag,
+  # a release) gets its own group and completes.
+  group: ${{ github.workflow }}-${{ (github.event_name == 'pull_request' || github.ref == 'refs/heads/dev') && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
   pre-commit:
-    uses: EpiAware/.github/.github/workflows/format-check.yml@25424fb7f3b6bec94209bab86a42971bd01621ea
-    secrets: inherit  # pragma: allowlist secret
+    uses: EpiAware/.github/.github/workflows/runic-check.yml@71983c1c783b3e7195a64ba2c34a6bb4c686c07f
+    with:
+      # `runic-check.yml` does not install Runic itself: pre-commit's native
+      # `language: julia` builds the hook's own env from the
+      # `.pre-commit-config.yaml` `additional_dependencies` spec. Instead it
+      # greps this repo's `.pre-commit-config.yaml` for the literal string
+      # `Runic@<runic_version>` and fails if absent, so this input and that
+      # spec must agree. Both come from one source in the kit, and the value
+      # is a floor, not an exact pin.
+      runic_version: '1.10'

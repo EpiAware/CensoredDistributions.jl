@@ -1,0 +1,47 @@
+# MANAGED by EpiAwarePackageTools.scaffold — do not edit by hand.
+#
+# Scheduled template-sync. Calls the shared EpiAware template-sync workflow,
+# which re-applies the managed EpiAware standard and, when committed infra has
+# drifted from the kit, opens (or refreshes) a PR with the refresh, so a repo
+# never silently falls behind.
+#
+# The inputs carry the choices this package was scaffolded with, including its
+# org, so a sync re-applies the standard with the package's own choices rather
+# than the kit defaults.
+#
+# The reusable runs `update` from the latest registered kit release (within the
+# bound in docs/Project.toml), the same one the docs resolve.
+# Failures and workflow-file drift are reported as an issue, so no App token is
+# needed. The `pull_request` trigger only keeps the `sync` check reporting
+# green on a Dependabot PR; the reusable does no work on a pull request.
+#
+# Kit options the shared sync takes no input for, read back by `update`:
+# authorship_labels: true
+
+name: Template sync
+
+on:
+  schedule:
+    # Weekly, Monday 04:00 UTC.
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  sync:
+    uses: EpiAware/.github/.github/workflows/template-sync.yml@71983c1c783b3e7195a64ba2c34a6bb4c686c07f
+    with:
+      org: 'EpiAware'
+      ad: true
+      benchmarks: 'true'
+      downgrade_compat: 'false'
+      unregistered_sources: 'true'

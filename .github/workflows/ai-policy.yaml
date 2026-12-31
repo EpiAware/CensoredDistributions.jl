@@ -1,0 +1,227 @@
+# MANAGED by EpiAwarePackageTools.scaffold — do not edit by hand.
+#
+# Enforces the AI policy on pull requests. A pull request must link an issue
+# that carries the `agreed` label (`Closes #N` or `Agreed in: #N`) and tick one
+# of the two AI-use boxes of the pull request template. When it does neither,
+# the workflow posts one comment, updated on later edits, and closes the pull
+# request.
+#
+# Only the package's own code owners and a fixed list of the organisation's bot
+# accounts are exempt. The code owners are read from CODEOWNERS (`.github/`, the root or
+# `docs/`) at the base branch. Membership of the organisation does not exempt
+# anyone, since members contribute to packages they do not maintain. When
+# CODEOWNERS cannot be read the workflow comments that the check could not run
+# and fails, and exempts no one.
+#
+# `pull_request_target` lets a pull request from a fork be commented on and
+# closed. It runs with a write token, so this workflow never checks out or
+# runs the pull request's code: it reads only the event payload and calls the
+# issues and pull requests APIs.
+
+name: AI policy
+
+on:
+  pull_request_target:
+    types: [opened, edited, reopened]
+
+permissions:
+  pull-requests: write
+  issues: read
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the AI policy
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const MARKER = '<!-- ai-policy -->';
+            const POLICY =
+              'https://github.com/EpiAware/.github/blob/main/CONTRIBUTING.md#use-of-ai-tools';
+
+            // policy:start
+            // Pure rules, so the kit's tests run them against sample payloads.
+            // Only the code owners and a fixed list of the org's own bots are
+            // exempt. Any other bot, a GitHub App or an outside agent, is
+            // checked, and so is an organisation member who does not own the
+            // package.
+            const EXEMPT_BOTS = [
+              'dependabot[bot]', 'github-actions[bot]', 'epiaware-agent[bot]',
+              'seabbs-bot',
+            ];
+            const OWNERS_PATHS = [
+              '.github/CODEOWNERS', 'CODEOWNERS', 'docs/CODEOWNERS',
+            ];
+            // The owners a CODEOWNERS file names: `users` (lower case logins)
+            // and `teams` (`{ org, slug }`). Patterns, comments and e-mail
+            // owners are ignored. Null or empty text names no one.
+            function parseOwners(text) {
+              const users = new Set();
+              const teams = [];
+              for (const raw of (text || '').split(/\r?\n/)) {
+                const line = raw.replace(/#.*$/, '').trim();
+                if (!line) continue;
+                for (const owner of line.split(/\s+/).slice(1)) {
+                  if (!owner.startsWith('@')) continue;
+                  const name = owner.slice(1).toLowerCase();
+                  if (name.includes('/')) {
+                    const [org, slug] = name.split('/');
+                    if (!teams.some((t) => t.org === org && t.slug === slug)) {
+                      teams.push({ org, slug });
+                    }
+                  } else {
+                    users.add(name);
+                  }
+                }
+              }
+              return { users: [...users], teams };
+            }
+            // Whether an author is exempt. `memberOfTeam` is true when the
+            // token could confirm the author is in one of the team owners. A
+            // team the token cannot read does not match, so a team entry only
+            // exempts people it can be resolved for.
+            function exempt({ login, owners, memberOfTeam }) {
+              const l = (login || '').toLowerCase();
+              return EXEMPT_BOTS.includes(l) ||
+                owners.users.includes(l) || Boolean(memberOfTeam);
+            }
+            // The issue numbers a pull request links and whether it ticks an
+            // AI-use box. Comments in the template do not count.
+            function parseBody(body) {
+              const text = (body || '').replace(/<!--[\s\S]*?-->/g, '');
+              const issues = new Set();
+              const link = /\b(?:clos(?:e|es|ed)|fix(?:es|ed)?|resolv(?:e|es|ed)|agreed in):?\s+#(\d+)\b/gi;
+              for (const m of text.matchAll(link)) issues.add(Number(m[1]));
+              const lines = text.split(/\r?\n/).map((l) => l.trim());
+              const aiBox = lines.some((l) =>
+                /^[-*]\s*\[[xX]\]\s*(No AI tools were used|AI tools were used)/.test(l));
+              return { issues: [...issues], aiBox };
+            }
+            // The reasons a pull request fails, given the linked issues that
+            // carry the `agreed` label. Empty when it meets the policy.
+            function reasons({ agreed, aiBox }) {
+              const out = [];
+              if (agreed.length === 0) {
+                out.push('No linked issue has the `agreed` label. Link an issue ' +
+                  'a maintainer has agreed, with `Closes #N` or `Agreed in: #N`.');
+              }
+              if (!aiBox) {
+                out.push('Neither AI-use box is ticked. Tick one in the "AI use" ' +
+                  'section of the pull request description.');
+              }
+              return out;
+            }
+            // policy:end
+
+            const pr = context.payload.pull_request;
+            const { owner, repo } = context.repo;
+            const issue_number = pr.number;
+            const author = (pr.user && pr.user.login) || '';
+
+            const comments = await github.paginate(
+              github.rest.issues.listComments, { owner, repo, issue_number }
+            );
+            const existing = comments.find(
+              (c) => (c.body || '').startsWith(MARKER)
+            );
+            const write = async (body) => {
+              body = MARKER + '\n' + body;
+              if (existing) {
+                if (existing.body === body) return;
+                await github.rest.issues.updateComment({
+                  owner, repo, comment_id: existing.id, body,
+                });
+              } else {
+                await github.rest.issues.createComment({
+                  owner, repo, issue_number, body,
+                });
+              }
+            };
+
+            // The code owners, read at the base branch with the workflow
+            // token. Nothing is exempt when they cannot be read.
+            let ownersText = null;
+            for (const path of OWNERS_PATHS) {
+              try {
+                const { data } = await github.rest.repos.getContent({
+                  owner, repo, path, ref: pr.base.ref,
+                });
+                ownersText = Buffer.from(data.content, 'base64').toString('utf8');
+                break;
+              } catch (e) {
+                if (e.status !== 404) throw e;
+              }
+            }
+            if (ownersText === null && !EXEMPT_BOTS.includes(author.toLowerCase())) {
+              await write([
+                'The AI policy check could not run, because CODEOWNERS could not be read.',
+                'No author is exempt until it can be.',
+                'A maintainer should add a CODEOWNERS file or check the workflow permissions.',
+              ].join('\n'));
+              core.setFailed('CODEOWNERS could not be read at ' + pr.base.ref);
+              return;
+            }
+            const owners = parseOwners(ownersText);
+            // A team owner exempts its members only when the workflow token
+            // can read the membership. A token without that scope gets an
+            // error, which is treated as not matching and logged.
+            let memberOfTeam = false;
+            if (!exempt({ login: author, owners, memberOfTeam })) {
+              for (const team of owners.teams) {
+                try {
+                  const { data } = await github.rest.teams.getMembershipForUserInOrg({
+                    org: team.org, team_slug: team.slug, username: author,
+                  });
+                  if (data.state === 'active') { memberOfTeam = true; break; }
+                } catch (e) {
+                  core.info('Could not resolve @' + team.org + '/' + team.slug +
+                    ' with the workflow token, so it does not match.');
+                }
+              }
+            }
+            if (exempt({ login: author, owners, memberOfTeam })) {
+              core.info('Exempt author: ' + author);
+              return;
+            }
+
+            const { issues, aiBox } = parseBody(pr.body);
+            const agreed = [];
+            for (const number of issues) {
+              const { data } = await github.rest.issues.get({
+                owner, repo, issue_number: number,
+              }).catch((e) => {
+                if (e.status === 404) return { data: null };
+                throw e;
+              });
+              if (data && !data.pull_request &&
+                  (data.labels || []).some((l) => (l.name || l) === 'agreed')) {
+                agreed.push(number);
+              }
+            }
+            const failed = reasons({ agreed, aiBox });
+
+            if (failed.length === 0) {
+              // An earlier comment is brought up to date and nothing else.
+              if (existing) {
+                await write('This pull request now meets the AI policy.');
+              }
+              core.info('#' + issue_number + ' meets the AI policy');
+              return;
+            }
+            await write([
+              'This pull request does not meet the project\'s AI policy, so it is closed.',
+              '',
+              ...failed.map((r) => '- ' + r),
+              '',
+              'The policy is in the [contributing guide](' + POLICY + ').',
+              'Please open or join an issue to discuss the change first.',
+              'Once a maintainer has agreed it, open a new pull request.',
+            ].join('\n'));
+            if (pr.state === 'open') {
+              await github.rest.pulls.update({
+                owner, repo, pull_number: issue_number, state: 'closed',
+              });
+            }
+            core.setFailed(failed.join(' '));

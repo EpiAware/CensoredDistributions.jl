@@ -1,0 +1,42 @@
+# MANAGED by EpiAwarePackageTools.scaffold — do not edit by hand.
+name: Downstream
+
+# Opt-in reverse-dependency tests: checks that this PR's version of the
+# package does not break packages that depend on it. Expensive, so it
+# doesn't run on every push. Trigger via the `downstream` (or `reverse-deps`)
+# PR label, or manually from the Actions tab.
+#
+# `downstreams` below starts empty; add entries as packages start depending
+# on this one (see the commented example) and label a PR to run them. This
+# list is package-owned — `update` preserves it while the rest of the file
+# stays managed.
+
+on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  downstream:
+    # Only the opt-in label triggers on PRs; manual dispatch always runs.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.label.name == 'downstream' ||
+      github.event.label.name == 'reverse-deps'
+    uses: EpiAware/.github/.github/workflows/downstream.yml@71983c1c783b3e7195a64ba2c34a6bb4c686c07f
+    secrets:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+    with:
+      # JSON list of downstreams. Each entry needs `repo` (owner/name) and may
+      # set `group` (GROUP env for the downstream suite), `allow_fail` (true
+      # keeps a failure from reding the run), `test_args` (array of strings
+      # passed to the downstream's test run) and `timeout_minutes` (integer
+      # job timeout for that entry). `script` (Julia code) is an alternative
+      # to `test_args`, not an addition. Empty by default; e.g.:
+      #   [{"repo":"EpiAware/SomeDownstream.jl","group":"All",
+      #     "test_args":["--group=fast"],"timeout_minutes":90}]
+      downstreams: '[]'
