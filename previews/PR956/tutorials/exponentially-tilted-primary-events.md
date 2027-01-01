@@ -46,7 +46,7 @@ compare(
 )
 ```
 
-![](uazafee.png){width=600px height=350px}
+![](dlnpgga.png){width=600px height=350px}
 
 ## What it does to recorded delays
 
@@ -65,7 +65,7 @@ compare(
 )
 ```
 
-![](xovtecr.png){width=600px height=350px}
+![](anezdlq.png){width=600px height=350px}
 
 Fitting these data as if the epidemic were flat would make the incubation period look too long when it grows, and too short when it shrinks.
 
@@ -92,7 +92,7 @@ draw(
 )
 ```
 
-![](fdskfwz.png){width=600px height=350px}
+![](uzeikjx.png){width=600px height=350px}
 
 Use `ExponentiallyTilted` when windows are wide and you know the growth rate. A `Uniform` window is faster and is close enough for daily data.
 

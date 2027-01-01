@@ -48,7 +48,7 @@ draw(
 )
 ```
 
-![](ibjkbuz.png){width=600px height=450px}
+![](qaqoeiz.png){width=600px height=450px}
 
 It is a distribution like any other, so it simulates and scores data. Score many delays in one call, as here, which is faster than one at a time.
 
@@ -128,7 +128,7 @@ draw(
 )
 ```
 
-![](qplabnd.png){width=600px height=450px}
+![](scmppmq.png){width=600px height=450px}
 
 With a primary event window from 0 to 1, the cdf of the first step averages the delay over the window:
 

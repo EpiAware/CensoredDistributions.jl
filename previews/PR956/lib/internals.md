@@ -26,8 +26,9 @@ Documentation for `CensoredDistributions`'s internal interface.
 - [`Distributions.cdf`](#Distributions.cdf-Tuple{CensoredDistributions.IntervalCensored,%20Real})
 - [`Distributions.logpdf`](#Distributions.logpdf-Tuple{CensoredDistributions.Latent,%20AbstractVector})
 - [`Distributions.pdf`](#Distributions.pdf-Tuple{CensoredDistributions.IntervalCensored,%20AbstractVector{<:Real}})
-- [`Statistics.mean`](#Statistics.mean-Tuple{CensoredDistributions.Latent})
+- [`Distributions.support`](#Distributions.support)
 - [`Statistics.mean`](#Statistics.mean-Tuple{CensoredDistributions.IntervalCensored})
+- [`Statistics.mean`](#Statistics.mean-Tuple{CensoredDistributions.Latent})
 - [`Statistics.quantile`](#Statistics.quantile-Tuple{CensoredDistributions.IntervalCensored,%20Real})
 - [`StatsAPI.loglikelihood`](#StatsAPI.loglikelihood-Tuple{CensoredDistributions.CensoringIndicator,%20NamedTuple{(:values,%20:censored)}})
 
@@ -362,6 +363,43 @@ Draw a labelled latent event record `(primary = ..., observed = ...)`: a primary
 
 See also: [`logpdf`](/lib/internals#Distributions.logpdf-Tuple{CensoredDistributions.Latent,%20AbstractVector})
 
->
-> Missing docstring for `CensoredDistributions.support`. Check Documenter's build log for details.
->
+Distributions.support
+
+```julia
+support(
+    d::CensoredDistributions.IntervalCensored{D, <:AbstractVector}
+) -> Any
+
+```
+
+The values that an interval-censored law can record: the starts of its intervals.
+
+With boundaries these are the boundaries that the law reaches, where the mass at or above the last one sits on it. With a width they are its multiples, and a law with no upper or lower end gives an error, as its values cannot be listed.
+
+An interval that starts where the law ends holds none of a continuous law. A law truncated at `upper = 10` and recorded in whole days ends at 9.
+
+**Examples**
+
+```julia
+julia> using CensoredDistributions, Distributions
+
+julia> d = interval_censored(Gamma(4, 10), [0, 18, 65, 100]);
+
+julia> support(d)
+4-element Vector{Int64}:
+   0
+  18
+  65
+ 100
+
+julia> fortnights = interval_censored(truncated(Gamma(4, 10); upper = 60), 14);
+
+julia> support(fortnights)
+0:14:56
+```
+
+```julia
+support(d::DiscreteNonParametric)
+```
+
+Get a sorted AbstractVector defining the support of `d`.

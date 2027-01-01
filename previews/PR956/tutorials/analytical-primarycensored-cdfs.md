@@ -67,7 +67,7 @@ draw(
 )
 ```
 
-![](wezgbbt.png){width=600px height=350px}
+![](goghinm.png){width=600px height=350px}
 
 ## Pairs with no formula
 
@@ -95,7 +95,7 @@ draw(
 )
 ```
 
-![](yigqwyt.png){width=600px height=350px}
+![](msziaeh.png){width=600px height=350px}
 
 The default quadrature works with automatic differentiation. To use another rule, pass it in a solver, here one from Integrals.jl.
 
